@@ -234,6 +234,9 @@ APPEND_ONLY = frozenset((
     # control journal and the context-delivery journal are `am_immutable_row` or `am_append_only`. Only inserted into.
     "decision_memory_block_evidence", "decision_memory_comment", "decision_memory_embedding", "decision_memory_precedent_advice",
     "executor_task_context_delivery", "finding_block_evidence", "precedent_setting_event", "vector_control_event",
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case takes the forget guard (`UPDATE` refused, `DELETE` only
+    # beside a forget); `import_legacy_case` only inserts into it.
+    "decision_memory_legacy_origin",
     # `0065_norm_crop_render` (`CRIT-SEAL-52`, `D-681`): a norm page's render is `am_immutable_row` and only inserted into (once, by `M7-NORM-PNG`).
     "norm_crop_render",
     # `0066_run_deletion` (`RUN-DELETE-01`): the tombstone of a deleted run is `am_immutable_row` and only inserted into, by `delete_audit_run`

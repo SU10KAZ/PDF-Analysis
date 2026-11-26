@@ -108,6 +108,7 @@ def test_the_declaration_partitions_exactly_the_tables_schema_coverage_declares(
     # data (PRODUCT 95 -> 97); KEEP 67 -> 69.
     assert tool.KEEP_MEMORY_TABLES <= tool.KEEP_TABLES and len(tool.KEEP_MEMORY_TABLES) == 15
     assert {"decision_memory_pattern", "decision_memory_pattern_status_event"} <= tool.KEEP_MEMORY_TABLES
+    assert "decision_memory_legacy_origin" in tool.KEEP_MEMORY_TABLES  # `0072_decision_memory_imported` (`FORK-L9B`)
     assert {"project_parameter_fact", "finding_cross_evidence"} <= tool.PRODUCT_TABLES
     assert not {"project_parameter_fact", "finding_cross_evidence"} & tool.KEEP_TABLES
     assert not tool.KEEP_MEMORY_TABLES & (tool.PRODUCT_TABLES | tool.MIXED_TABLES)

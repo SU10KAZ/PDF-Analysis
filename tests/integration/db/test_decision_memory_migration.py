@@ -41,7 +41,10 @@ CONTENT_TABLES = {"decision_memory_content", "decision_memory_decision_text", "d
 #: product by design (its own test is `test_precedents_seal_migration.py`).
 #: `0067_precedents_wave5` (`CRIT-SEAL-53`) adds two more to the content side: a failure pattern and its status journal (their guards are `test_precedents_wave5_migration.py`'s).
 SEAL_CONTENT_TABLES = {"decision_memory_comment", "decision_memory_block_evidence", "decision_memory_embedding_intent", "decision_memory_embedding",
-                       "decision_memory_pattern", "decision_memory_pattern_status_event"}
+                       "decision_memory_pattern", "decision_memory_pattern_status_event",
+                       # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case (its own test is
+                       # `test_decision_memory_imported_migration.py`).
+                       "decision_memory_legacy_origin"}
 SEAL_PRODUCT_TABLES = {"decision_memory_probe", "decision_memory_precedent_run", "decision_memory_precedent_advice"}
 SEAL_TRIGGERS = {
     ("decision_memory_comment", "trg_decision_memory_comment_forget_guard", "am_guard_decision_memory_forget", 27),
@@ -64,6 +67,8 @@ SEAL_TRIGGERS = {
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_number", "am_check_gapless_number", 7),
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_transition", "am_guard_decision_memory_pattern_status", 7),
+    ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forget_guard", "am_guard_decision_memory_forget", 27),
+    ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
 }
 PREVIOUS = "0058_finding_decision_origin"
 TABLES = (

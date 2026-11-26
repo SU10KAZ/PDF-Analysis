@@ -148,6 +148,9 @@ KEEP_MEMORY_TABLES = frozenset((
     "decision_memory_decision", "decision_memory_decision_text", "decision_memory_embedding", "decision_memory_embedding_intent",
     "decision_memory_evidence", "decision_memory_norm_ref", "decision_memory_pattern", "decision_memory_pattern_status_event",
     "decision_memory_setting_event", "decision_memory_status_event",
+    # `0072_decision_memory_imported` (`FORK-L9B`, `ADR-0027` addendum 2026-11-27): the provenance of a case imported from PDF-proverka. It
+    # references the case only, takes the forget guard and is removed by the forget tool with the case's content.
+    "decision_memory_legacy_origin",
 ))
 #: `0064_precedents_seal` (`CRIT-SEAL-50`): the installation's switches and settings of the «Прецеденты» programme and their journal, the vectors'
 #: control (the pause and the state of the night window) with its journal, and the journal of reference data the stand handed to an agent. They

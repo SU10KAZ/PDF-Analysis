@@ -38,7 +38,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-HEAD = "0071_run_restart"
+HEAD = "0072_decision_memory_imported"
 
 #: Every base table of the schema at ``HEAD`` (``relkind`` ``r``, schema ``public``).
 TABLES = frozenset((
@@ -111,6 +111,8 @@ TABLES = frozenset((
     "decision_memory_pattern", "decision_memory_pattern_status_event", "finding_cross_evidence", "project_parameter_fact",
     # `0069_account_last_project` (`UIP-G-05`): the object an account chose last (KEEP, the account side; no key to `project`).
     "account_last_project",
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of a case imported from PDF-proverka (KEEP, the content side of a case).
+    "decision_memory_legacy_origin",
 ))
 
 #: Views at ``HEAD``. A view carries no rows; it is restored from the dump and checked by name.
@@ -498,6 +500,10 @@ TRIGGERS = (
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_number", "am_check_gapless_number", 7),
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_transition",
      "am_guard_decision_memory_pattern_status", 7),
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case takes the forget guard of `0061` (27) and the guard on
+    # INSERT of `0064` (7), as every content table of a case.
+    ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forget_guard", "am_guard_decision_memory_forget", 27),
+    ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
     ("finding_cross_evidence", "trg_finding_cross_evidence_immutable", "am_immutable_row", 27),
     ("finding_cross_evidence", "trg_finding_cross_evidence_version", "am_check_finding_cross_evidence", 7),
     ("project_parameter_fact", "trg_project_parameter_fact_immutable", "am_immutable_row", 27),
@@ -591,7 +597,11 @@ SEQUENCES = {
 #: `0070_document_group` (`UIP-G-10`) adds one check to the existing ``document`` table (``ck_document_group_label_length``): c 1597.
 #: `0071_run_restart` (`RUN-RESTART-01`) adds two checks to ``audit_run`` (``ck_audit_run_restart_point`` and ``ck_audit_run_restart_has_starter_and_command``;
 #: ``ck_audit_run_started_from_pair`` is redefined, same name): c 1599 (measured on a throwaway database at ``0071``, 2026-11-17).
-CONSTRAINT_COUNTS = {"c": 1599, "f": 418, "p": 170, "t": 9, "u": 143}
+#: `0072_decision_memory_imported` (`FORK-L9B`) adds four checks to existing tables (``ck_decision_memory_case_origin_source``,
+#: ``ck_decision_memory_case_origin_for_source``, ``ck_decision_memory_decision_source_for_origin``, ``ck_decision_memory_content_legacy``;
+#: ``ck_decision_memory_content_provider_mode`` is redefined, same name) and one table: eleven checks, one foreign key, the primary key and the
+#: unique legacy key: c 1614, f 419, p 171, t 9, u 144. **Computed from the migration, not measured**: this host had no Docker on 2026-11-27.
+CONSTRAINT_COUNTS = {"c": 1614, "f": 419, "p": 171, "t": 9, "u": 144}
 
 #: Indexes in schema ``public`` at ``HEAD`` (primary-key and unique indexes included): 386 at 0041,
 #: plus 40 of 0042 (12 primary keys, 19 unique constraints, eight run indexes, one partial unique
@@ -617,7 +627,9 @@ CONSTRAINT_COUNTS = {"c": 1599, "f": 418, "p": 170, "t": 9, "u": 143}
 #: `0069_account_last_project` adds one (its primary key): 542.
 #: `0071_run_restart` adds two (the partial unique indexes of the active restart of a source and of the command of a restart): 544 (measured on a
 #: throwaway database at ``0071``, 2026-11-17).
-INDEX_COUNT = 544
+#: `0072_decision_memory_imported` adds three (the provenance table's primary key, its unique legacy key and the batch lookup): 547 (**computed, not
+#: measured**: no Docker on this host on 2026-11-27).
+INDEX_COUNT = 547
 
 #: Trigger functions that make a table immutable or append-only (the claim a restore must keep).
 GUARD_FUNCTIONS = frozenset((

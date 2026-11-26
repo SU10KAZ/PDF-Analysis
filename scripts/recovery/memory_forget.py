@@ -118,6 +118,9 @@ CONTENT_TABLES: dict[str, str] = {
     "decision_memory_embedding": _BY_CASE,
     "decision_memory_embedding_intent": _BY_CASE,
     "decision_memory_comment": _BY_CASE,
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case holds the expert's name and the legacy norm strings,
+    # so a forget removes it with the content. It references the case, not the content, so its place in this order is free.
+    "decision_memory_legacy_origin": _BY_CASE,
     "decision_memory_decision_text": _BY_DECISION,
     "decision_memory_content": _BY_CASE,
 }

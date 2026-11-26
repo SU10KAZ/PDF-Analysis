@@ -185,6 +185,8 @@ EXPECTED_TABLES = {
     "decision_memory_pattern_status_event",
     "project_parameter_fact",
     "finding_cross_evidence",
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of a case imported from PDF-proverka.
+    "decision_memory_legacy_origin",
     # `0020_norms_search`: the one current norms snapshot and its append-only history.
     "norm_current_snapshot",
     "norm_current_snapshot_event",

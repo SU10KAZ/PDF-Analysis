@@ -264,6 +264,8 @@ FORGET_GUARDED_TABLES = {
     "decision_memory_comment", "decision_memory_block_evidence", "decision_memory_embedding_intent", "decision_memory_embedding",
     # `0067_precedents_wave5` (`CRIT-SEAL-53`): a failure pattern (its text is a copy of a refusing comment) and its status journal.
     "decision_memory_pattern", "decision_memory_pattern_status_event",
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case.
+    "decision_memory_legacy_origin",
 }
 
 
