@@ -26,6 +26,17 @@ The fork's data lane.
 - The ИРД section is its own slice in `sections` and the section profiles, with no analysis profile.
 - A provenance table (legacy key → new identity) is a migration. It takes the head only after `FORK-L8-PRECEDENT-SEARCH`'s wave.
 
+## Build slices (found 2026-11-26)
+- **A. Section ИРД (`R-159e`).** The contract's `ProjectSection` enum, the `document.section` CHECK of `0011` (a migration) and the web's section registry and order. A minor contract version with release note and web pins (`AGENTS.md` section 6.1).
+- **B. Imported cases in decision memory (`R-159a`, `R-159h`, `R-159j`).**
+  - `decision_memory_case` (`0059`) makes every origin NOT NULL: observation, finding, project, document, version and run.
+  - `decision_memory_content` makes `stage_id`, `analysis_profile_id`, `prompt_bundle_id` and `provider_mode` NOT NULL.
+  - A legacy decision has none of these, and about 15,400 of them have no document at all. Fabricating runs or findings to fill them is forbidden.
+  - B therefore adds an imported kind of case: the origins are null only for that kind, it carries a legacy provenance (source, legacy key, import batch), and `crop_state` is `none_available`.
+  - The readers and the precedents pass must accept such a case. This amends `ADR-0027`, needs a migration and a contract note, and the precedents lanes (`FORK-L3`, `FORK-L8`) must be told.
+- **C. The importer.** An operations command over the public modules of `ingest`, `documents` and `decision_memory`, with batches, idempotence and the reconciliation report.
+- A and B both take the migration head, in one wave with one owner, after or outside `FORK-L8`'s wave.
+
 ## Depends on
 - **`FORK-L6-OFFDISK-BACKUPS`.** This is the first client data (`R-156i`), and the one-off copy of `R-88`/`R-110` precedes the first load.
 - **`FORK-LS3-OBJECT-STORAGE` or freed disk (`R-159c`).** Before the import the disk keeps at least the import's footprint (about 35 GB of PDF plus the database) plus a 15 % margin of the disk.
