@@ -72,3 +72,22 @@ Decision memory accepts PDF-proverka's 49,241 expert decisions (`R-159a`, `R-159
 ## Publication authority
 - development_target: a local branch; the fork's `origin` has no `dev`, and `main` deploys by the local timer (`R-158h`)
 - origin_main_authority: none; the fork's delegated release integrator publishes main
+
+## Build record (2026-11-27)
+- **Commits on `docs/fork-l9-legacy-import`:**
+  - `8d65ee44d` the records;
+  - `b4fbf56b6` migration `0072` with its registries;
+  - `a4339e5c6` `import_legacy_case` and the readers;
+  - `cb8f8eb8d` contract `1.61.0` and the web client;
+  - `496c46803` `FRONTEND_LOCK`.
+- **Deviation: no encoder intent in the write path.** The precedents backfill (`add_intents_for_new_cases`) queues an imported case like any case, and the memory imports nothing of the precedents core (`ADR-0027` decision 6).
+- **Readers fixed beyond the plan:**
+  - votes: an imported case is never "the same run", and cases without a version are not one version for the cap;
+  - the critic's comment locks skip a case without an observation;
+  - `COALESCE(recommendation_text, '')` in the vectors and the critic.
+- **Not verified here (no Docker for this account; node 20 instead of the pinned 22.23.1):**
+  - migration `0072` on PostgreSQL;
+  - `tests/integration/db/test_decision_memory_imported_migration.py` and the edited integration pins;
+  - the schema inventory reseal (`tests/integration/db/test_schema_invariant_inventory.py`, still at `0071`);
+  - the computed `CONSTRAINT_COUNTS` and `INDEX_COUNT` of `scripts/recovery/schema_coverage.py`;
+  - the web `tsc`, vitest and the frontend-lock guard.
