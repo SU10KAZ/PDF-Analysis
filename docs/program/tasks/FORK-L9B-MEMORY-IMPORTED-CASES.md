@@ -85,9 +85,18 @@ Decision memory accepts PDF-proverka's 49,241 expert decisions (`R-159a`, `R-159
   - votes: an imported case is never "the same run", and cases without a version are not one version for the cap;
   - the critic's comment locks skip a case without an observation;
   - `COALESCE(recommendation_text, '')` in the vectors and the critic.
-- **Not verified here (no Docker for this account; node 20 instead of the pinned 22.23.1):**
-  - migration `0072` on PostgreSQL;
-  - `tests/integration/db/test_decision_memory_imported_migration.py` and the edited integration pins;
-  - the schema inventory reseal (`tests/integration/db/test_schema_invariant_inventory.py`, still at `0071`);
-  - the computed `CONSTRAINT_COUNTS` and `INDEX_COUNT` of `scripts/recovery/schema_coverage.py`;
-  - the web `tsc`, vitest and the frontend-lock guard.
+- **Verified 2026-11-27 (after the owner gave this account Docker access).** Throwaway containers from the project images were used: `newauditmanager-postgres-pgvector:17.11-v0.8.6-8ee86c9` and MinIO. The production containers were not touched.
+  - `test_decision_memory_imported_migration.py`: 8 passed.
+  - Fixes from that run (`6c9fa801a`, `e73e9757a`):
+    - the schema inventory resealed at `0072`: relations +1, columns +14, constraints +18, indexes +3, triggers +2;
+    - the four legacy key columns listed as non-identity;
+    - `infra/deploy/apply-grants.sh` regenerated (SELECT and INSERT on the new table);
+    - the table counts of the grant and purge classifications set to 172, KEEP 71, memory 16 and append-only 99.
+  - `tests/integration/{db,decisions,precedents,recovery}`: 2,013 passed, 23 failed, 7 errors. All 30 fail identically on the base `2de17a6bc`; no new failure. This run used `psql` 16.15 extracted from the Ubuntu package into the session folder.
+  - The unit and contract suites of the build: 1,204 passed and 5 pre-existing failures (see above).
+  - Web with node 22.23.1 (the official tarball, checksum checked) after `npm ci`:
+    - `tsc --noEmit` 0;
+    - `api:verify` OK, 333 operations;
+    - eslint on the changed files: 0 errors;
+    - vitest 471 files and 8,250 tests passed.
+  - Not run: a browser journey, `next build` and the full `make gate`.
