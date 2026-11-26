@@ -403,7 +403,8 @@ def test_the_application_role_cannot_truncate_any_table(applied: Stand) -> None:
     # `0064_precedents_seal` (`CRIT-SEAL-50`) adds twelve (152 -> 164); `0065_norm_crop_render` (`CRIT-SEAL-52`) adds one (165);
     # `0066_run_deletion` (`RUN-DELETE-01`) adds one (166); `0067_precedents_wave5` (`CRIT-SEAL-53`) adds four (170);
     # `0069_account_last_project` (`UIP-G-05`) adds one (171).
-    assert refused == sorted(coverage.TABLES) and len(refused) == 171
+    # `0072_decision_memory_imported` (`FORK-L9B`): + decision_memory_legacy_origin (172).
+    assert refused == sorted(coverage.TABLES) and len(refused) == 172
 
 
 # --- (c) append-only is refused twice ------------------------------------------------------------------
@@ -445,7 +446,8 @@ def test_append_only_tables_refuse_update_and_delete_by_privilege(applied: Stand
     # `0064_precedents_seal` adds eight append-only tables (84 -> 92): the memory's comments, block evidence and vectors, the pass's advice, a finding's
     # block evidence, the settings journal, the control's journal and the delivery journal; `0065_norm_crop_render` adds one (93): a norm page's render; `0067_precedents_wave5` adds four (97): a pattern with its journal, the parameter facts and the cross evidence.
     # `0066_run_deletion` (`RUN-DELETE-01`) adds one more: the tombstone of a deleted run (98 with wave 5's four).
-    assert checked == sorted(grants.APPEND_ONLY) and len(checked) == len(grants.APPEND_ONLY) == 98
+    # `0072_decision_memory_imported` (`FORK-L9B`) adds one: the provenance of an imported case (99).
+    assert checked == sorted(grants.APPEND_ONLY) and len(checked) == len(grants.APPEND_ONLY) == 99
 
 
 def test_read_only_tables_refuse_every_write(applied: Stand) -> None:
