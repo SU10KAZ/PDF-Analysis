@@ -6,12 +6,19 @@ PDF-proverka's documents and expert decisions are in the fork. PDF-proverka beco
 - **Decisions.** Expert decisions enter decision memory as cases with `origin_kind` `imported`. They are authored by the service account «Импорт из старой системы», and the expert's name is kept in the text.
 - **Not imported:** old findings as runs, old comparison results, the Excel reports (they go to the off-disk copy only), work plans, the schedule and patterns.
 
-## Source (measured 2026-11-26, read-only)
+## Source (measured 2026-11-26 by the stage-1 inventory, read-only)
 - **`/srv/auditmanager/data/projects_v2/objects/*`, on the same machine as the fork (`R-159c`).**
-  - Objects 213, 214, 256, 297 and 314 have 963 documents and 1,371 versions. 1,033 of the versions keep a source PDF in `01_input` (14.1 GB); 338 have results only and no PDF.
-  - Objects 272, 313 and Stories hold `comparison/` only: 1,136 PDF, about 21 GB, with duplicates across stages and assemblies.
-- **`/home/coder/projects/PDF-proverka/knowledge_base/decisions_log.json`:** 28,413 entries (20,238 findings, 8,175 optimisation proposals). Each entry has `expert_decision`, `expert_reason`, `expert_reviewer`, `expert_date`, `summary`, `norm_refs`, `page`, `section` and `primary_block_ids` (present in 14,767).
-- **The disk:** 43 GB free of 513 GB. The old data, 218 GB in all, stays until acceptance.
+  - 1,325 documents and 1,792 versions: 963 ordinary documents and 362 stage documents of the comparisons of 256, 272, 313 and Stories (`R-159g`, `R-159k`).
+  - 1,454 versions have a PDF, 18.5 GB without duplicates.
+  - 338 versions have no PDF. Their decisions still go to memory (`R-159h`).
+  - 34 versions are in ИРД (`R-159e`); 107 PDFs duplicate another.
+- **Decisions: 49,241** (43,914 rejected, 5,327 accepted). They are the union of each version's `04_review/expert_review.json` and the partial global log `PDF-proverka/knowledge_base/decisions_log.json`.
+  - 1,541 have a display number that points to a different finding after a re-run; the log's text wins (`R-159i`).
+  - 1,028 belong to deleted documents; they go to memory with no document (`R-159j`).
+  - 665 have no finding text in either source. The session's default is to skip them, because a case without text teaches nothing.
+  - 176 are the old system's automatic carry-overs («Авто-перенос из V…»). The importer maps them by `ADR-0027`'s `carried` rather than as fresh decisions.
+- **The inventory:** `python3 scripts/legacy_import/inventory.py --objects-root … --decisions-log … --output .local/legacy-import/inventory-<date> [--verify-hashes]`. It writes `versions.jsonl`, `decisions.jsonl` and `summary.json`. Its output holds client names and stays in git-ignored `.local/`.
+- **The disk:** 121 GB free of 513 GB after the owner's cleanup (2026-11-26).
 
 ## Owner and paths
 The fork's data lane.
@@ -26,7 +33,7 @@ The fork's data lane.
 - **The ИРД section slice (`R-159e`).**
 
 ## Stages
-1. **Inventory (dry run).** A manifest of every object, section, document, version, PDF hash and decision link, with its anomalies: versions without a PDF, `.rename_bak`, `_trash`, duplicate PDFs and decisions whose version is unknown. The owner approves the manifest.
+1. **Inventory (dry run). Done 2026-11-26, owner points answered (`R-159h`…`R-159k`).** A manifest of every object, section, document, version, PDF hash and decision link, with its anomalies: versions without a PDF, `.rename_bak`, `_trash`, duplicate PDFs and decisions whose version is unknown. The owner approves the manifest.
 2. **Rehearsal on object 213** (0.2 GB of PDF). Counts, hashes and a look in the interface; a second run creates nothing.
 3. **The other objects,** one at a time, then the decisions.
 4. **Reconciliation per object:** manifest against the new system.

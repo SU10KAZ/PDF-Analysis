@@ -2207,3 +2207,14 @@ The occasion: the owner asked to plan the move of the data of the old system, PD
 | R-159e | Poll «Что делаем с документами ИРД?»: «Добавить раздел ИРД». | The new system gains a section ИРД that stores documents and is not analysed. This is a code slice owed before the import. |
 | R-159f | Poll «Что делать с 1 129 Excel-отчётами?»: «Только в резервную копию (Рекомендую)». | The old Excel reports are kept only in the off-disk copy of the old data (`FORK-L6`), not in the new system. |
 | R-159g | Poll on objects 272, 313 and Stories, which hold only stage comparisons: «PDF как документы объекта». The owner's earlier answer «Stories — да, как обычный объект» was given before this was known, and this answer replaces it. | The PDFs of both stages of the three objects are imported as ordinary documents of their objects. The old comparison results are not imported. |
+
+## 3.67 — R-159h..k, the inventory's open points (owner's poll answers, 2026-11-26)
+
+The occasion: the stage-1 inventory (`scripts/legacy_import/inventory.py`, commit `e7fafe2b7`) measured 1,325 documents and 1,792 versions, of which 1,454 have a PDF (18.5 GB without duplicates), and 49,241 expert decisions. The decisions are the union of the per-version `expert_review.json` files and the global log. The log is partial: 2,562 decisions are only in the log, and 20,828 only in the version files. Four points needed the owner.
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159h | Poll «У 338 версий нет PDF, к ним 14 391 решение. Искать недостающие PDF в OSA и «Claude Cowork/Проекты_выгрузка_2026-10-28»?»: «Нет, решения без PDF». | The owner's folders are not searched. The decisions on versions without a PDF enter decision memory with no document in the new system. |
+| R-159i | Poll «У 1 541 решения номер замечания указывает на другое замечание после повторного анализа. Чей текст брать?»: «Текст из журнала (Рекомендую)». | Where the log and the latest analysis disagree, the case takes the log's text, which was recorded at the decision. |
+| R-159j | Poll «1 028 решений относятся к удалённым документам. Что с ними делать?»: «В память решений (Рекомендую)». | They enter decision memory with no document. |
+| R-159k | Poll «Объект 256 тоже содержит сравнения стадий (85 версий). Делать как для 272, 313 и Stories?»: «Да, как для трёх других (Рекомендую)». | `R-159g` extends to object 256. Stage PDFs enter as ordinary documents, and a PDF with the same content is loaded once. |
