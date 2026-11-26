@@ -106,7 +106,7 @@ def test_the_declaration_partitions_exactly_the_tables_schema_coverage_declares(
     # the four above); the probe, the pass of a run with its advice and a finding's block evidence are product data (PRODUCT 91 -> 95).
     # `0067_precedents_wave5` (`CRIT-SEAL-53`): a failure pattern and its status journal join it (13 -> 15); the parameter facts and the cross evidence are product
     # data (PRODUCT 95 -> 97); KEEP 67 -> 69.
-    assert tool.KEEP_MEMORY_TABLES <= tool.KEEP_TABLES and len(tool.KEEP_MEMORY_TABLES) == 15
+    assert tool.KEEP_MEMORY_TABLES <= tool.KEEP_TABLES and len(tool.KEEP_MEMORY_TABLES) == 16  # `0072` (`FORK-L9B`): + decision_memory_legacy_origin
     assert {"decision_memory_pattern", "decision_memory_pattern_status_event"} <= tool.KEEP_MEMORY_TABLES
     assert "decision_memory_legacy_origin" in tool.KEEP_MEMORY_TABLES  # `0072_decision_memory_imported` (`FORK-L9B`)
     assert {"project_parameter_fact", "finding_cross_evidence"} <= tool.PRODUCT_TABLES
@@ -127,7 +127,9 @@ def test_the_declaration_partitions_exactly_the_tables_schema_coverage_declares(
     # `0069_account_last_project` (`UIP-G-05`): the object an account chose last is the account's own preference, with no key to `project`: +1 KEEP (69 -> 70), PRODUCT unchanged.
     assert "account_last_project" in tool.KEEP_ACCOUNT_TABLES and "account_last_project" not in tool.PRODUCT_TABLES
     assert "set_last_project" in tool.PRODUCT_COMMAND_TYPES and "set_last_project" not in tool.KEEP_COMMAND_TYPES
-    assert len(tool.PRODUCT_TABLES) == 98 and len(tool.KEEP_TABLES) == 70 and len(tool.MIXED_TABLES) == 3
+    # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case is memory content: +1 KEEP (70 -> 71), PRODUCT unchanged.
+    assert "decision_memory_legacy_origin" in tool.KEEP_MEMORY_TABLES and "decision_memory_legacy_origin" not in tool.PRODUCT_TABLES
+    assert len(tool.PRODUCT_TABLES) == 98 and len(tool.KEEP_TABLES) == 71 and len(tool.MIXED_TABLES) == 3
     assert tool.PRODUCT_TABLES | tool.KEEP_TABLES | tool.MIXED_TABLES == TABLES
     # the corpus half of KEEP is schema_coverage's own list, not a copy of it
     assert tool.KEEP_NORM_TABLES is EXEMPT_FROM_FINGERPRINT

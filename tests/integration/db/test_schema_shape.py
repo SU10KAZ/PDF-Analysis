@@ -402,6 +402,12 @@ NON_CONTRACT_TABLE_COLUMNS = {
     ("stage_ai_review", "group_id"),
     ("stage_ai_classification", "group_id"),
     ("stage_ai_synthesis", "group_id"),
+    # `0072_decision_memory_imported` (`FORK-L9B`): PDF-proverka's own keys and the importer's batch label,
+    # provenance strings and not contract identities; each column carries its own length CHECK.
+    ("decision_memory_legacy_origin", "legacy_object_id"),
+    ("decision_memory_legacy_origin", "legacy_version_id"),
+    ("decision_memory_legacy_origin", "legacy_item_id"),
+    ("decision_memory_legacy_origin", "import_batch_id"),
 }
 
 

@@ -462,12 +462,17 @@ from sqlalchemy import Engine, text
 #: generic ``am_guard_frozen_columns``). Relations, views, extensions, sequences, policies and the state topology are byte-identical to the ``0070``
 #: seal. The functions digest was re-measured by lane L1 (container ``rr-l1-pg``) after the body of ``am_guard_run_deletion_by_restart`` admitted
 #: ``partial`` as well as ``published`` (`R-155g`): the count stays 87, only the digest of that function's definition moves.
+#: Resealed 2026-11-27 for ``0072_decision_memory_imported`` (`FORK-L9B`), from this test's own observed output on throwaway PostgreSQL (the project
+#: image, container ``l9b-pg-test``) migrated fresh to ``0072``: relations +1 (``decision_memory_legacy_origin``, to 186), columns +14 (its 13 and
+#: ``decision_memory_case.origin_source``, to 1956), constraints +18 (to 2357), indexes +3 (its primary key, the legacy-key unique and the batch index,
+#: to 547), triggers +2 (its forget guard and forgotten-insert guard, to 306); functions, views, extensions, sequences, policies and the state topology
+#: are byte-identical to the ``0071`` seal.
 EXPECTED_INVENTORY: dict[str, tuple[int, str]] = {
-    "columns": (1942, "52f4adc2596bcbe72ecce0010373eb55d8a973e54f64182bf3335ef28d47b015"),
-    "relations": (185, "d946ca76640e7cf1d42bfc6cea4845074a20149a8317addfcda7b7dd6aa88a47"),
-    "constraints": (2339, "276ae6b668e2e49112ea28e64c4031c3ff2705b1fe2d4fb555191fcf46a0657b"),
-    "indexes": (544, "a36fbeee2185577392932023f5ea329b6b3d38c73de655446cc570a0085ab70a"),
-    "triggers": (304, "83233aee4ed4954d770300998fa8960f423ce9e0ad3aa037b91de22b373b71a0"),
+    "columns": (1956, "ad63b4775bd0c2b7d6997c7e07d3dbdcc0c890d62e446494de268806ad9f57a9"),
+    "relations": (186, "5c884e1516b3b3a864bae1be3d5822360800faf1e7bb52331e1b70460ff286ca"),
+    "constraints": (2357, "243d293c2fa02c47dc018e0574c31e46fd2de68fc9985c2ae8d3bb033b571287"),
+    "indexes": (547, "ad88b318a9a9e32a13f8609b4dce35a4cd8cbabfea285fbd38bd34c6088f3f9f"),
+    "triggers": (306, "1efc6211ed8ecd172ec7b282ca1fdcd1b3678d38020daa11569abc179512d7b4"),
     "functions": (87, "9a7a27586ae104fd04a562f06fbf0489f0be838a7065c2a35f76a6a4ccb387eb"),
     "views": (7, "5e78d3a1fd6d83febea265c402139aefd89d63afd83c1f38acd71979822d1ef8"),
     "extensions": (1, "81a067095db43b64056597402d99e045d6deba0c83f1a535889dda45ec7fefb1"),
