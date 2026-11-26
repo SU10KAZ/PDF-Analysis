@@ -1,7 +1,7 @@
 # ADR-0027: Decision memory — the case content is a primary record that outlives its source
 
 - Status: accepted
-- Date: 2026-11-09; revised 2026-11-18 (ADR-OPTIMISE-01)
+- Date: 2026-11-09; revised 2026-11-18 (ADR-OPTIMISE-01); amended 2026-11-27 (imported cases, `R-159l`)
 - Basis: accepted in the autonomous window 2026-11-09 (phase M1); **revisable by the repository owner** (a dated addendum). The owner was unreachable: every answer in «Answers recorded in this window» is the design's recommendation (`docs/program/DECISION-MEMORY-01.md` section 9). The owner's goal of 2026-11-07 (`docs/program/ROADMAP.md`, «Owner goals of 2026-11-07», items 2 and 3); the polls `R-153q`…`R-153ar` of 2026-11-10 as built into `ADR-0029`.
 - Amends (for the case content only): `ADR-0012` (the similar-case index is a rebuildable projection), owner ruling `R-16` («never a source of truth») and, for what an erase leaves, `R-146o` / `ADR-0022` section 3. · Amended by: `ADR-0029` (refines decisions 2, 3 and 6 and the answers to Q4 and Q8).
 - Related: `ADR-0006`, `ADR-0012`, `ADR-0020`, `ADR-0022`, `ADR-0026`. Design: `docs/program/DECISION-MEMORY-01.md`.
@@ -37,6 +37,18 @@ Q4 (cross-client examples) is closed by the owner: any project's case may be sho
 
 Open and not decided here: Q2 (client erase), Q5 (who may forget), Q9 (normative material), Q10 (the embedder), Q11 (the fine-tuning target); `ADR-0029` (decision 13) answers Q9(b) and Q10 in part. The export is not built. Embeddings, hints and prompt use belong to `ADR-0029` (decisions 3, 4, 5, 8).
 
+### Addendum 2026-11-27 — imported cases (`R-159a`…`R-159l`, `FORK-L9-LEGACY-IMPORT`, `FORK-L9B-MEMORY-IMPORTED-CASES`)
+
+A case may come from PDF-proverka instead of a product decision: `decision_memory_case.origin_source = legacy_import` (migration `0072_decision_memory_imported`; every earlier case is `product`).
+- **Origins.** It has no observation, finding or run. It has a project, document and version together only when its document was imported; otherwise none of them.
+- **Provenance.** `decision_memory_legacy_origin` (KEEP, under the forget guard) holds the legacy key, which is the idempotency key, the expert's name (`R-159d`), the norm strings, the import batch and the text source (`R-159i`).
+- **Decision.** Its decision has no ledger event (`source_decision_id` NULL, allowed only for `origin_kind` `imported`). It is authored by the service account «Импорт из старой системы».
+- **Content.** Its content is `provider_mode` `legacy` with `stage_id` `legacy`, and it may have no analysis profile, prompt bundle or recommendation. It has no evidence rows and `crop_state` `none_available`.
+- **Write path.** It is written only by `decision_memory.public.import_legacy_case`.
+- **Standing.** It is real data (`data_class` `real`), embedded by the ordinary backfill and offered as an example like any case. Like any case, it is never a decision authority (decision 3).
+- **Unchanged.** Decisions 2, 5 and 6 hold: the erase leaves it, its content is append-only with forget, and the context's boundary is the same.
+- **Revisit trigger.** «Real client data is about to enter the memory (`D-291`)» is met by this addendum.
+
 ## Consequences
 
 - Positive: a table added by the memory is a `KEEP` table; the purge and the erase stop on an unclassified table, which is the forcing function.
@@ -64,3 +76,4 @@ The owner revises any answer in the table (a dated addendum); one of the open qu
 - 2026-11-18 — compressed (ADR-OPTIMISE-01); the full earlier text: git show fb6c2203e:docs/architecture/adr/ADR-0027-decision-memory.md
 - 2026-11-18 — status statements updated to dev fb6c2203e: `D-390` is closed (the `data_class` setting exists, `scripts/recovery/memory_setting.py`); the hints are delivered by `ADR-0029` (`src/auditmanager/precedents/hints.py`); the export is still not built (no `decision_memory_export` table or export tool in the tree).
 - 2026-11-18 — Alternatives, Verification and Revisit trigger written from the decisions (the original had none).
+- 2026-11-27 — addendum «imported cases» (`R-159l`): a legacy case from PDF-proverka, migration `0072`, contract `1.61.0`.

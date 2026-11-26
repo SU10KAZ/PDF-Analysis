@@ -1,6 +1,6 @@
 # Task FORK-L9B-MEMORY-IMPORTED-CASES — imported cases in decision memory
 
-**Status:** a plan for the owner's approval (2026-11-26). Nothing is built yet.
+**Status:** approved by the owner on 2026-11-27 (`R-159l`, «Утверждаю, делай»); built on branch `docs/fork-l9-legacy-import`.
 
 ## Outcome
 Decision memory accepts PDF-proverka's 49,241 expert decisions (`R-159a`, `R-159h`…`R-159j`) as **imported cases**:

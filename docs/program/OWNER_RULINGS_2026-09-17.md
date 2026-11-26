@@ -2218,3 +2218,11 @@ The occasion: the stage-1 inventory (`scripts/legacy_import/inventory.py`, commi
 | R-159i | Poll «У 1 541 решения номер замечания указывает на другое замечание после повторного анализа. Чей текст брать?»: «Текст из журнала (Рекомендую)». | Where the log and the latest analysis disagree, the case takes the log's text, which was recorded at the decision. |
 | R-159j | Poll «1 028 решений относятся к удалённым документам. Что с ними делать?»: «В память решений (Рекомендую)». | They enter decision memory with no document. |
 | R-159k | Poll «Объект 256 тоже содержит сравнения стадий (85 версий). Делать как для 272, 313 и Stories?»: «Да, как для трёх других (Рекомендую)». | `R-159g` extends to object 256. Stage PDFs enter as ordinary documents, and a PDF with the same content is loaded once. |
+
+## 3.68 — R-159l, imported cases in decision memory (owner's poll answer, 2026-11-27)
+
+The occasion: decision memory (migration `0059`) makes every case name a run, an observation, a finding, a project, a document and a version of the product, and every decision name a ledger event. PDF-proverka's decisions have none of these (`R-159h`, `R-159j`), and fabricating them is forbidden. The plan is `docs/program/tasks/FORK-L9B-MEMORY-IMPORTED-CASES.md`.
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159l | Poll «Утверждаете план «Импортированные записи в памяти решений»? Старые решения станут отдельным видом записи без прогона и замечания в новой системе, со справкой о происхождении. ИИ-критик использует их как примеры. Нужны миграция базы 0072, поправка к ADR-0027 и небольшая правка API.»: «Утверждаю, делай (Рекомендую)». | `FORK-L9B` is approved and built: migration `0072_decision_memory_imported`, the write path `import_legacy_case`, the readers, the minor contract `1.61.0`, and the dated addendum to `ADR-0027`. |
