@@ -24,6 +24,7 @@ export function summary(over: Partial<DecisionMemoryCaseSummary> = {}): Decision
     data_class: 'test',
     crop_state: 'referenced',
     origin_project_uid: PROJECT,
+    origin_source: 'product',
     captured_at: '2026-11-09T09:00:00Z',
     status: 'active',
     status_reason_code: null,

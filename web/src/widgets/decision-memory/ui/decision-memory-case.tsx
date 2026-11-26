@@ -58,6 +58,13 @@ function Section({ title, count, children }: { readonly title: string; readonly 
   );
 }
 
+/** `FORK-L9B` (contract 1.61.0): a case imported from PDF-proverka has its own provider mode and no stage of this product. */
+const LEGACY_SOURCE_WORDS = 'импорт из PDF-proverka';
+
+function providerModeLabel(mode: 'live' | 'recorded' | 'legacy'): string {
+  return mode === 'legacy' ? LEGACY_SOURCE_WORDS : PROVIDER_MODE_LABELS[mode];
+}
+
 function stageLabel(stageId: string): string {
   return (STAGE_LABELS as Readonly<Record<string, string | undefined>>)[stageId] ?? stageId;
 }
@@ -125,7 +132,11 @@ export function DecisionMemoryCaseView({ data, isLoading, error, manage, onBack 
         <div><dt>Раздел</dt><dd><MemorySectionCell code={summary.section_code} /></dd></div>
         <div><dt>Записано</dt><dd><time dateTime={summary.captured_at}>{formatInstant(summary.captured_at)}</time></dd></div>
         <div><dt>Данные</dt><dd>{MEMORY_DATA_CLASS_LABELS[summary.data_class]}</dd></div>
-        <div><dt>Объект</dt><dd><code data-memory-origin-project={summary.origin_project_uid}>{summary.origin_project_uid}</code></dd></div>
+        <div><dt>Объект</dt><dd>{summary.origin_project_uid === null ? (
+          <span data-memory-origin-project="">не перенесён ({LEGACY_SOURCE_WORDS})</span>
+        ) : (
+          <code data-memory-origin-project={summary.origin_project_uid}>{summary.origin_project_uid}</code>
+        )}</dd></div>
         <div><dt>Кадры</dt><dd>{MEMORY_CROP_STATE_LABELS[summary.crop_state]}</dd></div>
         <div><dt>Дело</dt><dd><code>{summary.case_id}</code></dd></div>
       </dl>
@@ -146,7 +157,9 @@ export function DecisionMemoryCaseView({ data, isLoading, error, manage, onBack 
           {content === null ? null : (
             <Section title="Замечание и рекомендация">
               <p className={styles.text} data-memory-finding-text="">{content.finding_text}</p>
-              <p className={styles.text} data-memory-recommendation-text="">{content.recommendation_text}</p>
+              {content.recommendation_text === null ? null : (
+                <p className={styles.text} data-memory-recommendation-text="">{content.recommendation_text}</p>
+              )}
               <p className={styles.itemMeta}>
                 {content.proposed_severity === null ? null : (
                   <span className={styles.inlineEnd}><SeverityBadge severity={content.proposed_severity} title="Критичность, предложенная моделью" /></span>
@@ -157,7 +170,9 @@ export function DecisionMemoryCaseView({ data, isLoading, error, manage, onBack 
                     {content.stated_value === null ? null : <>указано: {content.stated_value} · </>}
                   </>
                 )}
-                этап: {stageLabel(content.stage_id)} · профиль <code>{content.analysis_profile_id}</code> · {PROVIDER_MODE_LABELS[content.provider_mode]}
+                {content.provider_mode === 'legacy' ? null : <>этап: {stageLabel(content.stage_id)} · </>}
+                {content.analysis_profile_id === null ? null : <>профиль <code>{content.analysis_profile_id}</code> · </>}
+                {providerModeLabel(content.provider_mode)}
               </p>
             </Section>
           )}

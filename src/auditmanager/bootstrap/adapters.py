@@ -3699,7 +3699,8 @@ class DecisionMemoryAdapter(_SessionHolder):
 def _memory_summary(item: Any) -> models.DecisionMemoryCaseSummary:
     return models.DecisionMemoryCaseSummary(
         case_id=item.case_id, category=item.category, section_code=item.section_code, data_class=item.data_class,
-        crop_state=item.crop_state, origin_project_uid=item.origin_project_uid, captured_at=item.captured_at, status=item.status,
+        crop_state=item.crop_state, origin_project_uid=item.origin_project_uid, origin_source=item.origin_source,
+        captured_at=item.captured_at, status=item.status,
         status_reason_code=item.status_reason_code, status_changed_at=item.status_changed_at,
         current_verdict=item.current_verdict, current_severity=item.current_severity,
         current_origin_kind=item.current_origin_kind, current_decided_at=item.current_decided_at,

@@ -155,7 +155,8 @@ def _case(**extra: Any) -> dict[str, Any]:
     """A case as a forgotten one is answered (no content, empty lists): the shortest valid body."""
     summary = {
         "case_id": f"dmc_{ULID}", "category": "dimensions", "section_code": None, "data_class": "test", "crop_state": "none_available",
-        "origin_project_uid": f"prj_{ULID}", "captured_at": "2026-11-11T09:00:00Z", "status": "active", "status_reason_code": None,
+        "origin_project_uid": f"prj_{ULID}", "origin_source": "product", "captured_at": "2026-11-11T09:00:00Z", "status": "active",
+        "status_reason_code": None,
         "status_changed_at": None, "current_verdict": "accepted", "current_severity": None, "current_origin_kind": "direct",
         "current_decided_at": "2026-11-11T09:00:00Z", "decision_count": 1,
     }

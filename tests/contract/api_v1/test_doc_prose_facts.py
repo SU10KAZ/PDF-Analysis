@@ -582,6 +582,10 @@ KNOWN_HISTORICAL_TRIPLES: frozenset[tuple[str, str]] = frozenset(
         # contract as 1.59.0, and the file's "Facts of this tree" states the current head; the entries are records of their day and are kept
         # as written.
         ("docs/program/CURRENT_STATE.md", "migration head `0070_document"),
+        # CURRENT_STATE.md's `LOCAL-AGENT-01` entry (2026-11-20) records the head of its day, "API `1.60.0` and migration head
+        # `0071_run_restart` unchanged". `FORK-L9B` then added `0072_decision_memory_imported` and resealed the contract as 1.61.0, and
+        # the file's "Facts of this tree" states the current head; the entry is a record of its day and is kept as written.
+        ("docs/program/CURRENT_STATE.md", "migration head `0071_run"),
     }
 )
 

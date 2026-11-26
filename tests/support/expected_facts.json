@@ -2502,6 +2502,6 @@
     "api_codes": 27,
     "stored_vocabulary": 25
   },
-  "migration_head": "0071_run_restart",
-  "contract_version": "1.60.0"
+  "migration_head": "0072_decision_memory_imported",
+  "contract_version": "1.61.0"
 }

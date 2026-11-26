@@ -11,7 +11,23 @@ Minimum conventions:
 - object-level authorization server-side;
 - file reads return safe/scoped representations, not internal S3 key.
 
-## Current contract `1.60.0` (`SESSION-RENEW-01`)
+## Current contract `1.61.0` (`FORK-L9B`)
+
+Imported cases in the decision memory (`docs/program/tasks/FORK-L9B-MEMORY-IMPORTED-CASES.md`, owner rulings `R-159a`…`R-159l`, `ADR-0027` addendum
+2026-11-27): an expert decision of PDF-proverka enters the memory as a case of its own kind. **No operation, no schema**; one migration
+(`0072_decision_memory_imported`, head `0072`); no new error code, no identity prefix, no state transition.
+
+- **`DecisionMemoryCaseSummary`** gains the required response member `origin_source` (`product` | `legacy_import`), and its `origin_project_uid` may be `null`:
+  an imported case whose document was not imported names no project.
+- **`DecisionMemoryContent`**: `provider_mode` gains `legacy`, and `recommendation_text` and `analysis_profile_id` may be `null`, only for `legacy`.
+- **A minor with a strict-reading note (as `R-154h`).** Every change is in a response; no request moves. A reader that validates responses strictly against
+  1.60.0 rejects a `legacy` case: an unknown member (`origin_source`), a `null` where a string was required, or an unknown enum value. Such a reader sees
+  these only once a legacy case exists, which the stand has only after `FORK-L9-LEGACY-IMPORT` loads one. The web client is regenerated in the same change
+  and its case card shows an imported case («импорт из PDF-proverka», no project, no recommendation, no profile).
+- **The surface** stays 304 paths, 333 operations and 826 schemas; the migration head is `0072`. The domain catalogs stay at candidate revision 72
+  (nothing in them moves but their `contract_version`).
+
+## Contract `1.60.0` (`SESSION-RENEW-01`, historical)
 
 The seal of the sliding session (owner ruling of 2026-11-18): a reviewer who is working is not signed out. Additive: **one operation, no schema**; no
 migration (head `0071`), no new error code, no identity prefix, no state transition, no new property of an existing schema.

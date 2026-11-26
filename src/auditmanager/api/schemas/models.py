@@ -1163,7 +1163,7 @@ class PageInfo(_Object):
 class ErrorEnvelope(_Object):
     """The one failure shape. Rendered by ``envelope_response`` and by nothing else."""
 
-    contract_version: Literal["1.60.0"]
+    contract_version: Literal["1.61.0"]
     error_code: ErrorCode
     message: Annotated[str, Field(min_length=1, max_length=512)]
     correlation_id: CorrelationId
@@ -9323,7 +9323,10 @@ class DecisionMemoryCaseSummary(_Object):
     section_code: Annotated[str, Field(min_length=1, max_length=64)] | None
     data_class: _MemoryDataClass
     crop_state: Literal["referenced", "none_available"]
-    origin_project_uid: ProjectUid
+    #: ``null`` for a case imported from PDF-proverka whose document was not imported (1.61.0, `FORK-L9B`).
+    origin_project_uid: ProjectUid | None
+    #: ``product``: the copy of a product decision; ``legacy_import``: a decision of PDF-proverka (1.61.0, `ADR-0027` addendum 2026-11-27).
+    origin_source: Literal["product", "legacy_import"]
     captured_at: datetime
     status: _MemoryCaseStatus
     status_reason_code: _MemoryStatusReason | None
@@ -9356,13 +9359,16 @@ class DecisionMemoryContent(_Object):
     """What the model proposed, as it stood when the decision was taken (immutable, a primary record from capture)."""
 
     finding_text: Annotated[str, Field(min_length=1, max_length=4000)]
-    recommendation_text: Annotated[str, Field(min_length=1, max_length=4000)]
+    #: ``null`` only for ``provider_mode`` ``legacy`` (1.61.0): the old system recorded no recommendation for that decision.
+    recommendation_text: Annotated[str, Field(min_length=1, max_length=4000)] | None
     proposed_severity: Severity | None
     required_value: Annotated[str, Field(min_length=1, max_length=200)] | None
     stated_value: Annotated[str, Field(min_length=1, max_length=200)] | None
     stage_id: Annotated[str, Field(min_length=1, max_length=64)]
-    analysis_profile_id: AnalysisProfileId
-    provider_mode: Literal["live", "recorded"]
+    #: ``null`` only for ``provider_mode`` ``legacy`` (1.61.0): no analysis profile of this product made an imported case.
+    analysis_profile_id: AnalysisProfileId | None
+    #: ``legacy`` (1.61.0): a case imported from PDF-proverka (`FORK-L9B`).
+    provider_mode: Literal["live", "recorded", "legacy"]
     unverified_reason: Annotated[str, Field(min_length=1, max_length=200)] | None = None
 
 

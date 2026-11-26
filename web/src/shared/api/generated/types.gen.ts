@@ -6,18 +6,18 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.60.0 (OpenAPI 3.1.0)
- *   sha256 86b7a68798f02cbece24382716603e1ecaefbeddefacae8bb8d65cf28a07041b
+ *   AuditManager PC-01 API 1.61.0 (OpenAPI 3.1.0)
+ *   sha256 11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
  */
 
 /** The `info.version` of the contract these types were generated from. */
-export const CONTRACT_VERSION = '1.60.0';
+export const CONTRACT_VERSION = '1.61.0';
 
 /** sha256 of the OpenAPI document these types were generated from. */
-export const CONTRACT_DIGEST = '86b7a68798f02cbece24382716603e1ecaefbeddefacae8bb8d65cf28a07041b';
+export const CONTRACT_DIGEST = '11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218';
 
 /** Every component schema name in the contract, sorted. */
 export const SCHEMA_NAMES = [
@@ -3997,7 +3997,10 @@ export type DecisionMemoryCaseSummary = {
   current_verdict: "accepted" | "rejected" | null;
   data_class: "test" | "real";
   decision_count: number;
-  origin_project_uid: ProjectUid;
+  /** The project of the case's origin. `null` for a case imported from PDF-proverka whose document was not imported (1.61.0, `FORK-L9B`). */
+  origin_project_uid: ProjectUid | null;
+  /** `product`: the copy of a product decision, with its observation, finding, project, document, version and run. `legacy_import`: an expert decision of PDF-proverka (1.61.0, `ADR-0027` addendum 2026-11-27), with no observation, finding or run of this product. */
+  origin_source: "product" | "legacy_import";
   section_code: string | null;
   status: "active" | "withdrawn" | "forgotten";
   status_changed_at: string | null;
@@ -4016,11 +4019,14 @@ export type DecisionMemoryComment = {
 
 /** What the model proposed, as it stood when the decision was taken (immutable, a primary record from capture). */
 export type DecisionMemoryContent = {
-  analysis_profile_id: AnalysisProfileId;
+  /** `null` only for `provider_mode` `legacy` (1.61.0): no analysis profile of this product made an imported case. */
+  analysis_profile_id: AnalysisProfileId | null;
   finding_text: string;
   proposed_severity: Severity | null;
-  provider_mode: "live" | "recorded";
-  recommendation_text: string;
+  /** `live` or `recorded` for a case captured from this product's run; `legacy` (1.61.0) for a case imported from PDF-proverka. */
+  provider_mode: "live" | "recorded" | "legacy";
+  /** `null` only for `provider_mode` `legacy` (1.61.0): the old system recorded no recommendation for that decision. */
+  recommendation_text: string | null;
   required_value: string | null;
   stage_id: string;
   stated_value: string | null;
@@ -4403,7 +4409,7 @@ export type ErrorCode = (typeof ERROR_CODE_VALUES)[number];
 
 /** The one failure shape. Rendered by ``envelope_response`` and by nothing else. */
 export type ErrorEnvelope = {
-  contract_version: "1.60.0";
+  contract_version: "1.61.0";
   correlation_id: CorrelationId;
   details?: {
     [key: string]: string | number | boolean | null;

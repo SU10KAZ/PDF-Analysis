@@ -10,7 +10,11 @@
 > `contracts/events/v1/**`. Where this document and one of those disagree, the frozen
 > contract wins and the disagreement is a defect in this file.
 
-## Current surface amendment — 1.60.0 / 0071
+## Current surface amendment — 1.61.0 / 0072
+
+`FORK-L9B` (owner rulings `R-159a`…`R-159l`, `ADR-0027` addendum 2026-11-27): no operation and no schema is added, so the table of §7 and the list of keyed writes do not move. `DecisionMemoryCaseSummary` gains `origin_source` (`product` | `legacy_import`) and its `origin_project_uid` may be `null`; `DecisionMemoryContent.provider_mode` gains `legacy`, with `recommendation_text` and `analysis_profile_id` then possibly `null`. Storage is migration `0072_decision_memory_imported` (the case's `origin_source`, the provenance table `decision_memory_legacy_origin`). The surface counts of this seal and the record of the change are in `contracts/api/v1/README.md`.
+
+## Surface amendment — 1.60.0 / 0071
 
 `SESSION-RENEW-01` (owner ruling of 2026-11-18, the sliding session): one operation joins the table of §7, `renewToken` (`POST /auth/token/renew`, behind the bearer seam, any active account, `200` answers the existing `IssueTokenResponse`): a fresh credential for the account behind the one presented, under the epoch and label its row holds now, with the new `TOKEN_LIFETIME_SECONDS` (8 h 10 min). It is not a keyed write (nothing is created), is reachable for an account on a default credential and for one with an incomplete profile, and answers the seam's `401` for a revoked, archived, deleted or expired credential. No schema, no migration, the head stays `0071_run_restart`. The surface counts of this seal and the record of the change are in `contracts/api/v1/README.md`.
 

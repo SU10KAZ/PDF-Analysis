@@ -6,8 +6,8 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.60.0 (OpenAPI 3.1.0)
- *   sha256 86b7a68798f02cbece24382716603e1ecaefbeddefacae8bb8d65cf28a07041b
+ *   AuditManager PC-01 API 1.61.0 (OpenAPI 3.1.0)
+ *   sha256 11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
