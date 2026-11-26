@@ -88,9 +88,10 @@ class Vote:
     verdict: str
     decided_at: datetime
     cosine: float
-    project_uid: str
-    document_uid: str
-    version_uid: str
+    #: ``None`` for an imported case without an imported document (`FORK-L9B`); see :class:`PrecedentCase`.
+    project_uid: str | None
+    document_uid: str | None
+    version_uid: str | None
     origin_kind: str
     independent: bool
     case: PrecedentCase
@@ -168,7 +169,8 @@ def select_votes(
                 skip(EXCLUDED_NO_VOTE)
             elif event.decided_at < window_start:
                 skip(EXCLUDED_OUTSIDE_WINDOW)
-            elif case.run_id == finding.run_id:
+            elif case.run_id is not None and case.run_id == finding.run_id:
+                # An imported case has no run (`FORK-L9B`); two missing runs are not "the same run".
                 skip(EXCLUDED_SAME_RUN)
             else:
                 eligible.append(
@@ -188,7 +190,8 @@ def select_votes(
 
     by_version: dict[str, list[Vote]] = {}
     for vote in eligible:
-        by_version.setdefault(vote.version_uid, []).append(vote)
+        # An imported case without a version (`FORK-L9B`) is a group of its own: missing versions are not one version.
+        by_version.setdefault(vote.version_uid if vote.version_uid is not None else f"case:{vote.case_id}", []).append(vote)
     kept: list[Vote] = []
     for group in by_version.values():
         group.sort(key=lambda vote: (-vote.cosine, vote.case_id))

@@ -1,7 +1,8 @@
 """Cross-context surface of the decision-memory boundary.
 
 The composition root's capture assembler builds a :class:`CaptureSnapshot` from the other contexts and hands it to
-:class:`MemoryRepository`; nothing else outside this package is meant to write the memory.
+:class:`MemoryRepository`; nothing else outside this package is meant to write the memory, except the importer of PDF-proverka's decisions through
+:func:`import_legacy_case` (`FORK-L9B`, `ADR-0027` addendum 2026-11-27).
 """
 
 from __future__ import annotations
@@ -42,6 +43,21 @@ from auditmanager.decision_memory.models import (
     NormRef,
     capture_version_of,
     content_digest,
+)
+from auditmanager.decision_memory.legacy_import import (
+    CAPTURE_VERSION_LEGACY,
+    ORIGIN_SOURCE_LEGACY_IMPORT,
+    ORIGIN_SOURCE_PRODUCT,
+    ORIGIN_SOURCES,
+    PROVIDER_MODE_LEGACY,
+    SEVERITY_BY_LEGACY,
+    SOURCE_SYSTEM_PDF_PROVERKA,
+    ImportedDocument,
+    LegacyDecisionFact,
+    LegacyImportResult,
+    LegacyKey,
+    import_legacy_case,
+    legacy_digest,
 )
 from auditmanager.decision_memory.reads import (
     MAX_PAGE,
@@ -89,6 +105,7 @@ __all__ = [
     "CASE_STATUSES",
     "CAPTURE_VERSION",
     "CAPTURE_VERSION_BLOCK_EVIDENCE",
+    "CAPTURE_VERSION_LEGACY",
     "CAPTURED_EVENT_TYPES",
     "COMMENT_ALREADY_CAPTURED",
     "COMMENT_CAPTURED",
@@ -109,6 +126,10 @@ __all__ = [
     "KIND_WITHDRAW",
     "MAX_PAGE",
     "ORIGIN_KINDS",
+    "ORIGIN_SOURCES",
+    "ORIGIN_SOURCE_LEGACY_IMPORT",
+    "ORIGIN_SOURCE_PRODUCT",
+    "PROVIDER_MODE_LEGACY",
     "SELECTION_RULE_BLOCK_CROP",
     "SELECTION_RULE_PAGE_IMAGES",
     "SETTING_DATA_CLASS",
@@ -116,6 +137,8 @@ __all__ = [
     "SETTING_NAMES",
     "SETTING_TRAINING_USE",
     "SETTING_VALUES",
+    "SEVERITY_BY_LEGACY",
+    "SOURCE_SYSTEM_PDF_PROVERKA",
     "STATUS_ACTIVE",
     "STATUS_FORGOTTEN",
     "STATUS_KINDS",
@@ -134,6 +157,10 @@ __all__ = [
     "CropRef",
     "DecisionFact",
     "EvidenceItem",
+    "ImportedDocument",
+    "LegacyDecisionFact",
+    "LegacyImportResult",
+    "LegacyKey",
     "MemoryCounts",
     "MemoryReader",
     "MemoryRepository",
@@ -142,6 +169,8 @@ __all__ = [
     "StatusChange",
     "capture_version_of",
     "content_digest",
+    "import_legacy_case",
+    "legacy_digest",
     "next_status",
     "restore_case",
     "select_block_crops",

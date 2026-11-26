@@ -69,7 +69,8 @@ _WINDOW_SETTING = text(
 #: Cases that are not forgotten and have neither an intent nor a vector for the view: the backfill (plan-v5 section 5, «Добор»). A forgotten
 #: case takes no new row (the database refuses it), so it is left out here rather than refused one by one.
 _CASES_WITHOUT_INTENT = text(
-    "SELECT k.case_id, c.revision, k.category, c.finding_text, c.recommendation_text "
+    # `FORK-L9B`: an imported case may have no recommendation; its view is built from an empty one, as a product case never needs.
+    "SELECT k.case_id, c.revision, k.category, c.finding_text, COALESCE(c.recommendation_text, '') "
     "FROM decision_memory_case k JOIN decision_memory_content c ON c.case_id = k.case_id "
     "WHERE NOT EXISTS (SELECT 1 FROM decision_memory_status_event f WHERE f.case_id = k.case_id AND f.kind = 'forget') "
     "AND NOT EXISTS (SELECT 1 FROM decision_memory_embedding_intent i WHERE i.case_id = c.case_id AND i.revision = c.revision "
@@ -84,7 +85,7 @@ _INSERT_INTENT = text(
     "ON CONFLICT ON CONSTRAINT uq_decision_memory_embedding_intent_view DO NOTHING"
 )
 _PENDING = text(
-    "SELECT i.intent_id, i.case_id, i.revision, i.input_sha256, k.category, c.finding_text, c.recommendation_text "
+    "SELECT i.intent_id, i.case_id, i.revision, i.input_sha256, k.category, c.finding_text, COALESCE(c.recommendation_text, '') "
     "FROM decision_memory_embedding_intent i "
     "JOIN decision_memory_case k ON k.case_id = i.case_id "
     "JOIN decision_memory_content c ON c.case_id = i.case_id AND c.revision = i.revision "

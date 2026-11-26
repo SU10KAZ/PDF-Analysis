@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from auditmanager.precedents.models import DecisionEvent
+from auditmanager.precedents.models import DecisionEvent, PrecedentCase
 from auditmanager.precedents.similarity import Thresholds
 from auditmanager.precedents.votes import (
     EXCLUDED_BELOW_ANALOGOUS,
@@ -163,3 +163,26 @@ def test_a_naive_moment_or_an_unknown_origin_is_refused_not_guessed():
         DecisionEvent(REJECTED, datetime(2026, 1, 1))
     with pytest.raises(ValueError):
         DecisionEvent(REJECTED, ago(1), "typed-by-hand")
+
+
+def _imported(case_id: str, verdict: str = REJECTED) -> PrecedentCase:
+    """`FORK-L9B`: a case imported from PDF-proverka without an imported document: no run, no project, no document, no version."""
+    from dataclasses import replace
+
+    return replace(case(case_id, verdict, origin="imported"), project_uid=None, document_uid=None, version_uid=None, run_id=None)
+
+
+def test_an_imported_case_without_a_run_votes_and_two_missing_runs_are_not_the_same_run():
+    vote_set = _votes([scored(_imported("legacy-1"))])
+    assert _ids(vote_set) == ["legacy-1"] and vote_set.excluded == ()
+    assert vote_set.votes[0].project_uid is None and vote_set.votes[0].version_uid is None
+    # A finding of a replay has no run either (it is an imported case itself): still not "the same run".
+    replayed = select_votes(finding(run_id=None), [scored(_imported("legacy-2"))], as_of=NOW, thresholds=TH)
+    assert _ids(replayed) == ["legacy-2"]
+
+
+def test_imported_cases_without_a_version_are_not_one_version_for_the_cap():
+    items = [scored(_imported(f"legacy-{index}"), 0.90) for index in range(4)]
+    vote_set = _votes(items)
+    assert sorted(_ids(vote_set)) == ["legacy-0", "legacy-1", "legacy-2", "legacy-3"]
+    assert vote_set.excluded == ()

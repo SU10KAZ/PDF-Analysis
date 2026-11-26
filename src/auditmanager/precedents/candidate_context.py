@@ -37,13 +37,13 @@ _VECTOR_CASES = """
     JOIN decision_memory_case_current c ON c.case_id = k.case_id
     JOIN decision_memory_content content ON content.case_id = e.case_id AND content.revision = e.revision
     WHERE c.status = 'active' AND c.current_verdict IN ('accepted', 'rejected')
-      AND c.section_code = :section AND c.data_class = :data_class AND k.origin_run_id <> :run_id
+      AND c.section_code = :section AND c.data_class = :data_class AND k.origin_run_id IS DISTINCT FROM :run_id
       AND e.view_kind = :view AND e.embedding_profile = :profile AND e.model_revision = :model_revision
       AND e.revision = (SELECT max(revision) FROM decision_memory_content latest WHERE latest.case_id = e.case_id)
 """
 _WARM = text("""
     SELECT e.case_id, e.revision, e.input_sha256, e.embedding_sha256, k.origin_observation_id,
-           k.category, content.finding_text, content.recommendation_text
+           k.category, content.finding_text, COALESCE(content.recommendation_text, '') AS recommendation_text
     """ + _VECTOR_CASES + """
       AND e.input_sha256 = :input_sha256
     ORDER BY e.case_id COLLATE "C" LIMIT 1
@@ -64,7 +64,8 @@ _WARM_VECTOR = text("""
 _CURRENT_CASE = text("""
     SELECT e.case_id, e.revision, e.input_sha256, e.embedding_sha256,
            k.category, k.origin_run_id, k.origin_version_uid, k.content_sha256,
-           content.finding_text, content.recommendation_text, content.unverified_reason, content.source_observations,
+           content.finding_text, COALESCE(content.recommendation_text, '') AS recommendation_text, content.unverified_reason,
+           content.source_observations,
            c.status_event_id, c.current_decision_id, c.current_verdict, c.current_origin_kind,
            c.current_decided_at, d.source_decision_id, dt.comment AS decision_reason
     """ + _VECTOR_CASES.replace("WHERE", "JOIN decision_memory_decision d ON d.memory_decision_id = c.current_decision_id\n"
@@ -223,10 +224,10 @@ def candidate_context_request(session: Session, *, run_id: str, request: ModelRe
             neighbours = list(session.execute(_SCAN, {**params, "vector": vector, "floor": floor,
                 "limit": MAX_CASES_PER_INPUT}).mappings())
             for row in [warm, *neighbours]:
-                locks[row["case_id"]] = row["origin_observation_id"]
+                locks[row["case_id"]] = row["origin_observation_id"]  # None for an imported case (`FORK-L9B`): it has no comments' lock
             selected.append((item, warm, neighbours))
     # Match capture's lock order: comment/decision serialization, then case status.
-    for observation_id in sorted(set(locks.values())):
+    for observation_id in sorted({value for value in locks.values() if value is not None}):
         session.execute(_LOCK, {"key": COMMENT_LOCK_PREFIX + observation_id})
     for case_id in sorted(locks):
         session.execute(_LOCK, {"key": STATUS_LOCK_PREFIX + case_id})

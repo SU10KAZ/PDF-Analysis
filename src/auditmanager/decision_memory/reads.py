@@ -26,7 +26,9 @@ MAX_PAGE: Final[int] = 200
 _CURRENT_COLUMNS = (
     "case_id, category, section_code, data_class, crop_state, origin_project_uid, captured_at, status, status_event_id, "
     "status_reason_code, status_changed_at, current_decision_id, current_verdict, current_severity, current_origin_kind, "
-    "current_decided_at, decision_count"
+    "current_decided_at, decision_count, "
+    # `0072_decision_memory_imported` (`FORK-L9B`): the kind of a case. The view of `0061` predates the column, so it is read from the case.
+    "(SELECT k.origin_source FROM decision_memory_case k WHERE k.case_id = decision_memory_case_current.case_id) AS origin_source"
 )
 
 _SETTINGS = text(
@@ -80,7 +82,8 @@ class CaseSummary:
     section_code: str | None
     data_class: str
     crop_state: str
-    origin_project_uid: str
+    #: ``None`` for an imported case whose document was not imported (`FORK-L9B`).
+    origin_project_uid: str | None
     captured_at: datetime
     status: str
     status_event_id: str | None
@@ -92,6 +95,8 @@ class CaseSummary:
     current_origin_kind: str | None
     current_decided_at: datetime | None
     decision_count: int
+    #: ``product`` or ``legacy_import`` (`FORK-L9B`, migration ``0072``).
+    origin_source: str = "product"
 
 
 @dataclass(frozen=True, slots=True)

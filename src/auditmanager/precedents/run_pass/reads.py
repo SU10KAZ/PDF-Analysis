@@ -252,8 +252,10 @@ def load_cases(session: Session, case_ids: Iterable[str]) -> dict[str, Precedent
     cases: dict[str, PrecedentCase] = {}
     for case_id, head in heads.items():
         cases[case_id] = PrecedentCase(
-            case_id=case_id, section=None if head[6] is None else str(head[6]), data_class=str(head[7]), project_uid=str(head[1]),
-            document_uid=str(head[2]), version_uid=str(head[3]), run_id=str(head[4]), active=True,
+            case_id=case_id, section=None if head[6] is None else str(head[6]), data_class=str(head[7]),
+            # `FORK-L9B`: an imported case has no run and maybe no document; a missing identity stays None, never the string "None".
+            project_uid=None if head[1] is None else str(head[1]), document_uid=None if head[2] is None else str(head[2]),
+            version_uid=None if head[3] is None else str(head[3]), run_id=None if head[4] is None else str(head[4]), active=True,
             decisions=tuple(decisions.get(case_id, ())),
             comments=tuple(CaseComment(text=str(item["comment"]), written_at=item["decided_at"]) for item in comments.get(case_id, ())))
     return cases

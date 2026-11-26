@@ -104,10 +104,12 @@ class PrecedentCase:
     case_id: str
     section: str | None
     data_class: str
-    project_uid: str
-    document_uid: str
-    version_uid: str
-    run_id: str
+    #: ``None`` for a case imported from PDF-proverka (`FORK-L9B`, migration ``0072``): it has no run, and has a project, document and version
+    #: only when its document was imported. No rule may read two ``None`` as "the same run" or "the same version".
+    project_uid: str | None
+    document_uid: str | None
+    version_uid: str | None
+    run_id: str | None
     active: bool = True
     decisions: tuple[DecisionEvent, ...] = ()
     comments: tuple[CaseComment, ...] = ()
