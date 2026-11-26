@@ -203,7 +203,8 @@ objects, or a client asking for a storage statement); under `A-3` no scan covers
   (`R-156h`); development and production share the machine and its disk. The current production VPS is
   unchanged until the owner decides otherwise.
 - **Data.** Only the norms corpus arrives (`R-156g`): the verified bundle, transferred once by the owner and
-  imported locally.
+  imported locally. **Amended 2026-11-26 (`R-159a`…`R-159g`):** PDF-proverka's documents and expert decisions
+  are imported too, through the ordinary ingest and decision memory (`FORK-L9-LEGACY-IMPORT`).
 - **Database.** PostgreSQL stays in the stack (`R-156d`); for the fork this replaces the planned managed
   cluster (`R-153ab`, `docs/program/YC-MOVE-PLAN.md`).
 - **Objects.** MinIO in the stack at bring-up; an early lane of the fork moves the objects to a private Yandex

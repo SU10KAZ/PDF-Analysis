@@ -54,7 +54,7 @@ pgvector 0.8.6. There is no separate external or distributed vector database. Au
    they arrive, by a model larger than today's BGE-M3 int8 profile; there is no night window. Vectors stay
    in the local PostgreSQL with pgvector 0.8.6 on the repository's own image, one failure domain: no managed
    or external vector service, because the managed offers are cut down and too slow for on-the-fly
-   embedding. Only the norms corpus arrives there (`R-156g`). The code is written in the fork (`R-156k`).
+   embedding. Only the norms corpus arrives there (`R-156g`; amended by `R-159a`: PDF-proverka's documents and expert decisions follow, `FORK-L9-LEGACY-IMPORT`). The code is written in the fork (`R-156k`).
    - The active embedding profile is a setting, not a literal. A profile names the exact weights, runtime
      and precision; vectors of different profiles are never mixed; the profile is part of each vector key
      and each profile has its own partial HNSW index.
