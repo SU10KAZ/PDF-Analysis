@@ -1,7 +1,7 @@
 {
   "lock_version": 1,
   "purpose": "Everything a later regeneration needs to prove the committed API client matches its input: the toolchain pins, the exact generator invocation, and the exact OpenAPI bytes the client was generated from. Verified by web/tests/guards/frontend-lock.guard.test.ts, which recomputes every digest here and fails if one has moved.",
-  "owner": "FORK-L9B",
+  "owner": "FORK-L9A-IRD-SECTION",
   "toolchain": {
     "node": "22.23.1",
     "npm": "10.9.8",
@@ -16,18 +16,18 @@
   },
   "openapi": {
     "path": "contracts/api/v1/openapi.json",
-    "sha256": "11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218",
-    "content_commit": "cb8f8eb8d7be66e2ca145f3bed295969432041f4",
-    "content_commit_subject": "chore(contract): reseal 1.61.0 for imported decision-memory cases — 304 paths / 333 operations / 826 schemas, head 0072 (FORK-L9B)",
+    "sha256": "376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14",
+    "content_commit": "69496bcff01535834f1dd02b79696bf26f8fe7cb",
+    "content_commit_subject": "feat(sections): the storage-only section ИРД — contract 1.62.0, migration 0073 (FORK-L9A-IRD-SECTION, R-159e)",
     "dispatch_named_commit": "ccf8d47bd4dedb4ffc2eb613fba28267f4557202",
-    "commit_note": "Resealed by FORK-L9B: contract 1.61.0, on top of 1.60.0. No operation, no schema: DecisionMemoryCaseSummary gains origin_source and a nullable origin_project_uid; DecisionMemoryContent gains provider_mode legacy with nullable recommendation_text and analysis_profile_id. Generated with node 20 (the pinned 22.23.1 was not on the host); the generator has no dependencies and api:verify passed.",
+    "commit_note": "Resealed by FORK-L9A-IRD-SECTION: contract 1.62.0, on top of 1.61.0. One schema, no operation: DocumentSection (ProjectSection and the storage-only IRD) replaces ProjectSection in the document, classification, section-review, dashboard-breakdown and version-comparison shapes and the listDocuments filter; SectionReview.options holds 16.",
     "openapi_version": "3.1.0",
-    "info_version": "1.61.0",
+    "info_version": "1.62.0",
     "paths": 304,
     "operations": 333,
-    "component_schemas": 826,
+    "component_schemas": 827,
     "snapshot": "web/openapi/openapi.json",
-    "snapshot_sha256": "11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218",
+    "snapshot_sha256": "376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14",
     "read_only": "The generated client and mirror come from the authored C4 contract; verify exact bytes before integration."
   },
   "generator": {
@@ -42,10 +42,10 @@
   "generated": {
     "directory": "web/src/shared/api/generated",
     "files": {
-      "client.gen.ts": "5db11632209d633990e59721caaafb1d009d259353195d6d006541e7c00fe68d",
-      "index.ts": "fc485d3fad98aad1e55aee2125b428d589ca2177ef661285ef8a549f0b0249a7",
-      "operations.gen.ts": "658f097cdb96dc47c96e07a9d93749d3f949fa14a770b47b0dc20e50ee271056",
-      "types.gen.ts": "69810a8c93e9c2181112e59bf3f818831348b139dddb322290a9e4db040fe9df"
+      "client.gen.ts": "d4aa2cce2a1eda69f548d60831de27440bbdf4ec826322d82e283b7e38e78936",
+      "index.ts": "d21f9fcf599bfcbc6508d77e429850e4f00133dae09535fdfe59f927ff7da0cd",
+      "operations.gen.ts": "5a2c8bd88baf72393144997c270bbec91681d24cbc8f890faa1ae2348fb30ea0",
+      "types.gen.ts": "5aafe886e9713fd35a2a4caf246d6d21b8b905b4c6b95fded94f51d1dcd970ee"
     },
     "hand_editing": "forbidden; every file carries a do-not-edit header and the drift guard compares bytes"
   },
