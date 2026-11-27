@@ -97,6 +97,12 @@ class DecisionRow:
     text_check: str  # "same", "different", "only_one", "none"
     norm_refs: list[str]
     page: Any
+    # FORK-L9C: what the loader needs beyond the inventory's first cut. The log's own values win; the latest analysis fills them
+    # only where its text agrees with the log's or the log has none (`R-159i`), so a renumbered item lends nothing.
+    severity: str = ""
+    category: str = ""
+    recommendation: str = ""
+    section: str = ""  # the log's section, else the section of the document the decision belongs to
 
 
 def read_json(path: Path) -> Any:
@@ -243,12 +249,16 @@ def latest_items(version_dir: Path) -> dict[str, dict[str, Any]]:
             items[str(item["id"])] = {
                 "text": " ".join(str(item.get(k) or "") for k in ("problem", "description")).strip(),
                 "norm_refs": [str(item["norm"])] if item.get("norm") else [], "page": item.get("page"),
+                "severity": str(item.get("severity") or ""), "category": str(item.get("category") or ""),
+                "recommendation": str(item.get("solution") or ""),
             }
     optimisation = try_json(version_dir / "03_analysis" / "latest" / "optimization.json")
     for item in (optimisation or {}).get("items") or [] if isinstance(optimisation, dict) else []:
         if isinstance(item, dict) and item.get("id"):
             text = " ".join(str(item.get(k) or "") for k in ("current", "proposed", "description", "title")).strip()
-            items[str(item["id"])] = {"text": text, "norm_refs": [], "page": item.get("page")}
+            items[str(item["id"])] = {"text": text, "norm_refs": [], "page": item.get("page"), "severity": "",
+                                      "category": str(item.get("category") or ""),
+                                      "recommendation": str(item.get("proposed") or "")}
     return items
 
 
@@ -257,6 +267,7 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
     folder_by_id = {v["object_id"]: k for k, v in objects.items() if v["object_id"]}
     plain = {(r.object_folder, r.document_code): r for r in versions if r.kind == "plain" and r.is_current}
     plain_versions = {(r.object_folder, r.document_code, r.version_id) for r in versions if r.kind == "plain"}
+    section_of = {(r.object_folder, r.document_code): r.section for r in versions if r.kind == "plain"}
     stats: collections.Counter = collections.Counter()
     merged: dict[tuple[str, str, str | None, str], dict[str, Any]] = {}
 
@@ -276,7 +287,8 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
             key = (folder, code, version, str(item["item_id"]))
             merged.setdefault(key, {"sources": []})
             merged[key]["sources"].append("review")
-            merged[key]["review"] = {**item, "_reviewer_file": review.get("reviewer") or ""}
+            merged[key]["review"] = {**item, "_reviewer_file": review.get("reviewer") or "",
+                                     "_reviewed_at": review.get("reviewed_at") or ""}
 
     entries = (read_json(log_path) or {}).get("entries") or []
     for entry in entries:
@@ -324,16 +336,21 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
         else:
             check = "only_one" if (log_text or latest_text) else "none"
         reviewer = str(log.get("expert_reviewer") or review.get("reviewer") or review.get("_reviewer_file") or "")
+        lend = latest if check != "different" else {}
         rows.append(DecisionRow(
             object_folder=folder, object_id=objects.get(folder, {}).get("object_id", folder.lstrip("?")),
             document_code=code, version_id=version, item_id=item_id,
             item_type=str(log.get("item_type") or review.get("item_type") or ""), verdict=verdict,
             reason=str(review.get("rejection_reason") or review.get("reason") or log.get("expert_reason") or ""),
-            reviewer=reviewer, decided_at=str(log.get("expert_date") or review.get("timestamp") or ""),
+            reviewer=reviewer, decided_at=str(log.get("expert_date") or review.get("timestamp") or review.get("_reviewed_at") or ""),
             sources=sorted(set(found["sources"])), version_resolution=resolution,
             text=log_text or latest_text, text_source="log" if log_text else ("latest" if latest_text else "none"),
             text_check=check, norm_refs=list(log.get("norm_refs") or latest.get("norm_refs") or []),
             page=log.get("page") if log.get("page") not in (None, "") else latest.get("page"),
+            severity=str(log.get("severity") or lend.get("severity") or ""),
+            category=str(log.get("category") or lend.get("category") or ""),
+            recommendation=str(lend.get("recommendation") or ""),
+            section=str(log.get("section") or section_of.get((folder, code)) or ""),
         ))
     return rows, stats
 
