@@ -1,6 +1,6 @@
 # Task FORK-L9C-LEGACY-LOADER — the loader of PDF-proverka's documents and decisions
 
-**Status:** a plan for the owner's approval (2026-11-27). Nothing is built yet.
+**Status:** approved by the owner 2026-11-27 (`R-159n`; the 104 old-format versions of 214: decisions only, `R-159o`).
 
 ## Outcome
 One operator command loads one PDF-proverka object into the fork, from the inventory of stage 1:

@@ -2234,3 +2234,10 @@ The occasion: the owner obtained S3 credentials from the provider and had them r
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
 | R-159m | The owner's action instead of the poll of `FORK-LS3-OBJECT-STORAGE`: a bucket at Cloud.ru. Reported facts: endpoint `https://s3.cloud.ru`, bucket `auditmanager` (empty on 2026-11-27), region `ru-central-1` (`us-east-1` is refused with HTTP 400), the access key written as `<tenant>:<key>` (a bare key is refused with HTTP 403), and HeadBucket, List, Put, Get and Delete all succeeded. | `R-156f` is revised: the fork's objects move to Cloud.ru Object Storage, not Yandex. The LS3 opening poll (region, bucket, account) is answered. Still checked at the start of LS3: the bucket is private, its key is scoped to it, versioning is off, and the client's signing and addressing are accepted. The values sit commented out in `infra/deploy/env/alpha.env`; the running stack still uses MinIO. `R-156d` (the database stays local) is unchanged. |
+
+## 3.70 — R-159n, R-159o, the loader of PDF-proverka's data (owner's poll answers, 2026-11-27)
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159n | Poll «Утверждаете план загрузчика?»: «Утверждаю, делай (Рекомендую)». | `FORK-L9C-LEGACY-LOADER` is approved as planned. It is one command per object through the ordinary ingest and `import_legacy_case`, in dry-run by default and idempotent. The rehearsal on object 213 runs on a throwaway stack; the real loads wait for `FORK-L6` and the one-off copy. |
+| R-159o | Poll «У 104 версий объекта 214 распознавание в старом формате, новая система их не примет. Что делаем?»: «Только решения (Рекомендую)». | These 104 versions are not loaded as documents, and no converter is written. Their decisions enter decision memory with no document, as `R-159h` does for versions without a PDF. The loader's report lists them. |
