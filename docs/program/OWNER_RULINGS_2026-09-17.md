@@ -2241,3 +2241,9 @@ The occasion: the owner obtained S3 credentials from the provider and had them r
 | --- | --- | --- |
 | R-159n | Poll «Утверждаете план загрузчика?»: «Утверждаю, делай (Рекомендую)». | `FORK-L9C-LEGACY-LOADER` is approved as planned. It is one command per object through the ordinary ingest and `import_legacy_case`, in dry-run by default and idempotent. The rehearsal on object 213 runs on a throwaway stack; the real loads wait for `FORK-L6` and the one-off copy. |
 | R-159o | Poll «У 104 версий объекта 214 распознавание в старом формате, новая система их не примет. Что делаем?»: «Только решения (Рекомендую)». | These 104 versions are not loaded as documents, and no converter is written. Their decisions enter decision memory with no document, as `R-159h` does for versions without a PDF. The loader's report lists them. |
+
+## 3.71 — R-159p, the off-disk backup target (owner's poll answer, 2026-11-28)
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159p | Poll «Куда класть резервные копии вне сервера?»: «Второй бакет Cloud.ru (Рекомендую)». | `R-156i` is answered. `FORK-L6-OFFDISK-BACKUPS` sends client-side encrypted copies to a second Cloud.ru bucket. It is separate from the working bucket `auditmanager` (`R-159m`) and has its own key scoped to it. The owner creates the bucket and its key; the key and the restic password live only in the server's env file. `FORK-L9-LEGACY-IMPORT` loads real data only after L6 and the one-off copy of `R-88`. |

@@ -8,7 +8,7 @@ Until this lands, losing the disk means losing the database. While it holds only
 The fork's operations lane: `infra/deploy/backup.sh` (new), its systemd timer, the `ALPHA_BACKUP_*` env names and `DEPLOYMENT_RUNBOOK.md`.
 
 ## Depends on
-- **The owner's decision on the off-disk target (poll).** It is due before the first client data.
+- **The off-disk target: answered by `R-159p` (2026-11-28).** It is a second Cloud.ru bucket with its own key, separate from the working bucket `auditmanager`. The owner creates the bucket and its key. It is due before the first client data, the `FORK-L9` loads.
 
 ## Shape (the plan; build after the decision)
 - `backup.sh` takes the `reset.sh` format (`database.dump`, `objects.attrs`, `objects/`) without the destructive step, and passes it to restic with client-side encryption, sending it to the off-disk target.

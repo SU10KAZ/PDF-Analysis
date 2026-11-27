@@ -65,7 +65,6 @@ This file is the work queue of a **fork** of this repository: the product on its
 
 | Question | When |
 |---|---|
-| The off-disk backup target | before the first client data (`R-156i`) |
 | Who is the fork's release integrator for `main` | before the first `main` publication |
 | Day X, when PDF-proverka becomes read-only (`R-159b`) | after the L9 rehearsal on object 213 |
 | The embedding model after the beta | after the beta |
