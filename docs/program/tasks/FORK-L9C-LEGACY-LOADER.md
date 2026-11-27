@@ -64,3 +64,42 @@ A repeat changes nothing, and every run ends with a reconciliation report.
 ## Publication authority
 - development_target: a local branch; the fork's `origin` has no `dev`, and `main` deploys by the local timer (`R-158h`)
 - origin_main_authority: none; the fork's delegated release integrator publishes main
+
+## Build record (2026-11-27)
+- **Commits on `docs/fork-l9-legacy-import`:**
+  - `4b290c459` the loader, `scripts/legacy_import/load.py`, with its unit and integration tests; the inventory's decision rows gain `section`, `severity`, `category` and `recommendation`;
+  - `0823b8f02` a zone-less legacy time read as Moscow time, and the Latin look-alikes in a severity word.
+- **The service account** is created by the product's own path: `RegistrationRepository.submit`, then `approve` by the administrator named with `--admin-login`, with the role `viewer`. Its password is random and never kept; it only authors imported decisions.
+- **Keys:** `pdfp1:prj:<sha256…>` and `pdfp1:ver:<sha256…>` over the legacy key (old object id, kind, stage, document code, version id). The command-key pattern allows only ASCII, so the key is a hash and the Cyrillic codes stay out of it.
+- **Deviations from the plan:**
+  - **Times.** The old backend wrote `datetime.now().isoformat()` without a zone on this host, whose zone is Europe/Moscow (`date +%Z` is MSK, `/etc/timezone` is Europe/Moscow). A zone-less time is therefore read as Moscow time, and the report counts such times (`zone_less_times_read_as_moscow`: 299 in 213).
+  - **Severity spellings.** Two decisions of 214 spell the severity «РЕКОMENDАТЕЛЬНОЕ» with Latin letters. The loader maps Latin look-alikes to Cyrillic before the lookup.
+  - **Auto-carried decisions.** The old system's automatic carry-overs («Авто-перенос из V…») are imported as `imported`, with that text as the reviewer. The memory has no carried kind for an imported case.
+  - **Duplicates.** A duplicate PDF is detected within one object. The same PDF in two objects is loaded in both, because the objects are separate projects.
+  - **The real-load guard** (`--copy-record`) checks only that the record file exists and puts its sha256 in the report. Matching it to the stand's copy record is the integrator's step.
+- **Checks:**
+  - `tests/unit/scripts/test_legacy_import_load.py` (7) and `test_legacy_import_inventory.py` (4): passed;
+  - `tests/integration/legacy_import/test_loader.py` on a throwaway PostgreSQL and MinIO, migrated to `0073`: passed. It covers load, repeat, duplicate PDF, a decision without a document, sections, the stage title and the provenance;
+  - `tests/integration/db/test_decision_memory_imported_migration.py`: passed;
+  - `tests/unit/scripts` in full: 116 passed, 1 skipped (`shellcheck` is not installed; pre-existing).
+
+## Rehearsal record (2026-11-27, object 213, throwaway stack)
+- **Stack:** containers `l9c-pg` (`newauditmanager-postgres-pgvector:17.11-v0.8.6-8ee86c9`) and `l9c-minio`, on 127.0.0.1 ports only. The database `l9c_rehearsal` was migrated fresh to `0073_ird_section`. The production `newauditmanager-*` containers were not touched.
+- **Plan** (the inventory of 2026-11-26): 71 versions, of which 16 load and 55 have no PDF; 1,963 decisions, of which 1,957 import and 6 have no text.
+- **First `--apply --rehearsal`** (227 s):
+  - the project was created and the service account created;
+  - 16 versions loaded into 16 documents (sections AR 6, SS 6, EOM 2, OV 2), and 55 were skipped as `no_pdf`;
+  - 1,957 decisions were imported: 173 linked to their imported version and 1,784 without a document. 6 were skipped as `no_text`; 0 were refused.
+- **Repeat** (223 s): the project replayed, 16 versions replayed and 1,957 decisions were already present. Nothing new was written, and the service account was not created again.
+- **Reconciliation against the inventory:** equal on every count (16 + 55 = 71 versions; 1,957 + 6 = 1,963 decisions).
+- **In SQL and through the reads:**
+  - `MemoryReader.counts` gives 1,957 cases, all `active` and `real`; `list_cases(section='AR')` and `get_case` read imported cases;
+  - every case is `origin_source = legacy_import`, `provider_mode`/`stage_id` `legacy`, and its decision `origin_kind = imported` with no ledger event;
+  - 1,875 cases carry a recommendation and 1,594 a severity;
+  - the author is the approved service account with the role `viewer`.
+- **The precedents backfill** (`add_intents_for_new_cases`, looped until it returned 0) queued `finding_v1` for all 1,957 cases, and no case was left without an intent.
+- An earlier pass on the same day read zone-less times as UTC. It was redone on a fresh database after the zone fix, and the numbers above are the redone pass.
+- **Dry run of 214** (plan only):
+  - versions: 261 load into 225 documents (2.82 GB), 104 `old_format` (`R-159o`) and 193 `no_pdf`;
+  - decisions: 22,289 import, 594 `no_text` and 2 `unknown_severity`. The 2 are the «РЕКОMENDАТЕЛЬНОЕ» spelling, which the later commit `0823b8f02` reads, so a fresh plan imports them.
+- **Reports:** `.local/legacy-import/load-213_…-apply-20261127T210140Z.json` and `…-20261127T210527Z.json` (the repeat). They hold client names and stay in git-ignored `.local/`.
