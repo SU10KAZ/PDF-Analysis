@@ -44,7 +44,7 @@ describe('the five numbers of a section row', () => {
 });
 
 describe('the total row (UI-A-36)', () => {
-  it('is the column sums of the fifteen section rows, and leaves the unclassified row out', () => {
+  it('is the column sums of the section rows, and leaves the unclassified row out', () => {
     const result = summarizeSectionBreakdown(rows(true));
     if (!result.ok) throw new Error('the fixture is a whole breakdown');
     const count = DOCUMENT_SECTIONS.length;
@@ -52,7 +52,8 @@ describe('the total row (UI-A-36)', () => {
     const sum = (read: (i: number) => number): number => indexes.reduce((acc, i) => acc + read(i), 0);
     expect(result.summary.totals).toEqual({
       documents: sum((i) => i),
-      audit: { notRun: count, noExpertDecision: 3 * count, checked: 3 * count, findings: sum((i) => i * 2) },
+      // `FORK-L9A-IRD-SECTION`: ИРД is never run, so its one «not run» document is not in the sum.
+      audit: { notRun: count - 1, noExpertDecision: 3 * count, checked: 3 * count, findings: sum((i) => i * 2) },
     });
     // The unclassified row's own four documents are not in it.
     expect(result.summary.unclassifiedCount).toBe(4);

@@ -88,21 +88,36 @@ export interface SectionsPanelProps {
  * `UI-A-38` (`UI-PARITY-DOC-AUDIT`): «Не запускались» is a link to the section page narrowed to those documents
  * (`?filter=not_run`) when the dashboard follows one project and the section has some; across all projects there is no one
  * section page to open, and a zero has nothing to show, so both stay plain numbers.
+ *
+ * `FORK-L9A-IRD-SECTION`: a storage-only section (ИРД) is never run, so «Не запускались» there is not a count of work
+ * left: the cell reads «—» with the reason in its title, and the row has no not-run link.
  */
+/** The title of the «Не запускались» cell of a storage-only section. */
+export const STORAGE_ONLY_NOT_RUN_TITLE = 'Не запускались: раздел только для хранения, документы не анализируются';
+
 function SectionMetrics({
   documents,
   audit,
   notRunHref,
+  storageOnly = false,
 }: {
   readonly documents: number;
   readonly audit: SectionAuditFigures | undefined;
   readonly notRunHref: string | null;
+  readonly storageOnly?: boolean;
 }) {
   const { notRun, noExpertDecision, checked, total, findings } = SECTION_METRIC_COLUMNS;
   return (
     <span className={styles.metrics}>
-      <span className={`${styles.metric} ${styles.notRun}`} title={notRun.label} data-metric="not-run">
-        {audit !== undefined && notRunHref !== null && audit.notRun > 0 ? (
+      <span
+        className={`${styles.metric} ${styles.notRun}`}
+        title={storageOnly ? STORAGE_ONLY_NOT_RUN_TITLE : notRun.label}
+        data-metric="not-run"
+        data-storage-only={storageOnly ? 'true' : undefined}
+      >
+        {storageOnly ? (
+          '—'
+        ) : audit !== undefined && notRunHref !== null && audit.notRun > 0 ? (
           <Link
             className={styles.metricLink}
             href={notRunHref}
@@ -211,6 +226,7 @@ export function SectionsPanel({ rows, projectUid = null }: SectionsPanelProps) {
               documents={summary.byCode[section.code]}
               audit={summary.auditByCode[section.code]}
               notRunHref={projectUid === null ? null : withNotRunFilter(routes.projectSection(projectUid, section.code))}
+              storageOnly={isStorageOnlyCode(section.code)}
             />
             {projectUid === null ? (
               <span className={styles.arrow} aria-hidden="true">›</span>

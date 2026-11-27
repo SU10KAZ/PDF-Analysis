@@ -177,7 +177,8 @@ describe("the section table's five numbers carry the original's inks", () => {
     // The five figures, in the table's column order: not run, awaiting a decision, checked, documents, remarks.
     const shown = (total.replace(/<[^>]*>/g, ' ').match(/\d+/g) ?? []).map(Number);
     expect(shown).toEqual([
-      sum((row) => row.audit_counts?.not_run ?? 0),
+      // `FORK-L9A-IRD-SECTION`: ИРД is never run, so its documents are not in «Не запускались» of the total.
+      sum((row) => (row.section === 'IRD' ? 0 : (row.audit_counts?.not_run ?? 0))),
       sum((row) => row.audit_counts?.no_expert_decision ?? 0),
       sum((row) => row.audit_counts?.checked ?? 0),
       sum((row) => row.document_count),

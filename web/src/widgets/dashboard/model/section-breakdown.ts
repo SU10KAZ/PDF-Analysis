@@ -29,7 +29,7 @@
 
 import type { SectionDocumentCount } from '@/shared/api';
 import type { DocumentSectionCode } from '@/entities/project';
-import { DOCUMENT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS, isStorageOnlyCode } from '@/entities/project';
 
 /**
  * `UI-A-35`, `R-150n`…`R-150u` (`UI-PARITY-METRICS.md`): the original's five numbers of a section row —
@@ -178,7 +178,11 @@ export function summarizeSectionBreakdown(
     audit:
       figures.length === DOCUMENT_SECTIONS.length
         ? {
-            notRun: figures.reduce((sum, row) => sum + row.notRun, 0),
+            // `FORK-L9A-IRD-SECTION`: a storage-only section (ИРД) is never run, so its documents are not «Не запускались» work.
+            notRun: Object.entries(audits).reduce(
+              (sum, [code, row]) => (isStorageOnlyCode(code) || row === undefined ? sum : sum + row.notRun),
+              0,
+            ),
             noExpertDecision: figures.reduce((sum, row) => sum + row.noExpertDecision, 0),
             checked: figures.reduce((sum, row) => sum + row.checked, 0),
             findings: figures.reduce((sum, row) => sum + row.findings, 0),

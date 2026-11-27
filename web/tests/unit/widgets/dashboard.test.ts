@@ -272,7 +272,8 @@ function expectedNumberTokens(summary: DashboardSummary): ReadonlySet<string> {
   const sections = summary.section_breakdown.filter((row) => row.section !== undefined);
   add(sections.reduce((sum, row) => sum + row.document_count, 0));
   add(sections.reduce((sum, row) => sum + row.finding_count, 0));
-  add(sections.reduce((sum, row) => sum + row.audit_counts.not_run, 0));
+  // `FORK-L9A-IRD-SECTION`: «Не запускались» of the total leaves out the storage-only section (ИРД), which is never run.
+  add(sections.reduce((sum, row) => (row.section === 'IRD' ? sum : sum + row.audit_counts.not_run), 0));
   add(sections.reduce((sum, row) => sum + row.audit_counts.no_expert_decision, 0));
   add(sections.reduce((sum, row) => sum + row.audit_counts.checked, 0));
 

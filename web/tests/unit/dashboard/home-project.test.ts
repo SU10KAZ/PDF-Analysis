@@ -23,8 +23,9 @@ vi.mock('@/shared/api', async (importOriginal) => {
 import { HomePage, HomeSectionsEagerSeam } from '@/_pages/home';
 import { ApiError, getDashboardSummary, getMe, listProjects, queryKeys } from '@/shared/api';
 import type { ApiResponse, DashboardSummary, ErrorEnvelope } from '@/shared/api';
-import { DOCUMENT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS, STORAGE_ONLY_SECTION } from '@/entities/project';
 import { HomeSectionsOverview } from '@/widgets/dashboard';
+import { STORAGE_ONLY_NOT_RUN_TITLE } from '@/widgets/dashboard/ui/sections-panel';
 
 import { sectionAudit } from './audit-counts';
 import { mountLive } from '../analysis-settings/live-render';
@@ -142,6 +143,15 @@ describe('the table is counted over the object the address names (one pass)', ()
     const empty = loaded();
     empty.setQueryData(queryKeys.dashboard.summary(A), ALL);
     expect(rowOf(tableOf(at(empty, `project=${A}`)), DOCUMENT_SECTIONS[0]!.code)).not.toContain('data-not-run-link');
+  });
+
+  it('ИРД is never run: its «Не запускались» reads «—» with the reason and links nowhere (FORK-L9A-IRD-SECTION)', () => {
+    const row = rowOf(tableOf(at(seeded(), `project=${A}`)), STORAGE_ONLY_SECTION.code);
+    expect(row).not.toContain('data-not-run-link');
+    const cell = /<span [^>]*data-metric="not-run"[^>]*>([^<]*)<\/span>/.exec(row);
+    expect(cell?.[0]).toContain('data-storage-only="true"');
+    expect(cell?.[0]).toContain(`title="${STORAGE_ONLY_NOT_RUN_TITLE}"`);
+    expect(cell?.[1]).toBe('—');
   });
 
   it('?project=all: every object\'s numbers, and a row unfolds its details instead of opening a section', () => {
