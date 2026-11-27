@@ -23,7 +23,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
 import { HomePage, HomeSectionsEagerSeam } from '@/_pages/home';
 import { ApiError, getDashboardSummary, getMe, listProjects, queryKeys } from '@/shared/api';
 import type { ApiResponse, DashboardSummary, ErrorEnvelope } from '@/shared/api';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { HomeSectionsOverview } from '@/widgets/dashboard';
 
 import { sectionAudit } from './audit-counts';
@@ -37,7 +37,7 @@ const B = `prj_${ULID_STEM}B`;
 const UNKNOWN = `prj_${ULID_STEM}Z`;
 
 /** The section the assertions read: neither the first (no «Не запускались» there) nor the last. */
-const SECTION = PROJECT_SECTIONS[1]!;
+const SECTION = DOCUMENT_SECTIONS[1]!;
 
 /**
  * A complete summary whose section `index` holds `base + index` documents, none of them run, so the object a table is counted over
@@ -46,7 +46,7 @@ const SECTION = PROJECT_SECTIONS[1]!;
 function counted(base: number): DashboardSummary {
   return summary({
     section_breakdown: [
-      ...PROJECT_SECTIONS.map((section, index) => ({
+      ...DOCUMENT_SECTIONS.map((section, index) => ({
         section: section.code,
         document_count: base + index,
         ...sectionAudit(base + index),
@@ -62,7 +62,7 @@ const ONLY_B = counted(200);
 
 function notFound(): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: 'not_found',
     message: 'Одна безопасная для вызывающей стороны фраза.',
     correlation_id: 'cid-home-404',
@@ -124,7 +124,7 @@ describe('the table is counted over the object the address names (one pass)', ()
     const table = tableOf(at(seeded(), `project=${A}`));
     expect(table).toContain('data-home-scope="project"');
     expect(documentsOf(table, SECTION.code)).toBe(101);
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       const link = new RegExp(`<a [^>]*data-section-open="${section.code}"[^>]*>`).exec(rowOf(table, section.code))?.[0];
       expect(link, section.code).toBeDefined();
       expect(link, section.code).toContain(`href="/projects/${A}/sections/${section.code}"`);
@@ -141,7 +141,7 @@ describe('the table is counted over the object the address names (one pass)', ()
     // A section with nothing to show has no link: a zero is a plain number (the first section of `ALL` holds no document).
     const empty = loaded();
     empty.setQueryData(queryKeys.dashboard.summary(A), ALL);
-    expect(rowOf(tableOf(at(empty, `project=${A}`)), PROJECT_SECTIONS[0]!.code)).not.toContain('data-not-run-link');
+    expect(rowOf(tableOf(at(empty, `project=${A}`)), DOCUMENT_SECTIONS[0]!.code)).not.toContain('data-not-run-link');
   });
 
   it('?project=all: every object\'s numbers, and a row unfolds its details instead of opening a section', () => {

@@ -60,7 +60,9 @@ __all__ = [
     "CONFLICT_VERSION_ALREADY_CLASSIFIED",
     "ClassifiedRoute",
     "ReviewFacts",
+    "DOCUMENT_SECTION_CODES",
     "SECTION_CODES",
+    "STORAGE_ONLY_SECTION_CODES",
     "build_section_review",
     "classify_document_version",
     "correct_document_version_classification",
@@ -71,13 +73,22 @@ __all__ = [
 
 #: ``conflict`` detail: the version already holds a different stage or section.
 CONFLICT_VERSION_ALREADY_CLASSIFIED: Final[str] = "version_already_classified"
-#: The fifteen section codes, from the one reviewed catalogue this package owns.
-SECTION_CODES: Final[frozenset[str]] = frozenset(entry.code for entry in _catalogue())
+#: Every code a document or a version may be classified under: the fifteen analysed sections
+#: and the storage-only ИРД (`R-159e`), from the one reviewed catalogue this package owns.
+DOCUMENT_SECTION_CODES: Final[frozenset[str]] = frozenset(entry.code for entry in _catalogue())
+#: The sections no profile analyses (`R-159e`): ``IRD``. A run on such a version is refused.
+STORAGE_ONLY_SECTION_CODES: Final[frozenset[str]] = frozenset(
+    entry.code for entry in _catalogue() if entry.storage_only
+)
+#: The fifteen analysed section codes: what every analysis, comparison and optimisation seam
+#: keys on. It excludes the storage-only ИРД on purpose.
+SECTION_CODES: Final[frozenset[str]] = DOCUMENT_SECTION_CODES - STORAGE_ONLY_SECTION_CODES
 
 #: Refusals of :func:`route_staged_section` that mean "no executable profile for the
 #: confirmed code"; every other reason is a missing or inconsistent classification.
 _PROFILE_REASONS: Final[frozenset[str]] = frozenset(
     {
+        "section_storage_only",
         "section_unknown",
         "section_profile_unavailable",
         "section_profile_invalid",
@@ -401,7 +412,7 @@ def route_classified_version(
             if str(refusal) in _PROFILE_REASONS
             else ErrorCode.VERSION_CLASSIFICATION_REQUIRED
         )
-        raise _unroutable(code) from None
+        raise _unroutable(code, storage_only=str(refusal) == "section_storage_only") from None
     analysis_profile_id, prompt_bundle_id = profiles[route.section_code]
     return ClassifiedRoute(
         route=route,
@@ -410,7 +421,15 @@ def route_classified_version(
     )
 
 
-def _unroutable(code: ErrorCode) -> DomainError:
+def _unroutable(code: ErrorCode, *, storage_only: bool = False) -> DomainError:
+    if storage_only:
+        # `R-159e`: ИРД keeps documents and is never analysed. The code is the profile refusal's,
+        # so no new error code is needed, and the message says why no profile will ever exist.
+        return DomainError(
+            code,
+            message="the version is confirmed for ИРД, a storage-only section: its documents are "
+            "kept, never analysed, so no run can start",
+        )
     message = (
         "this version has no expert classification (project stage and section), so no "
         "analysis profile can be selected; classify it first"

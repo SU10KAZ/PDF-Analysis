@@ -19,7 +19,7 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 
-import type { DocumentVersion, ProjectSection, ProjectUid } from '@/shared/api';
+import type { DocumentVersion, DocumentSection, ProjectUid } from '@/shared/api';
 import { advanceSectionWalk, documentListQueryOptions, sectionListingAudit } from '@/entities/document-version';
 import type { SectionAuditFilter } from '@/entities/document-version';
 
@@ -33,7 +33,7 @@ export type ListingWalk =
 
 export interface ListingScope {
   readonly projectUid: ProjectUid;
-  readonly sectionCode: ProjectSection;
+  readonly sectionCode: DocumentSection;
   readonly auditFilter: SectionAuditFilter | null;
   readonly includeArchived: boolean;
   readonly tag: string | null;

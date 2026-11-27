@@ -81,7 +81,9 @@ def test_section_codes_are_the_fifteen_of_the_contract_and_the_catalogue() -> No
     catalogue = json.loads(
         (REPOSITORY_ROOT / "src/auditmanager/sections/suggestion_patterns.json").read_text(encoding="utf-8")
     )
-    assert SECTION_CODES == frozenset(entry["code"] for entry in catalogue["sections"])
+    # `R-159e`: the catalogue also files the storage-only ИРД, which no profile analyses.
+    assert SECTION_CODES == frozenset(entry["code"] for entry in catalogue["sections"] if not entry.get("storage_only"))
+    assert {entry["code"] for entry in catalogue["sections"] if entry.get("storage_only")} == {"IRD"}
 
 
 def test_an_empty_root_registers_nothing_not_even_ar(tmp_path: Path) -> None:

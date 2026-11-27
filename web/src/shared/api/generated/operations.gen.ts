@@ -7,8 +7,8 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.61.0 (OpenAPI 3.1.0)
- *   sha256 11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218
+ *   AuditManager PC-01 API 1.62.0 (OpenAPI 3.1.0)
+ *   sha256 376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
@@ -125,6 +125,7 @@ import type {
   DecisionPatternId,
   DecisionPatternList,
   DecisionRecordPage,
+  DocumentSection,
   DocumentTagList,
   DocumentUid,
   DocumentVersion,
@@ -5084,7 +5085,7 @@ export type ListDocumentsInput = {
     /** `UI-PARITY-DOC-AUDIT` (contract 1.34.0, `UI-A-49`): the order of the whole listing. `published` (the default) is the order the operation always had, newest first. `audit` is the original's order of a section, decided by the server so that it holds across pages: documents the expert has checked (`checked`) first, then documents processed and not yet decided on (`clean`, `awaiting_decision`), then documents never audited (`not_run`); within each group by `display_title` in natural Russian order (runs of digits compare as numbers, so «АР1-2» precedes «АР1-10»; letter case and the marks on a letter such as «ё» are ignored), and by `version_uid` among equal names. The cursor is built on the identity and resumes after its row in the ordered listing; presented under another `order` it yields that listing's continuation or an empty page, never a page from another listing. The order follows each document's audit state at the time of the request, so a document that changes state between two pages can appear on both or on neither; a screen that needs the whole listing reads it again from the first page. */
     order?: "published" | "audit";
     /** Only the documents whose current version is confirmed for this section (its `classification.section_code`); every document when absent. A document whose current version has no confirmed classification never matches. `UI-PARITY-P0E` (contract 1.20.0, ruling `R-151l`): the section page lists one section's documents without walking the whole project. A cursor resumes after its row in the filtered listing; presented under another filter it yields that listing's continuation or an empty page, never a page from another listing. */
-    section_code?: ProjectSection;
+    section_code?: DocumentSection;
     /** `R-151e`: only the documents carrying this tag, regardless of case. */
     tag?: string;
   };

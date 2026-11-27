@@ -11,7 +11,26 @@ Minimum conventions:
 - object-level authorization server-side;
 - file reads return safe/scoped representations, not internal S3 key.
 
-## Current contract `1.61.0` (`FORK-L9B`)
+## Current contract `1.62.0` (`FORK-L9A-IRD-SECTION`)
+
+The storage-only section ИРД (`docs/program/tasks/FORK-L9A-IRD-SECTION.md`, owner ruling `R-159e`): a document or a version may be filed and classified
+under `IRD` («ИРД — Исходно-разрешительная документация»), which no profile analyses. **One schema, no operation**; one migration (`0073_ird_section`,
+head `0073`); no new error code, no identity prefix, no state transition.
+
+- **`DocumentSection`** (new): `ProjectSection`'s fifteen analysed sections and `IRD`. It replaces `ProjectSection` in
+  `UploadDocumentRequest.section`, `DocumentVersion.section`, `ClassifyDocumentVersionRequest.section_code`,
+  `CorrectVersionClassificationRequest.section_code`, `VersionClassification.section_code`, `VersionClassificationRevision.section_code`,
+  `SectionReviewOption.section_code`, `SectionDocumentCount.section`, `ComparedVersion.section_code` and the `section_code` filter of `listDocuments`.
+  Every analysis, optimisation, price-list, vendor-list, specification and comparison-upload shape keeps `ProjectSection`.
+- **`SectionReview.options`** holds sixteen options (`minItems`/`maxItems` 16, was 15): every document section, ИРД included, stays choosable.
+- **A run on an `IRD` version** is refused by `startRun` with the existing `section_profile_unavailable` and a message naming the storage-only section.
+- **A minor with a strict-reading note (as `R-154h`).** Requests accept one more value; responses may carry `IRD` in the shapes above, and
+  `getDashboardSummary`'s `section_breakdown` has a sixteenth row (`IRD`, a `0` included). A reader that validates responses strictly against 1.61.0
+  rejects that row and an `IRD` classification. The web client is regenerated in the same change.
+- **The surface** is 304 paths, 333 operations and 827 schemas; the migration head is `0073`. The domain catalogs stay at candidate revision 72
+  (nothing in them moves but their `contract_version`).
+
+## Contract `1.61.0` (`FORK-L9B`, historical)
 
 Imported cases in the decision memory (`docs/program/tasks/FORK-L9B-MEMORY-IMPORTED-CASES.md`, owner rulings `R-159a`…`R-159l`, `ADR-0027` addendum
 2026-11-27): an expert decision of PDF-proverka enters the memory as a case of its own kind. **No operation, no schema**; one migration

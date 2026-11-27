@@ -30,7 +30,7 @@ import { withProjectParam } from '@/shared/lib';
 import { AuditTallyLine } from '@/entities/document-version';
 import type { AuditTally } from '@/entities/document-version';
 import { SectionDot } from '@/entities/project';
-import type { ProjectSection } from '@/entities/project';
+import type { DocumentSection } from '@/entities/project';
 import type { BatchSelection } from '@/widgets/project-sections';
 
 import { sectionChoices } from '../model/section-choices';
@@ -39,7 +39,7 @@ import styles from './section-header.module.css';
 
 export interface SectionHeaderProps {
   readonly projectUid: ProjectUid;
-  readonly section: ProjectSection;
+  readonly section: DocumentSection;
   /** The object's name for the arrow's name, when it is known (the page reads it by identity, `getProject`). */
   readonly objectName?: string | undefined;
   /** The documents of the page in view, or `undefined` while the listing has not answered: no figures, no choice. */

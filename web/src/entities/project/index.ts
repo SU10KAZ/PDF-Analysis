@@ -15,13 +15,27 @@ export {
   validateProjectName,
 } from './model/project';
 
-export type { ProjectSection, ProjectSectionCode, SectionAnalysis } from './model/section';
+export type {
+  DocumentSection,
+  DocumentSectionCode,
+  ProjectSection,
+  ProjectSectionCode,
+  SectionAnalysis,
+} from './model/section';
 export {
   ANALYSED_SECTION_CODE,
+  DOCUMENT_SECTIONS,
+  DOCUMENT_STRUCTURE_ORDER,
   PROJECT_SECTIONS,
   PROJECT_STRUCTURE_ORDER,
+  STORAGE_ONLY_SECTION,
   UnknownProjectSectionError,
+  documentSectionOf,
+  documentSectionsInStructureOrder,
+  findDocumentSection,
   findProjectSection,
+  isStorageOnlyCode,
+  isStorageOnlySection,
   projectSectionOf,
   projectSectionTitle,
   sectionsInStructureOrder,

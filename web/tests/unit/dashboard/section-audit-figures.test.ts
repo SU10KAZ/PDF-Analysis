@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDocumentCount } from '@/shared/api';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import {
   SECTION_METRIC_COLUMNS,
   SECTION_NAME_COLUMN,
@@ -17,7 +17,7 @@ import {
 import { auditCounts } from './audit-counts';
 
 function rows(withCounts: boolean): SectionDocumentCount[] {
-  const sectioned = PROJECT_SECTIONS.map((section, i) => ({
+  const sectioned = DOCUMENT_SECTIONS.map((section, i) => ({
     section: section.code,
     document_count: i,
     finding_count: i * 2,
@@ -31,7 +31,7 @@ describe('the five numbers of a section row', () => {
     const result = summarizeSectionBreakdown(rows(true));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const first = PROJECT_SECTIONS[1]!.code;
+    const first = DOCUMENT_SECTIONS[1]!.code;
     expect(result.summary.auditByCode[first]).toEqual({ notRun: 1, noExpertDecision: 3, checked: 3, findings: 2 });
   });
 
@@ -39,7 +39,7 @@ describe('the five numbers of a section row', () => {
     const result = summarizeSectionBreakdown(rows(false));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.summary.auditByCode[PROJECT_SECTIONS[0]!.code]).toBeUndefined();
+    expect(result.summary.auditByCode[DOCUMENT_SECTIONS[0]!.code]).toBeUndefined();
   });
 });
 
@@ -47,7 +47,7 @@ describe('the total row (UI-A-36)', () => {
   it('is the column sums of the fifteen section rows, and leaves the unclassified row out', () => {
     const result = summarizeSectionBreakdown(rows(true));
     if (!result.ok) throw new Error('the fixture is a whole breakdown');
-    const count = PROJECT_SECTIONS.length;
+    const count = DOCUMENT_SECTIONS.length;
     const indexes = Array.from({ length: count }, (_, i) => i);
     const sum = (read: (i: number) => number): number => indexes.reduce((acc, i) => acc + read(i), 0);
     expect(result.summary.totals).toEqual({
@@ -62,7 +62,7 @@ describe('the total row (UI-A-36)', () => {
     const result = summarizeSectionBreakdown(rows(false));
     if (!result.ok) throw new Error('the fixture is a whole breakdown');
     expect(result.summary.totals.audit).toBeUndefined();
-    expect(result.summary.totals.documents).toBe(PROJECT_SECTIONS.reduce((acc, _, i) => acc + i, 0));
+    expect(result.summary.totals.documents).toBe(DOCUMENT_SECTIONS.reduce((acc, _, i) => acc + i, 0));
   });
 
   it('has no audit sums where one row lacks them: a missing row is not a smaller sum', () => {

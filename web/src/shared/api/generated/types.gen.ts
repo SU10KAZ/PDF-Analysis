@@ -6,18 +6,18 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.61.0 (OpenAPI 3.1.0)
- *   sha256 11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218
+ *   AuditManager PC-01 API 1.62.0 (OpenAPI 3.1.0)
+ *   sha256 376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
  */
 
 /** The `info.version` of the contract these types were generated from. */
-export const CONTRACT_VERSION = '1.61.0';
+export const CONTRACT_VERSION = '1.62.0';
 
 /** sha256 of the OpenAPI document these types were generated from. */
-export const CONTRACT_DIGEST = '11fb3fad61338adc589ea3fb44c190c3845cd1c1424bbf624a70fbc8a8795218';
+export const CONTRACT_DIGEST = '376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14';
 
 /** Every component schema name in the contract, sorted. */
 export const SCHEMA_NAMES = [
@@ -314,6 +314,7 @@ export const SCHEMA_NAMES = [
   'DocumentActiveRun',
   'DocumentAudit',
   'DocumentAuditCounts',
+  'DocumentSection',
   'DocumentTagCount',
   'DocumentTagList',
   'DocumentUid',
@@ -1417,7 +1418,7 @@ export type ClaimedExecutorTask = {
 /** `W59-SECTION-SEAL-01`. An expert's explicit stage and section for one version. */
 export type ClassifyDocumentVersionRequest = {
   project_stage: ProjectStage;
-  section_code: ProjectSection;
+  section_code: DocumentSection;
 };
 
 /** One side of a comparison, as far as it was established before any refusal. */
@@ -1425,7 +1426,7 @@ export type ComparedVersion = {
   page_count: number;
   project_stage: ProjectStage | null;
   run_id: RunId | null;
-  section_code: ProjectSection | null;
+  section_code: DocumentSection | null;
   sha256: Sha256;
   text_layer_sha256: Sha256 | null;
   version_ordinal: number;
@@ -3725,7 +3726,7 @@ export type CorrectVersionClassificationRequest = {
   expected_revision: number;
   project_stage: ProjectStage;
   reason: string;
-  section_code: ProjectSection;
+  section_code: DocumentSection;
 };
 
 /** Not an entity identity. Never a foreign key and authorizes nothing. */
@@ -4304,6 +4305,29 @@ export type DocumentAuditCounts = {
   partial: number;
 };
 
+/** The sections a document or a version may be filed and classified under: `ProjectSection`'s fifteen analysed sections and `IRD`, «ИРД — Исходно-разрешительная документация», a storage-only section (`R-159e`, `FORK-L9A-IRD-SECTION`, 1.62.0). A version classified `IRD` is kept and listed but never analysed: `startRun` refuses it with `section_profile_unavailable`. Every analysis, comparison-upload, optimisation and price-list shape keeps `ProjectSection`. */
+export const DOCUMENT_SECTION_VALUES = [
+  'AR',
+  'AI',
+  'KM',
+  'KJ',
+  'OV',
+  'EOM',
+  'VK',
+  'PT',
+  'PB',
+  'SS',
+  'ITP',
+  'GP',
+  'TX',
+  'POS',
+  'PS',
+  'IRD',
+] as const;
+
+/** DocumentSection - the closed value set above. */
+export type DocumentSection = (typeof DOCUMENT_SECTION_VALUES)[number];
+
 /** `R-151e`: one tag of a project's documents in use, and how many documents carry it. */
 export type DocumentTagCount = {
   document_count: number;
@@ -4337,7 +4361,7 @@ export type DocumentVersion = {
   page_count: number;
   project_uid: ProjectUid;
   published_at: string;
-  section?: ProjectSection;
+  section?: DocumentSection;
   sha256: Sha256;
   source_filename?: string | null;
   /** `R-151e` (contract 1.23.0): the document's free tags, on the reads that carry them (`listDocuments`, `listVersions` and the document commands). */
@@ -4409,7 +4433,7 @@ export type ErrorCode = (typeof ERROR_CODE_VALUES)[number];
 
 /** The one failure shape. Rendered by ``envelope_response`` and by nothing else. */
 export type ErrorEnvelope = {
-  contract_version: "1.61.0";
+  contract_version: "1.62.0";
   correlation_id: CorrelationId;
   details?: {
     [key: string]: string | number | boolean | null;
@@ -7922,7 +7946,7 @@ export type SectionDocumentCount = {
   /** Published findings of the result runs of the section's documents. */
   finding_count: number;
   /** One of the fifteen project sections, or absent when the document has not been classified. */
-  section?: ProjectSection;
+  section?: DocumentSection;
 };
 
 /** All fifteen choices for one version, the current classification or ``null``. */
@@ -7937,7 +7961,7 @@ export type SectionReview = {
 export type SectionReviewOption = {
   executable: boolean;
   name: string;
-  section_code: ProjectSection;
+  section_code: DocumentSection;
   suggestion: SectionSuggestion | null;
 };
 
@@ -9475,7 +9499,7 @@ export type UploadDocumentRequest = {
   /** One portal bundle: a ZIP holding the PDF, its portal block list and its recognised-text markdown, and optionally the portal HTML and the stamp audit. Temporary statistics intake removes application size and page-count ceilings. */
   file: Blob;
   /** One of the fifteen project sections, or absent when the document has not been classified. */
-  section?: ProjectSection;
+  section?: DocumentSection;
 };
 
 /** The next version of an existing document: one portal bundle and nothing else. There is no title and no section, because a further version takes neither; an undeclared part is refused like any other. */
@@ -9640,7 +9664,7 @@ export type VersionClassification = {
   confirmed_by_user_uid: UserUid;
   project_stage: ProjectStage;
   revision: number;
-  section_code: ProjectSection;
+  section_code: DocumentSection;
   version_uid: VersionUid;
 };
 
@@ -9656,7 +9680,7 @@ export type VersionClassificationRevision = {
   project_stage: ProjectStage;
   reason: string | null;
   revision: number;
-  section_code: ProjectSection;
+  section_code: DocumentSection;
 };
 
 /** Two versions of one set compared, or the explicit reason they are not. */

@@ -34,7 +34,8 @@
  * row set that way could not be mounted by the tests that mount this panel with the dashboard.
  *
  * **Every row carries the route that analyses its section.** `data-analysed-by` is
- * `PROJECT_SECTIONS`' `analysedBy` — the section's own text profile for all fifteen sections.
+ * `DOCUMENT_SECTIONS`' `analysedBy` — the section's own text profile for the fifteen analysed sections, and
+ * `storage_only` for ИРД (`R-159e`), whose row opens no optimisation.
  * It is data, not
  * a new line of text on the screen.
  *
@@ -55,8 +56,8 @@ import Link from 'next/link';
 
 import { ErrorState } from '@/shared/ui';
 import { routes } from '@/shared/lib';
-import { PROJECT_SECTIONS, sectionColourVar } from '@/entities/project';
-import type { ProjectSectionCode } from '@/entities/project';
+import { DOCUMENT_SECTIONS, isStorageOnlyCode, sectionColourVar } from '@/entities/project';
+import type { DocumentSectionCode } from '@/entities/project';
 import { withNotRunFilter } from '@/entities/document-version';
 import type { SectionDocumentCount } from '@/shared/api';
 
@@ -139,12 +140,12 @@ function ColumnHead({ column, className }: { readonly column: SectionColumn; rea
 }
 
 /** The badge of a section row: the section's own colour as the outline (`UIP-S01-03`). */
-function badgeStyle(code: ProjectSectionCode): { readonly borderColor: string } {
+function badgeStyle(code: DocumentSectionCode): { readonly borderColor: string } {
   return { borderColor: sectionColourVar(code) };
 }
 
 export function SectionsPanel({ rows, projectUid = null }: SectionsPanelProps) {
-  const [selected, setSelected] = useState<ProjectSectionCode | null>(null);
+  const [selected, setSelected] = useState<DocumentSectionCode | null>(null);
   const result = summarizeSectionBreakdown(rows);
 
   if (!result.ok) {
@@ -170,8 +171,8 @@ export function SectionsPanel({ rows, projectUid = null }: SectionsPanelProps) {
           <ColumnHead column={SECTION_METRIC_COLUMNS.findings} />
         </span>
       </div>
-      <ul className={styles.rows} data-section-count={PROJECT_SECTIONS.length}>
-        {PROJECT_SECTIONS.map((section) => (
+      <ul className={styles.rows} data-section-count={DOCUMENT_SECTIONS.length}>
+        {DOCUMENT_SECTIONS.map((section) => (
           <li
             key={section.code}
             className={`${styles.row} ${styles.sectionRow}`}
@@ -246,17 +247,19 @@ export function SectionsPanel({ rows, projectUid = null }: SectionsPanelProps) {
       </ul>
       {selected === null ? null : (
         <div className={styles.selection} data-selected-section={selected}>
-          <strong>{PROJECT_SECTIONS.find((section) => section.code === selected)?.name}</strong>
+          <strong>{DOCUMENT_SECTIONS.find((section) => section.code === selected)?.name}</strong>
           <span>Документов в разделе: {summary.byCode[selected]}.</span>
           {projectUid === null ? (
             <Link href={routes.projects()}>Открыть объекты</Link>
           ) : (
             <>
               <Link href={routes.projectSection(projectUid, selected)}>Открыть раздел</Link>
-              {/* `UI-A-53`: the section's optimisation, with the project the dashboard follows and the section. */}
-              <Link href={routes.sectionOptimisation(selected, projectUid)} data-section-optimisation-link={selected}>
-                Оптимизация раздела
-              </Link>
+              {/* `UI-A-53`: the section's optimisation, with the project the dashboard follows and the section; none for ИРД. */}
+              {isStorageOnlyCode(selected) ? null : (
+                <Link href={routes.sectionOptimisation(selected, projectUid)} data-section-optimisation-link={selected}>
+                  Оптимизация раздела
+                </Link>
+              )}
             </>
           )}
         </div>

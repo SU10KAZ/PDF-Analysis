@@ -1,6 +1,6 @@
 /**
  * `UI-A-04`: «Разделы» in the side menu — the current project's sections, each with its mark and a count badge,
- * leading to the section page (`R-151l`). `R-153g` (owner, 2026-11-09): all fifteen are listed, the ones holding no
+ * leading to the section page (`R-151l`). `R-153g` (owner, 2026-11-09): all of them (sixteen with ИРД, `R-159e`) are listed, the ones holding no
  * document too, in structure order; an empty one shows a muted 0, no red badge, and still links to its page.
  *
  * `UIP-G-07` (owner ruling Г5-B, «Разделы» always): the group is there for every session that may open the section page, on
@@ -32,9 +32,9 @@ import {
 } from '@/_app/section-navigation';
 import type { SectionNavigation } from '@/_app/section-navigation';
 import { RUN_STATE_VALUES, queryKeys } from '@/shared/api';
-import type { Account, DashboardSummary, ProjectSection, ProjectUid, SectionDocumentCount } from '@/shared/api';
+import type { Account, DashboardSummary, DocumentSection, ProjectUid, SectionDocumentCount } from '@/shared/api';
 import { routes } from '@/shared/lib';
-import { PROJECT_SECTIONS, sectionColourVar } from '@/entities/project';
+import { DOCUMENT_SECTIONS, sectionColourVar } from '@/entities/project';
 
 import { sectionAudit } from '../dashboard/audit-counts';
 import { newClient, renderWith, seedError } from '../screens/harness';
@@ -55,10 +55,10 @@ const OTHER = 'prj_01J9ZQ8K7NHVXW3T2R5M6P4Q8C';
 const account = (lastProject: string | null): Account =>
   ({ user_uid: 'usr_01J9ZQ8K7NHVXW3T2R5M6P4Q8B', roles: ['expert'], last_project_uid: lastProject }) as unknown as Account;
 
-/** The fifteen rows of `section_breakdown`, with the given counts and zero elsewhere, and the «Без раздела» bucket. */
-function rows(counts: Partial<Record<ProjectSection, number>>, unclassified = 7): SectionDocumentCount[] {
+/** The sixteen rows of `section_breakdown` (`R-159e`: ИРД too), with the given counts and zero elsewhere, and the «Без раздела» bucket. */
+function rows(counts: Partial<Record<DocumentSection, number>>, unclassified = 7): SectionDocumentCount[] {
   return [
-    ...PROJECT_SECTIONS.map((section) => ({
+    ...DOCUMENT_SECTIONS.map((section) => ({
       section: section.code,
       document_count: counts[section.code] ?? 0,
       ...sectionAudit(counts[section.code] ?? 0),
@@ -83,9 +83,9 @@ function summaryOf(sectionRows: SectionDocumentCount[]): DashboardSummary {
 }
 
 // `AR` and `KJ` with documents, and `PS` with one: the structure order (`S-5`) is AR, PS, KJ among the fifteen.
-const COUNTS: Partial<Record<ProjectSection, number>> = { KJ: 2, AR: 4, PS: 1 };
-/** The project structure's order (`S-5`), typed from the poll answer and not read from the model. */
-const STRUCTURE = ['AR', 'AI', 'PS', 'POS', 'TX', 'KJ', 'KM', 'OV', 'VK', 'PT', 'EOM', 'SS', 'ITP', 'GP', 'PB'] as const;
+const COUNTS: Partial<Record<DocumentSection, number>> = { KJ: 2, AR: 4, PS: 1 };
+/** The project structure's order (`S-5`), typed from the poll answer and not read from the model, and ИРД last (`R-159e`). */
+const STRUCTURE = ['AR', 'AI', 'PS', 'POS', 'TX', 'KJ', 'KM', 'OV', 'VK', 'PT', 'EOM', 'SS', 'ITP', 'GP', 'PB', 'IRD'] as const;
 const sectionPage = (code: string, project = PROJECT): string => routes.projectSection(project, code);
 
 describe('sectionNavigationOf — the sections of the current project', () => {
@@ -120,7 +120,7 @@ describe('sectionNavigationOf — the sections of the current project', () => {
     expect(current(null)).toEqual([]);
   });
 
-  it('R-153g: a project none of whose documents is confirmed for a section still lists all fifteen, each at 0', () => {
+  it('R-153g: a project none of whose documents is confirmed for a section still lists all sixteen, each at 0', () => {
     const result = sectionNavigationOf(rows({}), PROJECT, null);
     if (result.status !== 'ready') throw new Error('not ready');
     expect(result.entries.map((entry) => [entry.code, entry.count])).toEqual(STRUCTURE.map((code) => [code, 0]));
@@ -139,7 +139,7 @@ describe('sectionNavigationOf — the sections of the current project', () => {
     expect(sectionNavigationOf(whole, PROJECT, null).status).toBe('ready');
     expect(sectionNavigationOf(whole.filter((row) => row.section !== 'OV'), PROJECT, null)).toEqual({ status: 'failed' });
     expect(sectionNavigationOf([...whole, whole[0] as SectionDocumentCount], PROJECT, null)).toEqual({ status: 'failed' });
-    const unknown = whole.map((row, index) => (index === 0 ? { ...row, section: 'ZZ' as ProjectSection } : row));
+    const unknown = whole.map((row, index) => (index === 0 ? { ...row, section: 'ZZ' as DocumentSection } : row));
     expect(sectionNavigationOf(unknown, PROJECT, null)).toEqual({ status: 'failed' });
   });
 
@@ -152,9 +152,9 @@ describe('sectionNavigationOf — the sections of the current project', () => {
 
 /** The same rows with `awaiting_decision` set per section; a section named in `without` has no counts at all. */
 function rowsAwaiting(
-  counts: Partial<Record<ProjectSection, number>>,
-  awaiting: Partial<Record<ProjectSection, number>>,
-  without: readonly ProjectSection[] = [],
+  counts: Partial<Record<DocumentSection, number>>,
+  awaiting: Partial<Record<DocumentSection, number>>,
+  without: readonly DocumentSection[] = [],
 ): SectionDocumentCount[] {
   return rows(counts).map((row) => {
     if (row.section === undefined) return row;
@@ -184,7 +184,7 @@ describe('UI-A-05: the documents of a section that no expert has checked', () =>
 
   it('is the awaiting_decision figure and not the wider no_expert_decision, which counts the documents never run', () => {
     // 4 documents in AR: 1 waits for a decision, 3 were never run (`no_expert_decision` = 4).
-    const row = { section: 'AR' as ProjectSection, document_count: 4, ...sectionAudit(4, { not_run: 3, awaiting_decision: 1, no_expert_decision: 4 }) };
+    const row = { section: 'AR' as DocumentSection, document_count: 4, ...sectionAudit(4, { not_run: 3, awaiting_decision: 1, no_expert_decision: 4 }) };
     const entry = entriesOf([...rows({}).filter((other) => other.section !== 'AR'), row]).find((one) => one.code === 'AR');
     expect(entry?.awaitingDecision).toBe(1);
   });
@@ -261,7 +261,7 @@ describe('the «Разделы» group in the menu', () => {
   it('draws one link per section: the mark, a badge with the count, the name as tooltip and the full name as its name', () => {
     const markup = draw(READY);
     const items = [...markup.matchAll(/<li class="am-disclosure__item" data-section-nav-item="([A-Z]+)">(.*?)<\/li>/g)];
-    // Once in the bar and once in the stacked menu: all fifteen sections each time (`R-153g`).
+    // Once in the bar and once in the stacked menu: all sixteen sections each time (`R-153g`, `R-159e`).
     expect(items.map((m) => m[1])).toEqual([...STRUCTURE, ...STRUCTURE]);
     const first = items[0]?.[2] ?? '';
     expect(first).toContain(`href="${sectionPage('AR')}"`);
@@ -282,14 +282,14 @@ describe('the «Разделы» group in the menu', () => {
     const dots = (html: string): [string, string][] =>
       [...html.matchAll(/<span class="[^"]*" style="--am-section-colour:([^"]*)" data-section-dot="([A-Za-z]+)" aria-hidden="true"><\/span>/g)].map((m) => [m[2] as string, m[1] as string]);
     const expected = STRUCTURE.map((code): [string, string] => [code, sectionColourVar(code)]);
-    // Fifteen in the bar, fifteen on the rail, fifteen in the stacked menu: one list of colours each time.
+    // Sixteen in the bar, sixteen on the rail, sixteen in the stacked menu: one list of colours each time.
     expect(dots(markup)).toEqual([...expected, ...expected, ...expected]);
     // The dot comes before the code, inside the link.
     const first = /<li class="am-disclosure__item" data-section-nav-item="AR">(.*?)<\/li>/.exec(markup)?.[1] ?? '';
     expect(first.indexOf('data-section-dot="AR"')).toBeGreaterThan(-1);
     expect(first.indexOf('data-section-dot="AR"')).toBeLessThan(first.indexOf('>АР<'));
     expect(markup).not.toMatch(/am-avatar/);
-    // Sections of one object are told apart by colour: fifteen sections, fifteen colours.
+    // Sections of one object are told apart by colour: sixteen sections, sixteen colours.
     expect(new Set(expected.map(([, colour]) => colour)).size).toBe(STRUCTURE.length);
   });
 

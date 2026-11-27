@@ -16,7 +16,7 @@
 import { useEffect, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
-import type { DocumentVersion, DocumentVersionPage, ProjectSection, ProjectUid } from '@/shared/api';
+import type { DocumentVersion, DocumentVersionPage, DocumentSection, ProjectUid } from '@/shared/api';
 
 import type { SectionAuditFilter } from '../model/audit-state';
 import { advanceSectionWalk } from '../model/section-walk';
@@ -39,7 +39,7 @@ export interface SectionListingScope {
 }
 
 function sectionListQueryOptions(
-  projectUid: ProjectUid, sectionCode: ProjectSection, cursor: string | undefined, auditFilter: SectionAuditFilter | null,
+  projectUid: ProjectUid, sectionCode: DocumentSection, cursor: string | undefined, auditFilter: SectionAuditFilter | null,
   scope: SectionListingScope = {},
 ) {
   return documentListQueryOptions(
@@ -49,7 +49,7 @@ function sectionListQueryOptions(
 
 /** One page of a section's documents, in the section page's order. */
 export function useSectionDocumentList(
-  projectUid: ProjectUid, sectionCode: ProjectSection, cursor: string | undefined, auditFilter: SectionAuditFilter | null,
+  projectUid: ProjectUid, sectionCode: DocumentSection, cursor: string | undefined, auditFilter: SectionAuditFilter | null,
   scope: SectionListingScope = {},
 ) {
   return useQuery<DocumentVersionPage>(sectionListQueryOptions(projectUid, sectionCode, cursor, auditFilter, scope));
@@ -69,7 +69,7 @@ export type SectionWalk =
  * loading the answer is `pending`; if any page fails it is `failed`, so a screen shows nothing rather than a
  * position computed from a part of the listing.
  */
-export function useSectionDocumentWalk(projectUid: ProjectUid, sectionCode: ProjectSection): SectionWalk {
+export function useSectionDocumentWalk(projectUid: ProjectUid, sectionCode: DocumentSection): SectionWalk {
   const [held, setHeld] = useState<readonly (string | undefined)[]>([undefined]);
   const results = useQueries({
     queries: held.map((cursor) => sectionListQueryOptions(projectUid, sectionCode, cursor, null)),

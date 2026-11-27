@@ -10,7 +10,7 @@
 
 import { notFound } from 'next/navigation';
 
-import { findProjectSection, looksLikeProjectUid } from '@/entities/project';
+import { findDocumentSection, looksLikeProjectUid } from '@/entities/project';
 import { SectionDetailPage } from '@/_pages/section-detail';
 
 import type { RouteParams } from '@/shared/config';
@@ -28,7 +28,7 @@ export default async function ProjectSectionRoute({
 }) {
   await requireScreen('/projects/[project_uid]/sections/[section_code]', { params, searchParams });
   const { project_uid, section_code } = await params;
-  if (!looksLikeProjectUid(project_uid) || findProjectSection(section_code) === null) notFound();
+  if (!looksLikeProjectUid(project_uid) || findDocumentSection(section_code) === null) notFound();
   const query = searchParams === undefined ? {} : await searchParams;
   return <SectionDetailPage projectUid={project_uid} sectionCode={section_code} filter={query['filter']} />;
 }

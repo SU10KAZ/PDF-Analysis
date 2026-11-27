@@ -467,10 +467,15 @@ from sqlalchemy import Engine, text
 #: ``decision_memory_case.origin_source``, to 1956), constraints +18 (to 2357), indexes +3 (its primary key, the legacy-key unique and the batch index,
 #: to 547), triggers +2 (its forget guard and forgotten-insert guard, to 306); functions, views, extensions, sequences, policies and the state topology
 #: are byte-identical to the ``0071`` seal.
+#: Resealed 2026-11-27 for ``0073_ird_section`` (`FORK-L9A-IRD-SECTION`), from this test's own observed output on throwaway PostgreSQL (the
+#: project image, container ``l9a-pg-test``) migrated fresh to ``0073``: constraints stay 2357, and only their digest moves, because
+#: ``ck_document_section``, ``ck_document_version_classification_section_code`` and
+#: ``ck_document_version_classification_correction_section_code`` are redefined under their own names to admit ``IRD``. Every other
+#: family is byte-identical to the ``0072`` seal.
 EXPECTED_INVENTORY: dict[str, tuple[int, str]] = {
     "columns": (1956, "ad63b4775bd0c2b7d6997c7e07d3dbdcc0c890d62e446494de268806ad9f57a9"),
     "relations": (186, "5c884e1516b3b3a864bae1be3d5822360800faf1e7bb52331e1b70460ff286ca"),
-    "constraints": (2357, "243d293c2fa02c47dc018e0574c31e46fd2de68fc9985c2ae8d3bb033b571287"),
+    "constraints": (2357, "8fa76ae2418522060986275592384a3a93f177bc9377c8053acfc2a62bc40573"),
     "indexes": (547, "ad88b318a9a9e32a13f8609b4dce35a4cd8cbabfea285fbd38bd34c6088f3f9f"),
     "triggers": (306, "1efc6211ed8ecd172ec7b282ca1fdcd1b3678d38020daa11569abc179512d7b4"),
     "functions": (87, "9a7a27586ae104fd04a562f06fbf0489f0be838a7065c2a35f76a6a4ccb387eb"),

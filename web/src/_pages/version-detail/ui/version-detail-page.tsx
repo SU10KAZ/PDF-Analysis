@@ -151,6 +151,7 @@ export function VersionDetailPage({ projectUid, versionUid, roles }: VersionDeta
             projectUid={ownerProjectUid}
             versionUid={versionUid}
             uploadKind={version.data.upload_kind}
+            sectionCode={version.data.classification?.section_code}
             onRunStarted={(run: RunStatus) => router.push(routes.run(run.project_uid, run.run_id))}
           />
           {confirmed ? classification : null}

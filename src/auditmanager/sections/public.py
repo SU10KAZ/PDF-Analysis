@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from auditmanager.sections.classification import (
     CONFLICT_VERSION_ALREADY_CLASSIFIED,
+    DOCUMENT_SECTION_CODES,
     SECTION_CODES,
+    STORAGE_ONLY_SECTION_CODES,
     ClassifiedRoute,
     RecognisedTextReader,
     ReviewFacts,
@@ -45,8 +47,10 @@ __all__ = [
     "CONFLICT_VERSION_ALREADY_CLASSIFIED",
     "CONFLICT_VERSION_NOT_CLASSIFIED",
     "MAX_REASON_LENGTH",
+    "DOCUMENT_SECTION_CODES",
     "ORIGINAL_REVISION",
     "SECTION_CODES",
+    "STORAGE_ONLY_SECTION_CODES",
     "ClassificationRevision",
     "ClassifiedRoute",
     "CorrectionPlan",

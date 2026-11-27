@@ -14,7 +14,10 @@ import { describe, expect, it } from 'vitest';
 
 import { PROJECT_SECTION_VALUES } from '@/shared/api';
 import {
+  DOCUMENT_STRUCTURE_ORDER,
   PROJECT_SECTIONS,
+  documentSectionOf,
+  findProjectSection,
   PROJECT_STRUCTURE_ORDER,
   UnknownProjectSectionError,
   projectSectionOf,
@@ -25,7 +28,7 @@ import {
 import { REPO_ROOT, readJson } from '../../guards/lib/repo';
 
 interface SuggestionCatalogue {
-  readonly sections: readonly { readonly code: string; readonly name: string }[];
+  readonly sections: readonly { readonly code: string; readonly name: string; readonly storage_only?: boolean }[];
 }
 
 const CATALOGUE = readJson<SuggestionCatalogue>(
@@ -33,8 +36,18 @@ const CATALOGUE = readJson<SuggestionCatalogue>(
 );
 
 describe('the names are the S-3 names the backend carries', () => {
-  it('reads fifteen sections from the backend catalogue', () => {
-    expect(CATALOGUE.sections).toHaveLength(15);
+  it('reads sixteen sections from the backend catalogue: the fifteen analysed ones and ИРД (`R-159e`)', () => {
+    expect(CATALOGUE.sections).toHaveLength(16);
+    expect(CATALOGUE.sections.filter((s) => s.storage_only === true).map((s) => s.code)).toEqual(['IRD']);
+  });
+
+  it('names ИРД as the backend does, and marks it kept and never analysed', () => {
+    const backend = new Map(CATALOGUE.sections.map((s) => [s.code, s.name]));
+    expect(documentSectionOf('IRD')).toEqual({
+      code: 'IRD', abbr: 'ИРД', name: backend.get('IRD'), analysedBy: 'storage_only',
+    });
+    expect(findProjectSection('IRD')).toBeNull();
+    expect(DOCUMENT_STRUCTURE_ORDER.at(-1)).toBe('IRD');
   });
 
   it('names every section exactly as the backend catalogue does', () => {

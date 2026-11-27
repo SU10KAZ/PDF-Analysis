@@ -3,7 +3,9 @@
 The filename and extracted text are evidence for a reviewer, not identities or
 routing authority. The W59 workflow must persist an explicit expert choice
 before starting an analysis. The bundled pattern file is a reviewed copy of
-the legacy registry with the owner-retained PB entry added separately.
+the legacy registry with the owner-retained PB entry added separately, and the
+storage-only ИРД (`R-159e`, `FORK-L9A-IRD-SECTION`): a section documents are kept
+and classified in, but that no profile analyses (``storage_only: true``).
 """
 
 from __future__ import annotations
@@ -37,6 +39,12 @@ class _SectionPattern:
     name: str
     filename_patterns: tuple[str, ...]
     text_keywords: tuple[str, ...]
+    #: `R-159e`: a document section no profile analyses (ИРД). Never routed to a run.
+    storage_only: bool = False
+
+
+#: The catalogue's size: the fifteen analysed sections and the one storage-only ИРД.
+CATALOGUE_SIZE = 16
 
 
 def _normalise(value: str) -> str:
@@ -57,7 +65,7 @@ def _catalogue() -> tuple[_SectionPattern, ...]:
     if not isinstance(data, dict) or data.get("format_version") != "section-suggestions/1":
         raise ValueError("section_suggestion_catalogue_invalid")
     raw = data.get("sections")
-    if not isinstance(raw, list) or len(raw) != 15:
+    if not isinstance(raw, list) or len(raw) != CATALOGUE_SIZE:
         raise ValueError("section_suggestion_catalogue_invalid")
     sections: list[_SectionPattern] = []
     for item in raw:
@@ -65,6 +73,7 @@ def _catalogue() -> tuple[_SectionPattern, ...]:
             raise ValueError("section_suggestion_catalogue_invalid")
         code, name = item.get("code"), item.get("name")
         filenames, keywords = item.get("folder_patterns"), item.get("text_keywords")
+        storage_only = item.get("storage_only", False)
         if (
             not isinstance(code, str) or not re.fullmatch(r"[A-Z]{2,3}", code)
             or not isinstance(name, str) or not name.strip()
@@ -72,10 +81,13 @@ def _catalogue() -> tuple[_SectionPattern, ...]:
             or any(not isinstance(value, str) or not value.strip() for value in filenames)
             or not isinstance(keywords, list)
             or any(not isinstance(value, str) or not value.strip() for value in keywords)
+            or not isinstance(storage_only, bool)
         ):
             raise ValueError("section_suggestion_catalogue_invalid")
-        sections.append(_SectionPattern(code, name, tuple(filenames), tuple(keywords)))
-    if len({item.code for item in sections}) != 15:
+        sections.append(_SectionPattern(code, name, tuple(filenames), tuple(keywords), storage_only))
+    if len({item.code for item in sections}) != CATALOGUE_SIZE or [
+        item.code for item in sections if item.storage_only
+    ] != ["IRD"]:
         raise ValueError("section_suggestion_catalogue_invalid")
     return tuple(sections)
 

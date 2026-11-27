@@ -29,7 +29,7 @@
 import { useState } from 'react';
 
 import type {
-  ProjectSection,
+  DocumentSection,
   ProjectUid,
   RunStatus,
   VersionUid,
@@ -39,6 +39,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui';
 import { classifyListingFailure, routes } from '@/shared/lib';
 import type { RunTableProps } from '@/entities/audit-run';
 import { RunTable, useRunList } from '@/entities/audit-run';
+import { isStorageOnlyCode } from '@/entities/project';
 import { DeleteRunControl } from '@/features/delete-run';
 
 import { StartRunWithReadiness } from './start-run-with-readiness';
@@ -50,7 +51,7 @@ export interface RunListProps {
    * The section the version's classification confirms, once the page has read it.
    * `'AR'` now takes the ordinary start and its original-source text profile.
    */
-  readonly sectionCode?: ProjectSection | null | undefined;
+  readonly sectionCode?: DocumentSection | null | undefined;
   /**
    * How the version reached the product, once the page has read it. A comparison PDF uses
    * native-only analysis, so the start explains that portal annotations are absent.
@@ -78,7 +79,10 @@ function VersionRunList({
   const query = useRunList(versionUid, cursor);
   const comparisonOnly = uploadKind === 'comparison_pdf';
   const isAr = sectionCode === 'AR';
-  const startControl = (
+  // `R-159e`: a version filed under ИРД is kept and never analysed; the start is replaced by one line that says so.
+  const startControl = sectionCode !== undefined && sectionCode !== null && isStorageOnlyCode(sectionCode) ? (
+    <p className="am-note" data-storage-only-section="">Раздел ИРД только хранит документы: анализ по нему не запускается.</p>
+  ) : (
     <>
       {comparisonOnly ? <p className="am-note">Анализ будет выполнен по исходному PDF без разметки портала.</p> : null}
       <StartRunWithReadiness

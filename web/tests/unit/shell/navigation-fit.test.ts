@@ -32,7 +32,7 @@ import { FrameNavigationView } from '@/_app/frame-navigation';
 import { MENU_GROUP_LABELS, buildNavigation } from '@/_app/navigation';
 import { sectionNavigationOf } from '@/_app/section-navigation';
 import styles from '@/_app/app-frame.module.css';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { routes } from '@/shared/lib';
 
 import { parseRules } from '../styles/contrast';
@@ -229,7 +229,7 @@ describe('NAV-01b: the rows of the side menu fit the column', () => {
 
   describe('the markup the rules are written for', () => {
     const sections = sectionNavigationOf(
-      PROJECT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, audit_counts: { awaiting_decision: 12 } })) as never,
+      DOCUMENT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, audit_counts: { awaiting_decision: 12 } })) as never,
       'prj_01J9ZQ8K7NHVXW3T2R5M6P4Q8B',
       null,
     );

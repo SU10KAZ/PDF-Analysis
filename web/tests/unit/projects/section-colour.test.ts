@@ -6,7 +6,7 @@
  * rots quietly: a sixteenth section added to the catalogue gets no colour and the menu draws
  * a hole, a token renamed in `globals.css` leaves a `var()` that resolves to nothing (the
  * dot is then transparent, and nothing fails), two sections end up sharing one colour. So it
- * is held against both of its authorities, the catalogue (`PROJECT_SECTIONS`) and the
+ * is held against both of its authorities, the catalogue (`DOCUMENT_SECTIONS`) and the
  * stylesheet, by a pure function that is run twice: on fixtures that are broken on purpose
  * (which is what proves it can fail) and on the real list.
  *
@@ -20,7 +20,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import {
-  PROJECT_SECTIONS,
+  DOCUMENT_SECTIONS,
   SectionDot,
   UnknownProjectSectionError,
   sectionColourStyle,
@@ -65,15 +65,16 @@ export function listProblems(
   return problems;
 }
 
-const CODES = PROJECT_SECTIONS.map((section) => section.code);
+// `R-159e`: the sixteen document sections, ИРД's blue-grey token 16 included.
+const CODES = DOCUMENT_SECTIONS.map((section) => section.code);
 
 describe('the code-to-token list is held against the catalogue and the stylesheet', () => {
   const real = { ...SECTION_COLOUR_TOKENS } as Record<string, string>;
   const declared = declaredSectionTokens(CSS);
 
-  it('is not vacuous: fifteen sections, fifteen declared tokens', () => {
-    expect(CODES).toHaveLength(15);
-    expect(declared.size).toBe(15);
+  it('is not vacuous: sixteen sections, sixteen declared tokens', () => {
+    expect(CODES).toHaveLength(16);
+    expect(declared.size).toBe(16);
   });
 
   it('is whole: every section has a token, every token exists, none is shared, none is left over', () => {
@@ -94,8 +95,8 @@ describe('the code-to-token list is held against the catalogue and the styleshee
       'XX is not a section of the catalogue',
       '--am-section-12 is worn by PB and XX',
     ]);
-    expect(listProblems({ ...real, AR: '--am-section-16' }, CODES, declared)).toEqual([
-      'AR names --am-section-16, which the stylesheet does not declare',
+    expect(listProblems({ ...real, AR: '--am-section-17' }, CODES, declared)).toEqual([
+      'AR names --am-section-17, which the stylesheet does not declare',
       '--am-section-01 is declared and no section wears it',
     ]);
     expect(listProblems({ ...real, AR: real.AI as string }, CODES, declared)).toEqual([
@@ -105,8 +106,8 @@ describe('the code-to-token list is held against the catalogue and the styleshee
   });
 
   it('can fail on the stylesheet side: a token declared and worn by no section', () => {
-    const more = new Set([...declared, '--am-section-16']);
-    expect(listProblems(real, CODES, more)).toEqual(['--am-section-16 is declared and no section wears it']);
+    const more = new Set([...declared, '--am-section-17']);
+    expect(listProblems(real, CODES, more)).toEqual(['--am-section-17 is declared and no section wears it']);
   });
 });
 

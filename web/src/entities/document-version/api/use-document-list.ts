@@ -14,7 +14,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import type { DocumentAudit, DocumentTagList, DocumentVersionPage, ProjectSection, ProjectUid } from '@/shared/api';
+import type { DocumentAudit, DocumentTagList, DocumentVersionPage, DocumentSection, ProjectUid } from '@/shared/api';
 import { listDocumentTags, listDocuments, queryKeys } from '@/shared/api';
 
 /** Page size. Inside the contract's bound and matching the project list's choice. */
@@ -40,7 +40,7 @@ export interface DocumentListAudit {
  * exact same cache entry `useDocumentList` would. Same key, same `queryFn`, one source.
  */
 export function documentListQueryOptions(
-  projectUid: ProjectUid, cursor?: string, sectionCode?: ProjectSection, includeArchived = false, tag?: string,
+  projectUid: ProjectUid, cursor?: string, sectionCode?: DocumentSection, includeArchived = false, tag?: string,
   audit: DocumentListAudit = {},
 ) {
   return {
@@ -71,7 +71,7 @@ export function documentListQueryOptions(
 }
 
 export function useDocumentList(
-  projectUid: ProjectUid, cursor?: string, sectionCode?: ProjectSection, includeArchived = false, tag?: string,
+  projectUid: ProjectUid, cursor?: string, sectionCode?: DocumentSection, includeArchived = false, tag?: string,
   audit: DocumentListAudit = {},
 ) {
   return useQuery<DocumentVersionPage>(

@@ -797,7 +797,7 @@ def _classification_view(record: Any) -> models.VersionClassification | None:
     return models.VersionClassification(
         version_uid=str(record.version_uid),
         project_stage=models.ProjectStage(record.project_stage),
-        section_code=models.ProjectSection(record.section_code),
+        section_code=models.DocumentSection(record.section_code),
         confirmed_by_user_uid=record.confirmed_by_user_uid,
         confirmed_at=record.confirmed_at,
         revision=record.revision,
@@ -809,7 +809,7 @@ def _revision_view(record: Any) -> models.VersionClassificationRevision:
     return models.VersionClassificationRevision(
         revision=record.revision,
         project_stage=models.ProjectStage(record.project_stage),
-        section_code=models.ProjectSection(record.section_code),
+        section_code=models.DocumentSection(record.section_code),
         actor_user_uid=record.actor_user_uid,
         at=record.decided_at,
         reason=record.reason,
@@ -928,7 +928,7 @@ class SectionAdapter(_SessionHolder):
             recognised_text_consulted=text is not None,
             options=[
                 models.SectionReviewOption(
-                    section_code=models.ProjectSection(option.code),
+                    section_code=models.DocumentSection(option.code),
                     name=option.name,
                     executable=option.code in self._executable,
                     suggestion=(

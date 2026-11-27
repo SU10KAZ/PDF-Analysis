@@ -51,10 +51,12 @@ def route_confirmed_section(
         raise SectionRouteUnavailable("section_confirmation_invalid")
     if confirmed.version_uid != version_uid:
         raise SectionRouteUnavailable("section_confirmation_version_mismatch")
-    if not isinstance(confirmed.code, str) or confirmed.code not in {
-        section.code for section in _catalogue()
-    }:
+    catalogue = {section.code: section for section in _catalogue()}
+    if not isinstance(confirmed.code, str) or confirmed.code not in catalogue:
         raise SectionRouteUnavailable("section_unknown")
+    if catalogue[confirmed.code].storage_only:
+        # `R-159e`: ИРД is never analysed, whatever a profile table might hold.
+        raise SectionRouteUnavailable("section_storage_only")
     profile_id = available_profiles.get(confirmed.code)
     if profile_id is None:
         raise SectionRouteUnavailable("section_profile_unavailable")

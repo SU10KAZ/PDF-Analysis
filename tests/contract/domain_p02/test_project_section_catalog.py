@@ -53,6 +53,13 @@ LEGACY_SECTIONS = (
 #: ``PS``. Written here once; every current copy is checked against it.
 CURRENT_SECTIONS = (*LEGACY_SECTIONS, "PS")
 
+#: `R-159e`, `FORK-L9A-IRD-SECTION` (1.62.0): the document sections are the fifteen analysed ones and
+#: the storage-only ``IRD``, which no profile analyses. ``ProjectSection`` stays the fifteen.
+DOCUMENT_SECTIONS = (*CURRENT_SECTIONS, "IRD")
+IRD_MIGRATION = (
+    REPOSITORY_ROOT / "db" / "migrations" / "versions" / "20261127_0073_ird_section.py"
+)
+
 
 @pytest.fixture(scope="module")
 def section_migration_module() -> ModuleType:
@@ -122,21 +129,41 @@ def test_the_frozen_project_section_enum_matches_the_current_vocabulary(
     assert stages == ["P", "R"]
 
 
-def test_the_dashboard_repositorys_vocabulary_matches_the_current_vocabulary() -> None:
+def test_the_dashboard_repositorys_vocabulary_matches_the_document_vocabulary() -> None:
     """`R-44`'s `section_breakdown` panel iterates its own tuple, not the migration's or
     the contract's -- see `dashboard.repository`'s own docstring for why the domain layer
-    restates rather than imports across either boundary. Checked here so a sixteenth
-    section added to one copy could not silently miss this one."""
+    restates rather than imports across either boundary. It counts documents, so it carries
+    the sixteen document sections (`R-159e`). Checked here so a section added to one copy
+    could not silently miss this one."""
     from auditmanager.dashboard.repository import PROJECT_SECTIONS
 
-    assert PROJECT_SECTIONS == CURRENT_SECTIONS
+    assert PROJECT_SECTIONS == DOCUMENT_SECTIONS
 
 
-def test_the_section_suggestion_catalogue_names_the_current_vocabulary() -> None:
-    """The suggestion catalogue and the profile registry key on the same fifteen codes."""
+def test_the_section_suggestion_catalogue_names_the_document_vocabulary() -> None:
+    """The suggestion catalogue holds the sixteen document sections; exactly ``IRD`` is storage-only,
+    so its analysed codes are the fifteen the profile registry keys on."""
     catalogue = json.loads(SUGGESTION_CATALOGUE.read_text(encoding="utf-8"))
     codes = [entry["code"] for entry in catalogue["sections"]]
-    assert sorted(codes) == sorted(CURRENT_SECTIONS)
+    assert sorted(codes) == sorted(DOCUMENT_SECTIONS)
+    storage_only = [entry["code"] for entry in catalogue["sections"] if entry.get("storage_only")]
+    assert storage_only == ["IRD"]
+
+
+def test_the_document_section_enum_is_the_fifteen_and_ird(openapi_document: dict) -> None:
+    """`R-159e` (1.62.0): ``DocumentSection`` is ``ProjectSection`` plus ``IRD``, in that order."""
+    declared = openapi_document["components"]["schemas"]["DocumentSection"]["enum"]
+    assert declared == list(DOCUMENT_SECTIONS)
+
+
+def test_the_0073_migration_widens_to_the_document_vocabulary() -> None:
+    """``0073`` widens the three section CHECKs to the sixteen; its downgrade narrows to the fifteen."""
+    specification = importlib.util.spec_from_file_location("l9a_ird_section", IRD_MIGRATION)
+    assert specification is not None and specification.loader is not None
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    assert tuple(module.ANALYSED_SECTIONS) == CURRENT_SECTIONS
+    assert tuple(module.DOCUMENT_SECTIONS) == DOCUMENT_SECTIONS
 
 
 def test_upload_document_request_and_document_version_both_reference_the_enum(
@@ -149,7 +176,8 @@ def test_upload_document_request_and_document_version_both_reference_the_enum(
     schemas = openapi_document["components"]["schemas"]
     for name in ("UploadDocumentRequest", "DocumentVersion"):
         section_property = schemas[name]["properties"]["section"]
-        assert section_property["$ref"] == "#/components/schemas/ProjectSection", name
+        # `R-159e` (1.62.0): a document may be filed under the storage-only ИРД.
+        assert section_property["$ref"] == "#/components/schemas/DocumentSection", name
         assert "section" not in schemas[name].get("required", []), (
             f"{name}.section is optional -- absent is not empty, and a required section "
             "would force every caller, tests/e2e/** included, to guess one"

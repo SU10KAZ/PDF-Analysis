@@ -48,7 +48,8 @@ def test_an_empty_deployment_has_every_section_at_zero_and_the_bucket_last(sessi
     rows = dashboard.summary(session).section_breakdown
     assert [row.section for row in rows] == [*PROJECT_SECTIONS, None]
     assert {row.document_count for row in rows} == {0}
-    assert len(PROJECT_SECTIONS) == 15 and "PS" in PROJECT_SECTIONS
+    # `R-159e`: the sixteen document sections, the storage-only ИРД last.
+    assert len(PROJECT_SECTIONS) == 16 and "PS" in PROJECT_SECTIONS and PROJECT_SECTIONS[-1] == "IRD"
 
 
 def test_a_set_is_counted_in_the_section_its_current_version_is_confirmed_in(session: Session) -> None:

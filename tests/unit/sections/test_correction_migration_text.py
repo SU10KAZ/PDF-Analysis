@@ -52,7 +52,8 @@ def test_the_revision_chain_and_the_restated_vocabulary_are_the_rules() -> None:
     assert migration.down_revision == "0027_optimisation_proposals"
     assert migration.MAX_REASON_LENGTH == correction.MAX_REASON_LENGTH
     assert tuple(migration.PROJECT_STAGES) == correction.PROJECT_STAGES
-    assert set(migration.PROJECT_SECTIONS) == {entry.code for entry in _catalogue()}
+    # `0028` is history: its fifteen are the catalogue's analysed sections; `0073_ird_section` adds the storage-only ИРД (`R-159e`).
+    assert set(migration.PROJECT_SECTIONS) == {entry.code for entry in _catalogue() if not entry.storage_only}
     assert len(migration.PROJECT_SECTIONS) == 15
     # and the vocabulary the original table's migration restated, kept in step
     original = _module(CLASSIFICATION, "migration_0024")

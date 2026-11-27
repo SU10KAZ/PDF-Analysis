@@ -10,7 +10,11 @@
 > `contracts/events/v1/**`. Where this document and one of those disagree, the frozen
 > contract wins and the disagreement is a defect in this file.
 
-## Current surface amendment — 1.61.0 / 0072
+## Current surface amendment — 1.62.0 / 0073
+
+`FORK-L9A-IRD-SECTION` (owner ruling `R-159e`): no operation is added, so the table of §7 and the list of keyed writes do not move. One schema, `DocumentSection` (`ProjectSection` and the storage-only `IRD`), takes `ProjectSection`'s place in the document, classification and dashboard shapes; `0073_ird_section` widens the three section CHECKs. A run on an `IRD` version is refused with `section_profile_unavailable`.
+
+## Surface amendment — 1.61.0 / 0072
 
 `FORK-L9B` (owner rulings `R-159a`…`R-159l`, `ADR-0027` addendum 2026-11-27): no operation and no schema is added, so the table of §7 and the list of keyed writes do not move. `DecisionMemoryCaseSummary` gains `origin_source` (`product` | `legacy_import`) and its `origin_project_uid` may be `null`; `DecisionMemoryContent.provider_mode` gains `legacy`, with `recommendation_text` and `analysis_profile_id` then possibly `null`. Storage is migration `0072_decision_memory_imported` (the case's `origin_source`, the provenance table `decision_memory_legacy_origin`). The surface counts of this seal and the record of the change are in `contracts/api/v1/README.md`.
 

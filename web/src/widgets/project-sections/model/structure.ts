@@ -16,17 +16,17 @@
  */
 
 import type { DocumentVersion } from '@/shared/api';
-import type { ProjectSection } from '@/entities/project';
-import { sectionsInStructureOrder } from '@/entities/project';
+import type { DocumentSection } from '@/entities/project';
+import { documentSectionsInStructureOrder } from '@/entities/project';
 
 export interface SectionGroup {
-  readonly section: ProjectSection;
+  readonly section: DocumentSection;
   /** The documents whose current version is confirmed for this section, in server order. */
   readonly documents: readonly DocumentVersion[];
 }
 
 export interface ProjectStructure {
-  /** All fifteen sections, in `S-5` order. */
+  /** All sixteen document sections, in `S-5` order and ИРД last (`R-159e`). */
   readonly sections: readonly SectionGroup[];
   /** The documents whose current version has no confirmed classification yet. */
   readonly unclassified: readonly DocumentVersion[];
@@ -34,7 +34,7 @@ export interface ProjectStructure {
 
 export function projectStructure(items: readonly DocumentVersion[]): ProjectStructure {
   return {
-    sections: sectionsInStructureOrder().map((section) => ({
+    sections: documentSectionsInStructureOrder().map((section) => ({
       section,
       documents: items.filter((item) => item.classification?.section_code === section.code),
     })),

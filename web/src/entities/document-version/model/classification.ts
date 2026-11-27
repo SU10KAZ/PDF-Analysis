@@ -26,7 +26,7 @@
  */
 
 import type {
-  ProjectSection as SectionCode,
+  DocumentSection as SectionCode,
   ProjectStage,
   Role,
   SectionReviewOption,
@@ -38,7 +38,7 @@ import type {
 import { ApiError, PROJECT_STAGE_VALUES } from '@/shared/api';
 import type { FailureKind } from '@/shared/api/failure-message';
 import { failureMessage } from '@/shared/api/failure-message';
-import { projectSectionOf, projectSectionTitle, structureRank } from '@/entities/project';
+import { documentSectionOf, projectSectionTitle, structureRank } from '@/entities/project';
 
 /** How one project stage reads on screen: the Cyrillic mark and its meaning. */
 export interface ProjectStagePresentation {
@@ -70,7 +70,7 @@ export function stageChoiceText(stage: ProjectStage): string {
 
 /** «Архитектурные решения (АР)»: the section's name with the mark, never the Latin code. */
 export function sectionTitleOf(code: SectionCode): string {
-  return projectSectionTitle(projectSectionOf(code));
+  return projectSectionTitle(documentSectionOf(code));
 }
 
 /** The address one version is classified at: its project, its document and the version itself. */
@@ -85,7 +85,7 @@ export function canClassifyVersion(roles: readonly Role[]): boolean {
   return roles.includes('expert');
 }
 
-/** The fifteen choices, split for the form: suggested first, then every other section. */
+/** The sixteen choices (`R-159e`: ИРД too), split for the form: suggested first, then every other section. */
 export interface OrderedSectionOptions {
   /** Options carrying evidence, strongest first; ties in the project structure's order. */
   readonly suggested: readonly SectionReviewOption[];

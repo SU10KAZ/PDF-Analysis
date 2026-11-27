@@ -32,7 +32,7 @@ import { HomePage } from '@/_pages/home';
 import type { HomePageProps } from '@/_pages/home';
 import pageStyles from '@/_pages/home/ui/home-page.module.css';
 import { ROLE_LABELS } from '@/entities/account';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import type { DashboardSummary, ErrorCode, ErrorEnvelope, Role } from '@/shared/api';
 import { ApiError, queryKeys } from '@/shared/api';
 import { SCREEN_REGISTRY } from '@/shared/config';
@@ -59,7 +59,7 @@ const RAW_MESSAGE = 'Сырое сообщение сервера, которо�
 
 function apiError(status: number, code: ErrorCode, retryable = false): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: code,
     message: RAW_MESSAGE,
     correlation_id: 'cid-home-1',
@@ -426,7 +426,7 @@ describe('the summary tile', () => {
     const markup = draw(home(EXPERT), loaded());
     expect(markup).toContain('data-home-sections=""');
     expect(markup).toContain('Разделы объекта');
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       expect(markup).toContain(`data-section="${section.code}"`);
     }
     expect(markup).toContain('data-section="unclassified"');
@@ -576,7 +576,7 @@ describe('every branch is rendered by some state here, and none carries English'
     // `UTC` closes every instant `formatInstant` prints; `API` is the subject of the shared
     // authentication sentence. The section overview uses the original's Latin code badges.
     // Correlation ids sit in `<code>` and are removed above.
-    const ALLOWED = new Set(['UTC', 'API', ...PROJECT_SECTIONS.map((section) => section.code)]);
+    const ALLOWED = new Set(['UTC', 'API', ...DOCUMENT_SECTIONS.map((section) => section.code)]);
     for (const { name, markup } of rendered) {
       const latin = visibleText(markup)
         .flatMap((text) => text.match(/[A-Za-z]+/g) ?? [])

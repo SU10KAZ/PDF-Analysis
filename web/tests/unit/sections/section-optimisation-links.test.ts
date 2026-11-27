@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SectionDocumentCount } from '@/shared/api';
 import { routes } from '@/shared/lib';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { ProjectStructureView } from '@/widgets/project-sections';
 import { SectionsPanel } from '@/widgets/dashboard/ui/sections-panel';
 
@@ -71,7 +71,7 @@ describe('the dashboard’s sections panel', () => {
   });
 
   const rows = [
-    ...PROJECT_SECTIONS.map((section, index) => ({
+    ...DOCUMENT_SECTIONS.map((section, index) => ({
       section: section.code,
       document_count: index,
       finding_count: 0,
@@ -82,7 +82,7 @@ describe('the dashboard’s sections panel', () => {
 
   /** A section row's button across all projects: its code and its name, as the panel draws them. */
   const buttonOf = (code: string): string => {
-    const section = PROJECT_SECTIONS.find((candidate) => candidate.code === code);
+    const section = DOCUMENT_SECTIONS.find((candidate) => candidate.code === code);
     if (section === undefined) throw new Error(`no section ${code}`);
     return `${section.code}${section.name}`;
   };

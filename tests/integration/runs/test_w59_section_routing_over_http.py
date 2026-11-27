@@ -382,8 +382,10 @@ class TestReview:
         review = before.json()
         codes = [option["section_code"] for option in review["options"]]
         assert sorted(codes) == sorted(
-            ["AR", "AI", "KM", "KJ", "OV", "EOM", "VK", "PT", "PB", "SS", "ITP", "GP", "TX", "POS", "PS"]
+            ["AR", "AI", "KM", "KJ", "OV", "EOM", "VK", "PT", "PB", "SS", "ITP", "GP", "TX", "POS", "PS", "IRD"]
         )
+        # `R-159e`: ИРД is offered and never executable: it is kept, never analysed.
+        assert "IRD" not in {option["section_code"] for option in review["options"] if option["executable"]}
         executable = {option["section_code"] for option in review["options"] if option["executable"]}
         assert executable == set(REGISTRY.executable_sections())
         assert {"KJ", "PB", "AR"} <= executable and len(executable) == 15, (

@@ -118,7 +118,7 @@ from auditmanager.runs.public import (
     read_extended_review,
     run_to_terminal,
 )
-from auditmanager.sections.public import SECTION_CODES, section_names
+from auditmanager.sections.public import DOCUMENT_SECTION_CODES, SECTION_CODES, section_names
 from auditmanager.releases.public import (
     ReleaseRepository, compute_build_id, read_product_version,
 )
@@ -764,7 +764,9 @@ def build_application(
         # section catalogue from `sections.public`, text layers held to their recorded
         # digests.
         comparisons=ComparisonAdapter(
-            sessions, blob_store=store, section_codes=SECTION_CODES,
+            # `R-159e`: a version classified ИРД is a known classification here (no integrity
+            # error); it has no run, so the comparison refuses it by its ordinary rule.
+            sessions, blob_store=store, section_codes=DOCUMENT_SECTION_CODES,
             # `COMPARE-PERSISTED-SUMMARY-01` (B2). A model for summaries exists only in recorded
             # mode, and the meter is the run ceiling; no live implementation is wired (`R-29`).
             summary_model=summary_model_for(resolved.provider_mode),

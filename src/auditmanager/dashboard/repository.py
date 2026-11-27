@@ -66,11 +66,11 @@ RUN_STATES: Final[tuple[str, ...]] = (
     "cancelled",
 )
 
-#: Exactly ``api.schemas.models.ProjectSection``'s fifteen members and
-#: ``db/migrations/versions/20261020_0024_version_classification.py``'s
-#: ``PROJECT_SECTIONS``, restated for the same reason: legacy's fourteen, in legacy's order
-#: (``0011_document_section`` keeps those as the historical record), then ``PS``
-#: (`W59-SECTION-SEAL-01`).
+#: Exactly ``api.schemas.models.DocumentSection``'s sixteen members and
+#: ``db/migrations/versions/20261127_0073_ird_section.py``'s ``DOCUMENT_SECTIONS``, restated
+#: for the same reason: legacy's fourteen, in legacy's order (``0011_document_section`` keeps
+#: those as the historical record), then ``PS`` (`W59-SECTION-SEAL-01`), then the storage-only
+#: ``IRD`` (`R-159e`, `FORK-L9A-IRD-SECTION`): its documents are counted like any section's.
 PROJECT_SECTIONS: Final[tuple[str, ...]] = (
     "AR",
     "AI",
@@ -87,6 +87,7 @@ PROJECT_SECTIONS: Final[tuple[str, ...]] = (
     "TX",
     "POS",
     "PS",
+    "IRD",
 )
 
 #: Findings by their current verdict, across every project **and every run, all time** (`R-150q`): the
@@ -312,8 +313,8 @@ class DashboardRepository:
         groups = DocumentAuditReadModel().groups(session, project_uid=project_uid)
         by_section = counts_by_section(groups)
         # A code this vocabulary does not list would be dropped by the loop below and the breakdown would quietly
-        # add up to fewer documents than exist. The database admits exactly the fifteen
-        # (`ck_document_version_classification_section_code`), so this is unreachable until a sixteenth is added
+        # add up to fewer documents than exist. The database admits exactly the sixteen
+        # (`ck_document_version_classification_section_code`), so this is unreachable until a seventeenth is added
         # there without being added here -- and then it is refused out loud rather than under-counted.
         if any(code is not None and code not in PROJECT_SECTIONS for code in by_section):
             raise DomainError(
@@ -321,9 +322,9 @@ class DashboardRepository:
                 message="a confirmed section is missing from the dashboard vocabulary",
             )
         # Every section is a row, a `0` included; the unclassified bucket is appended rather than folded into
-        # the vocabulary, which would make it say there are sixteen sections. Appended unconditionally,
+        # the vocabulary, which would make it say there are seventeen sections. Appended unconditionally,
         # including when its count is `0`: omitting it would say "no unclassified documents exist as a concept"
-        # instead of "there happen to be none right now", the distinction the other fifteen preserve.
+        # instead of "there happen to be none right now", the distinction the other sixteen preserve.
         sections: list[SectionDocumentCountRecord] = []
         for section in (*PROJECT_SECTIONS, None):
             counted = by_section.get(section)

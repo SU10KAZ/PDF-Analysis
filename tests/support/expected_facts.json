@@ -1963,6 +1963,7 @@
       "DocumentActiveRun",
       "DocumentAudit",
       "DocumentAuditCounts",
+      "DocumentSection",
       "DocumentTagCount",
       "DocumentTagList",
       "DocumentUid",
@@ -2502,6 +2503,6 @@
     "api_codes": 27,
     "stored_vocabulary": 25
   },
-  "migration_head": "0072_decision_memory_imported",
-  "contract_version": "1.61.0"
+  "migration_head": "0073_ird_section",
+  "contract_version": "1.62.0"
 }

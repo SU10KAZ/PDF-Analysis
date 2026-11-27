@@ -31,7 +31,7 @@
 import { useState } from 'react';
 
 import type {
-  ProjectSection as SectionCode,
+  DocumentSection as SectionCode,
   ProjectStage,
   SectionReview,
   VersionClassification,

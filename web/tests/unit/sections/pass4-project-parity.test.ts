@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentAudit, DocumentUid, SectionDocumentCount } from '@/shared/api';
 import { queryKeys } from '@/shared/api';
 import { DOCUMENT_PAGE_LIMIT, VERSION_PAGE_LIMIT, VersionRow } from '@/entities/document-version';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { ProjectStructureView, sectionFigures, totalFigures } from '@/widgets/project-sections';
 import { VersionList } from '@/widgets/version-list';
 
@@ -31,7 +31,7 @@ function audit(overrides: Partial<DocumentAudit>): DocumentAudit {
 /** Fifteen section rows, each with its own figures, and the unclassified row. */
 function rows(): SectionDocumentCount[] {
   return [
-    ...PROJECT_SECTIONS.map((section, index) => ({
+    ...DOCUMENT_SECTIONS.map((section, index) => ({
       section: section.code,
       document_count: index + 2,
       ...sectionAudit(index + 2, { not_run: 1, awaiting_decision: 1, no_expert_decision: 2, checked: index }, index),
@@ -68,7 +68,7 @@ describe('UI-A-36: «Σ Итого» on the project page', () => {
     expect(markup).toContain(`data-section-total="" data-section-documents="${sum((row) => row.document_count)}"`);
     expect(markup).toContain('Итого по разделам');
     const at = markup.indexOf('data-section-total');
-    expect(at).toBeGreaterThan(markup.indexOf(`data-section-group="${PROJECT_SECTIONS.at(-1)?.code}"`));
+    expect(at).toBeGreaterThan(markup.indexOf(`data-section-group="${DOCUMENT_SECTIONS.at(-1)?.code}"`));
     expect(at).toBeLessThan(markup.indexOf('data-section-group="unclassified"'));
     // The total says its figures through the tally line, as a section does.
     expect(markup.slice(at)).toContain(`data-audit-tally="${sum((row) => row.document_count)}"`);
@@ -83,7 +83,7 @@ describe('UI-A-36: «Σ Итого» on the project page', () => {
 
   it('is not a section group, so the sections’ own count and order are unchanged', () => {
     const markup = view(sectionFigures(rows()));
-    expect((markup.match(/data-section-group="/g) ?? [])).toHaveLength(PROJECT_SECTIONS.length + 1);
+    expect((markup.match(/data-section-group="/g) ?? [])).toHaveLength(DOCUMENT_SECTIONS.length + 1);
   });
 });
 

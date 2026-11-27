@@ -12,7 +12,7 @@ import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { DashboardSummary, DocumentAudit } from '@/shared/api';
-import { PROJECT_SECTION_VALUES, RUN_STATE_VALUES, queryKeys } from '@/shared/api';
+import { DOCUMENT_SECTION_VALUES, RUN_STATE_VALUES, queryKeys } from '@/shared/api';
 import { DOCUMENT_PAGE_LIMIT, DocumentCardGrid } from '@/entities/document-version';
 import { SectionDetailPage } from '@/_pages/section-detail';
 import { ProjectSections } from '@/widgets/project-sections';
@@ -180,7 +180,7 @@ describe('the dashboard’s «Не запускались»', () => {
       ],
       run_activity: { by_state: RUN_STATE_VALUES.map((state) => ({ state, count: 1 })) },
       section_breakdown: [
-        ...PROJECT_SECTION_VALUES.map((section) => ({
+        ...DOCUMENT_SECTION_VALUES.map((section) => ({
           section, document_count: 9,
           ...sectionAudit(9, section === 'AR' ? { not_run: notRunOfAr, no_expert_decision: notRunOfAr } : {}),
         })),
@@ -205,7 +205,7 @@ describe('the dashboard’s «Не запускались»', () => {
 
   it('links a section that has some, and leaves a zero a plain number', () => {
     const markup = dashboard(summary(0), PROJECT_UID);
-    expect((markup.match(/data-not-run-link/g) ?? []).length).toBe(PROJECT_SECTION_VALUES.length - 1);
+    expect((markup.match(/data-not-run-link/g) ?? []).length).toBe(DOCUMENT_SECTION_VALUES.length - 1);
     expect(markup).not.toContain('/sections/AR?filter=not_run');
   });
 

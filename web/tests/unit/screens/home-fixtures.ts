@@ -6,7 +6,7 @@
 
 import type { Account, Assignment, AssignmentPage, DashboardSummary, Project, ProjectPage, RegistrationRequestPage, Role } from '@/shared/api';
 import { RUN_STATE_VALUES, VERDICT_VALUES, queryKeys } from '@/shared/api';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { RECENT_PROJECT_LIMIT } from '@/widgets/home-tiles';
 import { MY_TASKS_LIMIT } from '@/widgets/my-tasks';
 
@@ -47,7 +47,7 @@ export function summary(over: Partial<DashboardSummary> = {}): DashboardSummary 
       by_state: RUN_STATE_VALUES.map((state, index) => ({ state, count: index })),
     },
     section_breakdown: [
-      ...PROJECT_SECTIONS.map((section, index) => ({
+      ...DOCUMENT_SECTIONS.map((section, index) => ({
         section: section.code,
         document_count: index,
         ...sectionAudit(index),

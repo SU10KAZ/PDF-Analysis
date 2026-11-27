@@ -29,7 +29,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
 import { DashboardEagerSeam, DashboardPage } from '@/_pages/dashboard';
 import { ApiError, RUN_STATE_VALUES, getDashboardSummary, getMe, queryKeys } from '@/shared/api';
 import type { Account, ApiResponse, DashboardSummary, ErrorEnvelope } from '@/shared/api';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { Dashboard } from '@/widgets/dashboard';
 
 import { sectionAudit } from './audit-counts';
@@ -54,7 +54,7 @@ function summaryOf(...projects: readonly { uid: string; name: string; documents:
     ],
     run_activity: { by_state: RUN_STATE_VALUES.map((state) => ({ state, count: 0 })) },
     section_breakdown: [
-      ...PROJECT_SECTIONS.map((section) => ({ section: section.code, document_count: 0, ...sectionAudit(0) })),
+      ...DOCUMENT_SECTIONS.map((section) => ({ section: section.code, document_count: 0, ...sectionAudit(0) })),
       { document_count: 0, ...sectionAudit(0) },
     ],
     awaiting_decision_findings: 0,
@@ -70,7 +70,7 @@ const ONLY_B = summaryOf({ uid: B, name: 'Проект Бета', documents: 5 }
 
 function notFound(): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: 'not_found',
     message: 'Одна безопасная для вызывающей стороны фраза.',
     correlation_id: 'cid-dashboard-404',

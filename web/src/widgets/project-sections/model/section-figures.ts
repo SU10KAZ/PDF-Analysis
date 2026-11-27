@@ -10,7 +10,7 @@
 import type { SectionDocumentCount } from '@/shared/api';
 import type { AuditTally } from '@/entities/document-version';
 import { EMPTY_TALLY, tallyOfCounts } from '@/entities/document-version';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 
 export const UNCLASSIFIED_FIGURES = 'unclassified';
 
@@ -25,15 +25,15 @@ export function sectionFigures(rows: readonly SectionDocumentCount[]): SectionFi
 }
 
 /**
- * `UI-A-36`: the original's «Σ Итого» -- the column sums of the fifteen sections' rows, by the arithmetic the dashboard's
+ * `UI-A-36`: the original's «Σ Итого» -- the column sums of the sixteen sections' rows (ИРД too, `R-159e`), by the arithmetic the dashboard's
  * total row does (`summarizeSectionBreakdown`): the sum of what the rows show, so «Не классифицировано» (a row of its own,
- * never folded into a section) is not in it. It exists only when the server's figures hold every one of the fifteen
+ * never folded into a section) is not in it. It exists only when the server's figures hold every one of the sixteen
  * sections: one section without its entry makes the total absent, not a smaller number, and a page's own count is never
  * summed into it.
  */
 export function totalFigures(figures: SectionFigures): AuditTally | undefined {
   let total: AuditTally = EMPTY_TALLY;
-  for (const section of PROJECT_SECTIONS) {
+  for (const section of DOCUMENT_SECTIONS) {
     const row = figures.get(section.code);
     if (row === undefined) return undefined;
     total = {

@@ -45,7 +45,7 @@ import type {
 } from '@/shared/api';
 import { RUN_STATE_VALUES, queryKeys } from '@/shared/api';
 import { formatCostMicros } from '@/entities/audit-run';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 import { Dashboard } from '@/widgets/dashboard';
 
 import { sectionAudit } from '../dashboard/audit-counts';
@@ -92,12 +92,12 @@ const SUMMARY: DashboardSummary = {
     spend: { model_call_count: 9, cost_micros: 1_500_000, cost_basis: 'measured' },
   },
   section_breakdown: [
-    ...PROJECT_SECTIONS.map((section, index) => ({
+    ...DOCUMENT_SECTIONS.map((section, index) => ({
       section: section.code,
       document_count: index + 1,
       ...sectionAudit(index + 1),
     })),
-    { document_count: PROJECT_SECTIONS.length + 1, ...sectionAudit(PROJECT_SECTIONS.length + 1) },
+    { document_count: DOCUMENT_SECTIONS.length + 1, ...sectionAudit(DOCUMENT_SECTIONS.length + 1) },
   ],
   awaiting_decision_findings: 13,
 };
@@ -369,7 +369,7 @@ describe('every number the dashboard renders is the fixture, and nothing else is
   it('always shows the unclassified section row, never folded into the fourteen', () => {
     const markup = render(SUMMARY);
     expect(markup).toContain('data-section="unclassified"');
-    expect(visible(markup)).toContain(`Без раздела: ${PROJECT_SECTIONS.length + 1}`);
+    expect(visible(markup)).toContain(`Без раздела: ${DOCUMENT_SECTIONS.length + 1}`);
     // The mutation this catches, run by hand and confirmed red: deleting the
     // `<li data-section="unclassified">` block from `sections-panel.tsx` drops both
     // assertions above — the count moves nowhere, it simply stops being on screen, which
@@ -381,7 +381,7 @@ describe('every number the dashboard renders is the fixture, and nothing else is
 
   it('renders every one of the fourteen frozen sections, zeros included', () => {
     const markup = render(SUMMARY);
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       expect(markup, `missing data-section="${section.code}"`).toContain(
         `data-section="${section.code}"`,
       );
@@ -458,7 +458,7 @@ describe('the sections panel says what the count is in its headings, not in a pa
     expect(panel()).not.toContain('am-state__correlation');
     const row = /<li[^>]*data-section="unclassified"[^>]*>[\s\S]*?<\/li>/u.exec(panel())?.[0] ?? '';
     expect(row).toMatch(/title="Документы, у которых эксперт ещё не подтвердил раздел текущей версии\. Раздел подтверждает эксперт на экране версии\."/u);
-    expect(visible(row)).toContain(`Без раздела: ${PROJECT_SECTIONS.length + 1}`);
+    expect(visible(row)).toContain(`Без раздела: ${DOCUMENT_SECTIONS.length + 1}`);
   });
 
   it('does not blame the upload form for the unclassified row', () => {
@@ -480,10 +480,11 @@ describe('the sections panel says what the count is in its headings, not in a pa
     const route = (code: string): string | undefined =>
       markup.match(new RegExp(`<li[^>]*data-section="${code}"[^>]*data-analysed-by="([a-z_]+)"`, 'u'))?.[1];
     expect(route('AR')).toBe('text_profile');
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       if (section.code === 'AR') continue;
+      // `R-159e`: ИРД is kept and never analysed.
       expect({ code: section.code, route: route(section.code) })
-        .toEqual({ code: section.code, route: 'text_profile' });
+        .toEqual({ code: section.code, route: section.code === 'IRD' ? 'storage_only' : 'text_profile' });
     }
     expect(markup).not.toMatch(/data-section="unclassified"[^>]*data-analysed-by/u);
     expect(markup).not.toContain('data-analysed=');
@@ -553,7 +554,7 @@ describe('an omitted or unrecognised row is a fault, never a zero', () => {
  * confirmed red, then reverted — recorded with their output in
  * `docs/program/W46-CLIENT.md`:
  *
- *   1. Y's M5 — `sections-panel.tsx` reading `PROJECT_SECTIONS[(i + 1) % length]`'s code
+ *   1. Y's M5 — `sections-panel.tsx` reading `DOCUMENT_SECTIONS[(i + 1) % length]`'s code
  *      for row `i`'s count (every section shows its neighbour's).
  *   2. Y's M6 — `verdicts-panel.tsx` rendering `accepted`'s cell from `rejected`'s count
  *      and back.

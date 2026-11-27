@@ -97,10 +97,10 @@ TagFilterParam = Annotated[
     Query(json_schema_extra=optional_property),
 ]
 
-# `UI-PARITY-P0E` (ruling `R-151l`): the section page reads one section's documents.
+# `UI-PARITY-P0E` (ruling `R-151l`): the section page reads one section's documents; `IRD` too since 1.62.0 (`R-159e`).
 SectionCodeFilterParam = Annotated[
-    models.ProjectSection | None,
-    WithJsonSchema({"$ref": "#/components/schemas/ProjectSection"}),
+    models.DocumentSection | None,
+    WithJsonSchema({"$ref": "#/components/schemas/DocumentSection"}),
     Query(json_schema_extra=optional_property),
 ]
 

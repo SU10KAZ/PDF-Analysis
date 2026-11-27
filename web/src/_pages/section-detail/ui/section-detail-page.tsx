@@ -24,13 +24,17 @@
  * «+ Добавить» leads to the project's upload.
  *
  * The route answers a malformed address with not-found; the screen refuses one as well (a project uid without
- * the contract's shape, a section code outside the fifteen), without a request, so it never throws on one.
+ * the contract's shape, a section code outside the sixteen), without a request, so it never throws on one.
+ *
+ * **ИРД (`R-159e`, `FORK-L9A-IRD-SECTION`).** The storage-only section lists its documents like any other. It is
+ * never analysed, so the page offers no optimisation card, no box that chooses cards for a run and no start bar, and
+ * it says so in one line above the cards.
  */
 
 import { useState } from 'react';
 import Link from 'next/link';
 
-import type { DocumentVersion, ProjectSection as ProjectSectionCode, ProjectUid } from '@/shared/api';
+import type { DocumentSection as DocumentSectionCode, DocumentVersion, ProjectUid } from '@/shared/api';
 import { EmptyState, ErrorState, LoadingState, PageShell, UnsupportedState } from '@/shared/ui';
 import { classifyListingFailure, routes } from '@/shared/lib';
 import { useMayActAsExpert } from '@/entities/account';
@@ -39,8 +43,10 @@ import {
   parseSectionAuditFilter, useSectionDocumentList, withNotRunFilter,
 } from '@/entities/document-version';
 import type { SectionAuditFilter } from '@/entities/document-version';
-import type { ProjectSection } from '@/entities/project';
-import { findProjectSection, looksLikeProjectUid, projectSectionTitle, useProject } from '@/entities/project';
+import type { DocumentSection } from '@/entities/project';
+import {
+  findDocumentSection, isStorageOnlySection, looksLikeProjectUid, projectSectionTitle, useProject,
+} from '@/entities/project';
 import { ArchivedToggle, TagFilter, selectionSlot, useBatchSelection, useSectionFigures } from '@/widgets/project-sections';
 import { groupDocuments } from '../model/group-documents';
 import { wholeListing } from '../model/section-choices';
@@ -62,18 +68,18 @@ export interface SectionDetailPageProps {
   readonly filter?: string | readonly string[] | undefined;
 }
 
-export function sectionPageTitle(section: ProjectSection): string {
+export function sectionPageTitle(section: DocumentSection): string {
   return projectSectionTitle(section);
 }
 
 export function SectionDetailPage({ projectUid, sectionCode, filter }: SectionDetailPageProps) {
-  const section = findProjectSection(sectionCode);
+  const section = findDocumentSection(sectionCode);
   if (!looksLikeProjectUid(projectUid) || section === null) {
     return (
       <PageShell title="Раздел" actions={<Link href={routes.projects()}>Все объекты</Link>}>
         <UnsupportedState
           title="Это не адрес раздела."
-          detail="Раздел адресуется идентификатором объекта и кодом одного из пятнадцати разделов. Запроса не было."
+          detail="Раздел адресуется идентификатором объекта и кодом одного из шестнадцати разделов. Запроса не было."
         />
       </PageShell>
     );
@@ -89,10 +95,12 @@ function SectionDetail({
   auditFilter,
 }: {
   readonly projectUid: ProjectUid;
-  readonly section: ProjectSection;
+  readonly section: DocumentSection;
   readonly auditFilter: SectionAuditFilter | null;
 }) {
-  const sectionCode = section.code as ProjectSectionCode;
+  const sectionCode = section.code as DocumentSectionCode;
+  // `R-159e`: ИРД is kept and never analysed; no run is offered on it.
+  const storageOnly = isStorageOnlySection(section);
   const [cursors, setCursors] = useState<readonly string[]>([]);
   const cursor = cursors.at(-1);
   // `R-151a`, `R-151e`: archived documents on request, and one tag; either starts the listing from its first page.
@@ -104,12 +112,12 @@ function SectionDetail({
     ...(tag === null ? {} : { tag }),
   });
   const wholeSection = routes.projectSection(projectUid, sectionCode);
-  const optimisation = routes.sectionOptimisation(section.code, projectUid);
+  const optimisation = storageOnly ? null : routes.sectionOptimisation(section.code, projectUid);
   // `UIP-S02-01`: the object's name for the arrow to its «Главная», read by identity (`getProject`).
   const objectName = useProject(projectUid).data?.name;
   // `R-151c`: the cards a reader chose to start together.
   const mayAct = useMayActAsExpert();
-  const batch = useBatchSelection(mayAct);
+  const batch = useBatchSelection(mayAct && !storageOnly);
   // `UI-A-35`, `UIP-S02-06`: a listing of more than one page is read to its end — for «Выбрать все», and for the groups, which
   // are made of the whole listing and are shown to every reader.
   const partialList = query.data !== undefined && (cursors.length > 0 || query.data.page.next_cursor !== null);
@@ -156,7 +164,12 @@ function SectionDetail({
     const nextCursor = query.data.page.next_cursor;
     // `UI-A-53`, `UIP-S02-02`: the original's Σ card, the section's own control and not a document: the same size as a
     // document's, the title opens the section's optimisation and the two links open its two views, with no figures.
-    const sigma = (
+    const sigma = optimisation === null ? (
+      // `R-159e`: in ИРД the first cell says what the section is instead of opening an optimisation.
+      <p className={styles.sigmaTitle} data-storage-only-section="">
+        Раздел для хранения: документы не анализируются.
+      </p>
+    ) : (
       <>
         <p className={styles.sigmaTitle}>
           <Link href={optimisation} data-section-optimisation-link={section.code}>

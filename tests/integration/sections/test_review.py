@@ -20,10 +20,11 @@ def _packet(filename: str = "комплект.pdf", text: str = "") -> review.Se
     )
 
 
-def test_neutral_input_still_offers_all_fifteen_unselected_sections() -> None:
+def test_neutral_input_still_offers_all_sixteen_unselected_sections() -> None:
     packet = _packet()
     assert packet.version_uid == VERSION
-    assert len(packet.options) == len({option.code for option in packet.options}) == 15
+    # `R-159e`: the fifteen analysed sections and the storage-only ИРД.
+    assert len(packet.options) == len({option.code for option in packet.options}) == 16
     assert [option.code for option in packet.options] == sorted(
         option.code for option in packet.options
     )

@@ -42,15 +42,15 @@
  */
 
 import type { SectionDocumentCount } from '@/shared/api';
-import type { ProjectSectionCode } from '@/entities/project';
-import { PROJECT_SECTIONS, findProjectSection, sectionsInStructureOrder } from '@/entities/project';
+import type { DocumentSectionCode } from '@/entities/project';
+import { DOCUMENT_SECTIONS, documentSectionsInStructureOrder, findDocumentSection } from '@/entities/project';
 import { routes } from '@/shared/lib';
 
 import { UNCHECKED_BADGE_LABEL, uncheckedClause } from './menu-badges';
 
 /** One sub-item: a section of the current project, with the documents it holds (`R-153g`: none, too). */
 export interface SectionNavigationEntry {
-  readonly code: ProjectSectionCode;
+  readonly code: DocumentSectionCode;
   /** The Cyrillic mark shown in the menu: `АР`, `КЖ`, `ЭОМ`. */
   readonly abbr: string;
   /** The section's name, for the link's accessible name and tooltip. */
@@ -111,17 +111,18 @@ export function sectionNavigationOf(
   projectUid: string,
   pathname: string | null,
 ): SectionNavigation {
-  const counts = new Map<ProjectSectionCode, number>();
-  const awaiting = new Map<ProjectSectionCode, number | null>();
+  const counts = new Map<DocumentSectionCode, number>();
+  const awaiting = new Map<DocumentSectionCode, number | null>();
   for (const row of rows) {
     if (row.section === undefined) continue; // the «Без раздела» bucket is not a section
-    if (findProjectSection(row.section) === null || counts.has(row.section)) return { status: 'failed' };
+    if (findDocumentSection(row.section) === null || counts.has(row.section)) return { status: 'failed' };
     counts.set(row.section, row.document_count);
     // A row that carries no counts has no figure: unknown is not zero, and neither draws a badge.
     awaiting.set(row.section, row.audit_counts !== undefined ? row.audit_counts.awaiting_decision : null);
   }
-  if (counts.size !== PROJECT_SECTIONS.length) return { status: 'failed' };
-  const entries = sectionsInStructureOrder().flatMap((section): SectionNavigationEntry[] => {
+  // `R-159e`: the sixteen document sections, ИРД last.
+  if (counts.size !== DOCUMENT_SECTIONS.length) return { status: 'failed' };
+  const entries = documentSectionsInStructureOrder().flatMap((section): SectionNavigationEntry[] => {
     // The reading is whole (`counts.size` is the sections' number, checked above), so every code has its count.
     const count = counts.get(section.code) ?? 0;
     const href = routes.projectSection(projectUid, section.code);

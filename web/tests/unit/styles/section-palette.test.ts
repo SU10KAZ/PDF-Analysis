@@ -1,5 +1,6 @@
 /**
- * The section palette: fifteen colours, both palettes, every value measured (`UIP-G-17`, `Г1-C`).
+ * The section palette: sixteen colours (the fifteen analysed sections' hues and ИРД's blue-grey, `R-159e`), both palettes,
+ * every value measured (`UIP-G-17`, `Г1-C`).
  *
  * A section's colour is a dot (or a bar) on a neutral surface: `--am-section-01` ... `--am-section-15`
  * in `globals.css`, one per section, drawn next to the section's code or name. Colour never carries text
@@ -11,7 +12,7 @@
  * This file reads the declarations instead, in the way `avatar-palette.test.ts` does for the avatar.
  *
  * WHAT IT READS. The declarations in `globals.css`, by the block that holds them, never a list written
- * here. The number of tokens it asserts is the number of sections `PROJECT_SECTIONS` has, so a sixteenth
+ * here. The number of tokens it asserts is the number of sections `DOCUMENT_SECTIONS` has, so a seventeenth
  * section without a token (or a token without a section) is red. The surfaces are read through
  * `palette()` and `scopedPalettes()` of `contrast.ts`: every page is drawn inside `.am-app__main`, which
  * remaps the page, the card and the sunken surface to the showcase values, and the menu's band is
@@ -48,8 +49,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { PROJECT_SECTIONS, PROJECT_STRUCTURE_ORDER, sectionColourVar } from '@/entities/project';
-import type { ProjectSectionCode } from '@/entities/project';
+import { DOCUMENT_SECTIONS, DOCUMENT_STRUCTURE_ORDER, PROJECT_STRUCTURE_ORDER, sectionColourVar } from '@/entities/project';
+import type { DocumentSectionCode, ProjectSectionCode } from '@/entities/project';
 
 import {
   AA_NON_TEXT,
@@ -323,7 +324,7 @@ export function hueDriftFailures(light: readonly PaletteRow[], dark: readonly Pa
 }
 
 /** The token a section wears, read through the public function the menu and the screens use. */
-export function tokenOfCode(code: ProjectSectionCode): string {
+export function tokenOfCode(code: DocumentSectionCode): string {
   const match = /^var\((--am-section-\d\d)\)$/.exec(sectionColourVar(code));
   if (match === null) throw new Error(`${code} does not read a section token`);
   return match[1] as string;
@@ -337,8 +338,8 @@ export interface DistanceReading {
 /** The smallest distance between two of the colours, and the distance between each two neighbours of the menu. */
 export function measureDistances(
   rows: readonly PaletteRow[],
-  order: readonly ProjectSectionCode[],
-  tokenOf: (code: ProjectSectionCode) => string,
+  order: readonly DocumentSectionCode[],
+  tokenOf: (code: DocumentSectionCode) => string,
 ): DistanceReading {
   const lab = new Map(rows.map((row) => [row.token, oklabOf(row.hex)] as const));
   const at = (token: string): Lab => {
@@ -355,7 +356,7 @@ export function measureDistances(
     }
   }
   const neighbours = order.slice(1).map((code, i) => {
-    const previous = order[i] as ProjectSectionCode;
+    const previous = order[i] as DocumentSectionCode;
     const tokens: readonly [string, string] = [tokenOf(previous), tokenOf(code)];
     return { codes: [previous, code] as const, tokens, value: oklabDistance(at(tokens[0]), at(tokens[1])) };
   });
@@ -386,13 +387,13 @@ const lchText = (lch: readonly [number, number, number]): string => `${f(lch[0])
 export function sectionTable(css: string): string {
   const light = measureSectionPalette(css, 'light');
   const dark = measureSectionPalette(css, 'dark');
-  const lightDistance = measureDistances(light, PROJECT_STRUCTURE_ORDER, tokenOfCode);
-  const darkDistance = measureDistances(dark, PROJECT_STRUCTURE_ORDER, tokenOfCode);
+  const lightDistance = measureDistances(light, DOCUMENT_STRUCTURE_ORDER, tokenOfCode);
+  const darkDistance = measureDistances(dark, DOCUMENT_STRUCTURE_ORDER, tokenOfCode);
   const lines = [
     '| menu place | code | token | light | light OKLCH | light min ratio | dark | dark OKLCH | dark min ratio | to the previous in the menu, light / dark |',
     '|---|---|---|---|---|---|---|---|---|---|',
   ];
-  PROJECT_STRUCTURE_ORDER.forEach((code, place) => {
+  DOCUMENT_STRUCTURE_ORDER.forEach((code, place) => {
     const token = tokenOfCode(code);
     const l = light.find((row) => row.token === token) as PaletteRow;
     const d = dark.find((row) => row.token === token) as PaletteRow;
@@ -452,13 +453,14 @@ function withDeclaration(css: string, block: PaletteBlock, name: string, value: 
 
 // ================================================================================== tests
 
-const COUNT = PROJECT_SECTIONS.length;
+// `R-159e`: sixteen tokens, the fifteen analysed sections' hues and ИРД's blue-grey.
+const COUNT = DOCUMENT_SECTIONS.length;
 
 describe('the section palette is whole, and it is as large as the catalogue', () => {
   const reading = readSectionPalette(CSS, COUNT);
 
-  it('declares exactly one token per section, 01 ... 15, in each of the three blocks', () => {
-    expect(COUNT).toBe(15);
+  it('declares exactly one token per section, 01 ... 16, in each of the three blocks', () => {
+    expect(COUNT).toBe(16);
     expect(reading.problems).toEqual([]);
     const expected = Array.from({ length: COUNT }, (_, i) => numberOf(i + 1));
     for (const block of PALETTE_BLOCKS) {
@@ -479,25 +481,25 @@ describe('the section palette is whole, and it is as large as the catalogue', ()
 
   it('can fail: a token missing from one dark block, the blocks drifting, a token outside them, a count that is not the catalogue', () => {
     const missing = readSectionPalette(withDeclaration(CSS, DARK_SELECTOR, '--am-section-07', null), COUNT);
-    expect(missing.problems).toContain(`${DARK_SELECTOR}: tokens ${Array.from({ length: COUNT }, (_, i) => numberOf(i + 1)).filter((n) => n !== '07').join(' ')} are not 01 ... 15, one per section`);
+    expect(missing.problems).toContain(`${DARK_SELECTOR}: tokens ${Array.from({ length: COUNT }, (_, i) => numberOf(i + 1)).filter((n) => n !== '07').join(' ')} are not 01 ... 16, one per section`);
     expect(missing.problems).toContain(`${DARK_SELECTOR}: no token 07, which another block declares`);
     expect(missing.problems).toContain('token 07 differs between the two dark blocks');
 
     const drifted = readSectionPalette(withDeclaration(CSS, DARK_MEDIA_SELECTOR, '--am-section-03', '#111111'), COUNT);
     expect(drifted.problems).toEqual(['token 03 differs between the two dark blocks']);
 
-    const stray = readSectionPalette(`${CSS}\n.am-x { --am-section-16: #000000; }\n`, COUNT);
-    expect(stray.problems).toEqual(['.am-x declares --am-section-16 outside the palette blocks']);
+    const stray = readSectionPalette(`${CSS}\n.am-x { --am-section-17: #000000; }\n`, COUNT);
+    expect(stray.problems).toEqual(['.am-x declares --am-section-17 outside the palette blocks']);
 
     const hexless = readSectionPalette(withDeclaration(CSS, ':root', '--am-section-02', 'rebeccapurple'), COUNT);
     expect(hexless.problems).toEqual([':root: --am-section-02 is rebeccapurple, not a six-digit hex this measurement can read']);
 
-    // A section added to the catalogue without a token: sixteen sections, fifteen tokens.
+    // A section added to the catalogue without a token: seventeen sections, sixteen tokens.
     const grown = readSectionPalette(CSS, COUNT + 1);
     expect(grown.problems.length).toBe(PALETTE_BLOCKS.length);
-    expect(grown.problems[0]).toContain('are not 01 ... 16, one per section');
+    expect(grown.problems[0]).toContain('are not 01 ... 17, one per section');
 
-    // A whole token gone from the light block: fourteen there, fifteen in the dark ones.
+    // A whole token gone from the light block: fifteen there, sixteen in the dark ones.
     const gap = readSectionPalette(withDeclaration(CSS, ':root', '--am-section-15', null), COUNT);
     expect(gap.problems).toContain(':root: no token 15, which another block declares');
   });
@@ -507,7 +509,7 @@ describe('every colour is a derived one: one lightness per palette, a chroma cap
   const light = measureSectionPalette(CSS, 'light');
   const dark = measureSectionPalette(CSS, 'dark');
 
-  it('measures fifteen colours in each theme', () => {
+  it('measures sixteen colours in each theme', () => {
     expect(light.length).toBe(COUNT);
     expect(dark.length).toBe(COUNT);
   });
@@ -577,19 +579,19 @@ describe('every colour is a graphic that stands out from every surface it is dra
   });
 });
 
-describe('fifteen colours that can be told apart, and neighbours in the menu that are far apart', () => {
+describe('sixteen colours that can be told apart, and neighbours in the menu that are far apart', () => {
   it('keeps any two colours, and every two neighbours of the menu, over the thresholds in both palettes', () => {
     for (const theme of THEMES) {
       const rows = measureSectionPalette(CSS, theme);
-      const reading = measureDistances(rows, PROJECT_STRUCTURE_ORDER, tokenOfCode);
+      const reading = measureDistances(rows, DOCUMENT_STRUCTURE_ORDER, tokenOfCode);
       expect(distanceFailures(theme, reading)).toEqual([]);
       expect(reading.neighbours.length).toBe(COUNT - 1);
     }
   });
 
   it('measures every code of the menu once, and every one wears a token the palette declares', () => {
-    expect(new Set(PROJECT_STRUCTURE_ORDER).size).toBe(COUNT);
-    expect(PROJECT_STRUCTURE_ORDER.map(tokenOfCode).sort()).toEqual(
+    expect(new Set(DOCUMENT_STRUCTURE_ORDER).size).toBe(COUNT);
+    expect(DOCUMENT_STRUCTURE_ORDER.map(tokenOfCode).sort()).toEqual(
       Array.from({ length: COUNT }, (_, i) => `--am-section-${numberOf(i + 1)}`),
     );
   });
@@ -602,11 +604,11 @@ describe('fifteen colours that can be told apart, and neighbours in the menu tha
     const nearly = measureSectionPalette(withDeclaration(CSS, ':root', '--am-section-02', '#438328'), 'light');
     expect(distanceFailures('light', measureDistances(nearly, PROJECT_STRUCTURE_ORDER, tokenOfCode)).length).toBeGreaterThan(0);
 
-    // The same palette, but the list hands the neighbours colours that are neighbours on the wheel.
+    // The same palette, but the list hands the neighbours colours that are neighbours on the wheel (the fifteen of the arc).
     const rows = measureSectionPalette(CSS, 'light');
-    const byHue = (code: ProjectSectionCode): string => `--am-section-${numberOf(PROJECT_STRUCTURE_ORDER.indexOf(code) + 1)}`;
+    const byHue = (code: DocumentSectionCode): string => `--am-section-${numberOf(PROJECT_STRUCTURE_ORDER.indexOf(code as ProjectSectionCode) + 1)}`;
     const alike = distanceFailures('light', measureDistances(rows, PROJECT_STRUCTURE_ORDER, byHue));
-    expect(alike.length).toBe(COUNT - 1);
+    expect(alike.length).toBe(PROJECT_STRUCTURE_ORDER.length - 1);
     expect(alike[0]).toContain('AR and AI (--am-section-01 and --am-section-02) are neighbours in the menu');
   });
 });
@@ -615,6 +617,7 @@ describe('the measured table', () => {
   it('has a row per section, and prints on request', () => {
     const table = sectionTable(CSS);
     expect(table).toContain('| 15 | PB |');
+    expect(table).toContain('| 16 | IRD |');
     expect(table).toContain('smallest distance between two colours');
     if (process.env.AM_SECTION_TABLE === '1') console.log(`\n${table}\n`);
   });

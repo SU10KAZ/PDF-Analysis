@@ -99,6 +99,7 @@ __all__ = [
     "DecisionRecordPage",
     "DecisionEventType",
     "DecisionId",
+    "DocumentSection",
     "DocumentUid",
     "DocumentVersion",
     "DocumentVersionPage",
@@ -1125,6 +1126,32 @@ class ProjectSection(str, enum.Enum):
     PS = "PS"
 
 
+class DocumentSection(str, enum.Enum):
+    """`R-159e`, `FORK-L9A-IRD-SECTION` (1.62.0). The sections a document or version is filed under.
+
+    ``ProjectSection``'s fifteen analysed sections and ``IRD`` («ИРД — Исходно-разрешительная
+    документация»), a storage-only section: kept and listed, never analysed. Only the document,
+    classification and dashboard shapes use it; every analysis seam keeps ``ProjectSection``.
+    """
+
+    AR = "AR"
+    AI = "AI"
+    KM = "KM"
+    KJ = "KJ"
+    OV = "OV"
+    EOM = "EOM"
+    VK = "VK"
+    PT = "PT"
+    PB = "PB"
+    SS = "SS"
+    ITP = "ITP"
+    GP = "GP"
+    TX = "TX"
+    POS = "POS"
+    PS = "PS"
+    IRD = "IRD"
+
+
 class ProjectStage(str, enum.Enum):
     """`W59-SECTION-SEAL-01`. The explicit project stage of one version.
 
@@ -1163,7 +1190,7 @@ class PageInfo(_Object):
 class ErrorEnvelope(_Object):
     """The one failure shape. Rendered by ``envelope_response`` and by nothing else."""
 
-    contract_version: Literal["1.61.0"]
+    contract_version: Literal["1.62.0"]
     error_code: ErrorCode
     message: Annotated[str, Field(min_length=1, max_length=512)]
     correlation_id: CorrelationId
@@ -1250,7 +1277,7 @@ class UploadDocumentRequest(_Object):
     #: caller that does not yet know which of the fifteen sections a document belongs
     #: in gets a document with none, not a refused upload. See
     #: ``db/migrations/versions/20260925_0011_document_section.py``.
-    section: ProjectSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
+    section: DocumentSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
 
 
 class UploadDocumentVersionRequest(_Object):
@@ -1275,7 +1302,7 @@ class ClassifyDocumentVersionRequest(_Object):
     """`W59-SECTION-SEAL-01`. An expert's explicit stage and section for one version."""
 
     project_stage: ProjectStage
-    section_code: ProjectSection
+    section_code: DocumentSection
 
 
 class CorrectVersionClassificationRequest(_Object):
@@ -1287,7 +1314,7 @@ class CorrectVersionClassificationRequest(_Object):
     """
 
     project_stage: ProjectStage
-    section_code: ProjectSection
+    section_code: DocumentSection
     reason: Annotated[str, Field(min_length=1, max_length=2000)]
     expected_revision: Annotated[int, Field(ge=1)]
 
@@ -1305,7 +1332,7 @@ class VersionClassification(_Object):
 
     version_uid: VersionUid
     project_stage: ProjectStage
-    section_code: ProjectSection
+    section_code: DocumentSection
     confirmed_by_user_uid: UserUid
     confirmed_at: datetime
     revision: Annotated[int, Field(ge=1)]
@@ -1320,7 +1347,7 @@ class VersionClassificationRevision(_Object):
 
     revision: Annotated[int, Field(ge=1)]
     project_stage: ProjectStage
-    section_code: ProjectSection
+    section_code: DocumentSection
     actor_user_uid: UserUid
     at: datetime
     reason: Annotated[str, Field(min_length=1, max_length=2000)] | None
@@ -1336,7 +1363,7 @@ class SectionSuggestion(_Object):
 
 
 class SectionReviewOption(_Object):
-    section_code: ProjectSection
+    section_code: DocumentSection
     name: Annotated[str, Field(min_length=1, max_length=200)]
     #: Whether a text profile is registered for this section, so a version confirmed with it
     #: can start a run. ``false`` is a refusal at run start, never an AR fallback.
@@ -1354,7 +1381,7 @@ class SectionReview(_Object):
     revisions: list[VersionClassificationRevision]
     #: Whether the version's recognised-text markdown was read as suggestion evidence.
     recognised_text_consulted: bool
-    options: Annotated[list[SectionReviewOption], Field(min_length=15, max_length=15)]
+    options: Annotated[list[SectionReviewOption], Field(min_length=16, max_length=16)]
 
 
 #: The module set (ADR-0025 decision 23): which comparison modules this deployment serves.
@@ -1449,7 +1476,7 @@ class DocumentVersion(_Object):
     )  # type: ignore[assignment]
     #: `R-40`. See ``UploadDocumentRequest.section``: optional for the same reason, and
     #: never defaulted to one of the fifteen when a document was uploaded with none.
-    section: ProjectSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
+    section: DocumentSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
     #: `W59-SECTION-SEAL-01`. The version's persisted classification; absent while no expert
     #: has classified it. Never inherited from another version or from ``section``.
     classification: VersionClassification = Field(
@@ -3237,7 +3264,7 @@ class SectionDocumentCount(_Object):
     document_count: Annotated[int, Field(ge=0)]
     audit_counts: DocumentAuditCounts
     finding_count: Annotated[int, Field(ge=0)]
-    section: ProjectSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
+    section: DocumentSection = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
 
 
 class DashboardSummary(_Object):
@@ -3626,7 +3653,7 @@ class ComparedVersion(_Object):
     page_count: _PageNumber
     sha256: Sha256
     project_stage: ProjectStage | None
-    section_code: ProjectSection | None
+    section_code: DocumentSection | None
     run_id: RunId | None
     text_layer_sha256: Sha256 | None
 

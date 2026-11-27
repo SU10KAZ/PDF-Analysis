@@ -147,7 +147,7 @@ import type {
 import type { DocumentVersion, Project, SectionReview, Verdict } from '@/shared/api';
 import type { Account, AnalysisPreset, AnalysisProfileListItem } from '@/shared/api';
 import type { RegistrationRequest, RunStartReadiness, RunWaitCell } from '@/shared/api';
-import { ApiError, PROJECT_SECTION_VALUES, RUN_STATE_VALUES, SEVERITY_VALUES, queryKeys } from '@/shared/api';
+import { ApiError, DOCUMENT_SECTION_VALUES, PROJECT_SECTION_VALUES, RUN_STATE_VALUES, SEVERITY_VALUES, queryKeys } from '@/shared/api';
 import { routes } from '@/shared/lib';
 import { AVATAR_PALETTE_SIZE, Avatar, Dialog, Disclosure, ErrorState, LoadingState, Menu, avatarColourIndex, Table } from '@/shared/ui';
 import type { DisclosureProps, MenuProps } from '@/shared/ui';
@@ -155,7 +155,7 @@ import { DisclosureView } from '@/shared/ui/disclosure';
 import { MenuView } from '@/shared/ui/menu';
 import { SeverityBadge, groupByCategory } from '@/entities/finding';
 import { DecisionReasonControl, VerdictMark } from '@/entities/expert-decision';
-import { PROJECT_PAGE_LIMIT, PROJECT_SECTIONS, SectionDot } from '@/entities/project';
+import { DOCUMENT_SECTIONS, PROJECT_PAGE_LIMIT, PROJECT_SECTIONS, SectionDot } from '@/entities/project';
 import { ProjectSwitcherView, buildSwitcherModel, switcherListOf } from '@/widgets/project-switcher';
 import { PauseStatusView } from '@/widgets/pause-status';
 import { DropZoneView } from '@/features/upload-document';
@@ -246,7 +246,7 @@ function withRouter(element: ReactElement): string {
 
 function apiError(status: number, code: ErrorCode, retryable: boolean): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: code,
     message: 'Одна безопасная для вызывающей стороны фраза.',
     correlation_id: 'cid-contrast-1',
@@ -746,7 +746,7 @@ export function screens(): Screen[] {
      * (the `.sectionMark` and `.sectionCount` rules, and the hover/current rules of the links they sit in), and the
      * notes of a group that has no list yet (`.sectionNote`).
      */
-    const sectionRows = PROJECT_SECTIONS.map((section) => {
+    const sectionRows = DOCUMENT_SECTIONS.map((section) => {
       const documents = section.code === 'AR' ? 4 : section.code === 'KJ' ? 12 : 0;
       return { section: section.code, document_count: documents, ...sectionAudit(documents) };
     });
@@ -776,7 +776,7 @@ export function screens(): Screen[] {
      * rail's glyphs and in the stacked menu (`.itemBadges`, `.badge`, `.badgeCount`, `.badgeAlert`, `.railBadges`). One
      * figure is past two digits, so the `99+` form is measured too.
      */
-    const waitingRows = PROJECT_SECTIONS.map((section) => {
+    const waitingRows = DOCUMENT_SECTIONS.map((section) => {
       const documents = section.code === 'AR' ? 4 : section.code === 'KJ' ? 120 : 0;
       const waiting = section.code === 'AR' ? 3 : section.code === 'KJ' ? 120 : 0;
       return { section: section.code, document_count: documents, ...sectionAudit(documents, { awaiting_decision: waiting }) };
@@ -2755,7 +2755,7 @@ export function screens(): Screen[] {
           items: [version()],
           hasNextPage: false,
           figures: sectionFigures([
-            ...PROJECT_SECTION_VALUES.map((section) => ({ section, document_count: 2, ...sectionAudit(2) })),
+            ...DOCUMENT_SECTION_VALUES.map((section) => ({ section, document_count: 2, ...sectionAudit(2) })),
             { document_count: 1, ...sectionAudit(1) },
           ]),
         }),
@@ -3204,7 +3204,7 @@ export function screens(): Screen[] {
       ],
       run_activity: { by_state: RUN_STATE_VALUES.map((state) => ({ state, count: 1 })) },
       section_breakdown: [
-        ...PROJECT_SECTION_VALUES.map((section) => ({ section, document_count: 1, ...sectionAudit(1) })),
+        ...DOCUMENT_SECTION_VALUES.map((section) => ({ section, document_count: 1, ...sectionAudit(1) })),
         { document_count: 1, ...sectionAudit(1) },
       ],
       awaiting_decision_findings: 0,
@@ -3471,7 +3471,7 @@ export function screens(): Screen[] {
       createElement(
         'ul',
         null,
-        ...[...PROJECT_SECTIONS.map((section) => section.code), null].map((code) =>
+        ...[...DOCUMENT_SECTIONS.map((section) => section.code), null].map((code) =>
           createElement('li', { key: code ?? 'none' }, createElement(SectionDot, { code }), code ?? 'Без раздела'),
         ),
       ),

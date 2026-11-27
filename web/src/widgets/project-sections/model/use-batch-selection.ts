@@ -14,6 +14,7 @@ import { useState } from 'react';
 
 import type { DocumentVersion, VersionUid } from '@/shared/api';
 import { documentCardTitle, isComparisonOnly } from '@/entities/document-version';
+import { isStorageOnlyCode } from '@/entities/project';
 import type { BatchEntry } from '@/features/start-run';
 
 export interface CardSelection {
@@ -22,7 +23,12 @@ export interface CardSelection {
 }
 
 export function startable(version: DocumentVersion): boolean {
-  return version.classification !== undefined && !isComparisonOnly(version);
+  // `R-159e`: a version filed under ИРД is kept, never analysed, so it is not offered for a run.
+  return (
+    version.classification !== undefined &&
+    !isStorageOnlyCode(version.classification.section_code) &&
+    !isComparisonOnly(version)
+  );
 }
 
 function entryOf(version: DocumentVersion): BatchEntry {

@@ -248,6 +248,16 @@
       ],
       "text_keywords": [],
       "source": "legacy"
+    },
+    {
+      "code": "IRD",
+      "name": "Исходно-разрешительная документация",
+      "folder_patterns": [
+        "ИРД"
+      ],
+      "text_keywords": [],
+      "source": "owner R-159e",
+      "storage_only": true
     }
   ]
 }

@@ -578,4 +578,6 @@ def test_the_vocabulary_the_contract_and_the_migration_will_restate() -> None:
     assert correction.CAPABILITY_EXPERT == "role:expert"
     from auditmanager.sections.suggestion import _catalogue
 
-    assert tuple(sorted(entry.code for entry in _catalogue())) == tuple(sorted(FIFTEEN))
+    # `R-159e`: the catalogue also files the storage-only ИРД, which a correction may name too.
+    assert tuple(sorted(entry.code for entry in _catalogue())) == tuple(sorted((*FIFTEEN, "IRD")))
+    assert [entry.code for entry in _catalogue() if entry.storage_only] == ["IRD"]

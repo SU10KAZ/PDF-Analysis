@@ -32,10 +32,11 @@ def _prepare(**changes: object) -> SectionConfirmationPlan:
     return prepare_section_confirmation(**values)  # type: ignore[arg-type]
 
 
-def test_all_fifteen_codes_are_eligible_for_explicit_confirmation() -> None:
+def test_all_sixteen_codes_are_eligible_for_explicit_confirmation() -> None:
+    # `R-159e`: the storage-only ИРД is confirmed like any section; only a run on it is refused.
     codes = {item.code for item in _catalogue()}
-    assert len(codes) == 15
-    assert {"AR", "PS", "PB"}.issubset(codes)
+    assert len(codes) == 16
+    assert {"AR", "PS", "PB", "IRD"}.issubset(codes)
     for code in codes:
         plan = _prepare(code=code)
         assert plan.action == "insert"

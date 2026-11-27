@@ -13,6 +13,7 @@
 
 import type { VersionClassification } from '@/shared/api';
 
+import { isStorageOnlyCode } from '@/entities/project';
 import { sectionTitleOf, stageBadgeText } from '../model/classification';
 import styles from './classification-badges.module.css';
 
@@ -66,6 +67,12 @@ export function ClassificationBadges({ classification, profileUnavailable, shown
           {sectionTitleOf(classification.section_code)}
         </span>
       )}
+      {isStorageOnlyCode(classification.section_code) ? (
+        // `R-159e`: ИРД is kept and never analysed; said once, beside the section.
+        <span className={`am-badge ${styles.badge}`} data-storage-only="">
+          без анализа
+        </span>
+      ) : null}
       {profileUnavailable === true ? (
         <span className={`am-badge am-badge--degraded ${styles.badge}`} data-profile-unavailable="">
           профиль анализа недоступен

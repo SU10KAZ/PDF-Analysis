@@ -34,7 +34,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type {
-  ProjectSection as SectionCode,
+  DocumentSection as SectionCode,
   ProjectStage,
   VersionClassification,
 } from '@/shared/api';

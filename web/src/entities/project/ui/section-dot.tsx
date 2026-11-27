@@ -8,13 +8,13 @@
  * neutral dot. No hooks and no state: a server page may render it.
  */
 
-import type { ProjectSectionCode } from '../model/section';
+import type { DocumentSectionCode } from '../model/section';
 import { sectionColourStyle } from '../model/section-colour';
 import styles from './section-dot.module.css';
 
 export interface SectionDotProps {
   /** The section, or `null` for «Без раздела». */
-  readonly code: ProjectSectionCode | null;
+  readonly code: DocumentSectionCode | null;
 }
 
 export function SectionDot({ code }: SectionDotProps) {

@@ -33,7 +33,7 @@ import {
   isComparisonOnly,
   useDocumentList,
 } from '@/entities/document-version';
-import { projectSectionOf } from '@/entities/project';
+import { documentSectionOf, isStorageOnlyCode } from '@/entities/project';
 import { useSpecificationPrices } from '@/entities/specification-price';
 
 import { SpecificationPricesAnswer } from './specification-prices-answer';
@@ -45,13 +45,16 @@ export interface SpecificationPricesSectionProps {
 
 /** The sets whose current version an expert confirmed in some section, in the order listed. */
 export function classifiedDocumentSets(items: readonly DocumentVersion[]): readonly DocumentVersion[] {
-  return items.filter((version) => (version.classification ?? null) !== null);
+  // `R-159e`: a set filed under ИРД is kept, never analysed, so it is not offered here.
+  return items.filter(
+    (version) => (version.classification ?? null) !== null && !isStorageOnlyCode(version.classification?.section_code ?? ''),
+  );
 }
 
 function setLabel(version: DocumentVersion): string {
   const title = version.display_title ?? version.source_filename ?? 'Комплект без названия';
   const code = version.classification?.section_code;
-  const section = code === undefined ? '' : `, раздел ${projectSectionOf(code).abbr}`;
+  const section = code === undefined ? '' : `, раздел ${documentSectionOf(code).abbr}`;
   return `${title} — версия ${version.version_ordinal}${section}`;
 }
 

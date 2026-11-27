@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DashboardSummary, ProjectUid } from '@/shared/api';
 import { queryKeys } from '@/shared/api';
-import { PROJECT_SECTIONS, sectionColourStyle, sectionColourVar } from '@/entities/project';
+import { DOCUMENT_SECTIONS, sectionColourStyle, sectionColourVar } from '@/entities/project';
 import { Dashboard, HomeSectionsOverview } from '@/widgets/dashboard';
 
 import { WEB_ROOT } from '../../guards/lib/repo';
@@ -59,7 +59,7 @@ const SUMMARY: DashboardSummary = {
   ],
   run_activity: { by_state: [] },
   section_breakdown: [
-    ...PROJECT_SECTIONS.map((section, index) => ({ section: section.code, document_count: index + 1, ...sectionAudit(index + 1) })),
+    ...DOCUMENT_SECTIONS.map((section, index) => ({ section: section.code, document_count: index + 1, ...sectionAudit(index + 1) })),
     { document_count: 1, ...sectionAudit(1) },
   ],
   awaiting_decision_findings: 0,
@@ -222,7 +222,7 @@ describe('a section row opens the section in one click when a project is chosen'
 
   it('is a link to the project’s section page for every section, with the section’s code and name in it', () => {
     const markup = render(PROJECT);
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       const link = markup.match(new RegExp(`<a [^>]*data-section-open="${section.code}"[^>]*>(.*?)</a>`))?.[0];
       expect(link, section.code).toBeDefined();
       expect(link, section.code).toContain(`href="/projects/${PROJECT}/sections/${section.code}"`);
@@ -232,7 +232,7 @@ describe('a section row opens the section in one click when a project is chosen'
 
   it('keeps the panel with the section’s optimisation reachable from a toggle at the row’s end', () => {
     const markup = render(PROJECT);
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       expect(markup, section.code).toMatch(new RegExp(`<button[^>]*data-section-toggle="${section.code}"`));
     }
   });
@@ -281,7 +281,7 @@ describe('UIP-S01-03: the code badge of a section row wears the section\'s colou
     return renderWith(client, createElement(HomeSectionsOverview, { projectUid }));
   };
 
-  it('sets each of the fifteen sections\' badges to that section\'s own colour, on the dashboard and on the front door, with or without an object', () => {
+  it('sets each of the sixteen sections\' badges to that section\'s own colour, on the dashboard and on the front door, with or without an object', () => {
     for (const [name, markup] of [
       ['dashboard, all objects', dashboard(null)],
       ['dashboard, one object', dashboard(PROJECT)],
@@ -289,19 +289,19 @@ describe('UIP-S01-03: the code badge of a section row wears the section\'s colou
       ['front door, one object', frontDoor(PROJECT)],
     ] as const) {
       const colours = badgeColours(markup);
-      for (const section of PROJECT_SECTIONS) {
+      for (const section of DOCUMENT_SECTIONS) {
         expect(colours.get(section.code), `${name}: ${section.code}`).toBe(sectionColourVar(section.code));
       }
-      expect(PROJECT_SECTIONS).toHaveLength(15);
+      expect(DOCUMENT_SECTIONS).toHaveLength(16);
     }
   });
 
-  it('gives the fifteen badges fifteen different colours, the ones of the menu\'s dots', () => {
-    const colours = PROJECT_SECTIONS.map((section) => badgeColours(dashboard(PROJECT)).get(section.code));
-    expect(new Set(colours).size).toBe(PROJECT_SECTIONS.length);
-    for (const colour of colours) expect(colour).toMatch(/^var\(--am-section-(?:0[1-9]|1[0-5])\)$/);
+  it('gives the sixteen badges sixteen different colours, the ones of the menu\'s dots', () => {
+    const colours = DOCUMENT_SECTIONS.map((section) => badgeColours(dashboard(PROJECT)).get(section.code));
+    expect(new Set(colours).size).toBe(DOCUMENT_SECTIONS.length);
+    for (const colour of colours) expect(colour).toMatch(/^var\(--am-section-(?:0[1-9]|1[0-6])\)$/);
     // The one list: what the markup sets is what `sectionColourVar` says, the same list the dot reads.
-    for (const section of PROJECT_SECTIONS) {
+    for (const section of DOCUMENT_SECTIONS) {
       expect(sectionColourStyle(section.code)['--am-section-colour']).toBe(sectionColourVar(section.code));
     }
   });
@@ -311,7 +311,7 @@ describe('UIP-S01-03: the code badge of a section row wears the section\'s colou
       const colours = badgeColours(markup);
       expect(colours.get('Σ')).toBeNull();
       expect(colours.get('—')).toBeNull();
-      expect([...colours.keys()].sort()).toEqual([...PROJECT_SECTIONS.map((section) => section.code), 'Σ', '—'].sort());
+      expect([...colours.keys()].sort()).toEqual([...DOCUMENT_SECTIONS.map((section) => section.code), 'Σ', '—'].sort());
     }
     expect(declarations(css, '.badge').get('border')).toContain(sectionColourVar(null));
   });
@@ -371,10 +371,10 @@ describe('UIP-S01-03: the code badge of a section row wears the section\'s colou
         const ratios: string[] = [];
         // The fifteen sections' tokens, and the neutral one the total row and «Без раздела» keep.
         const outlines = [
-          ...PROJECT_SECTIONS.map((section) => [section.code, /var\((--am-[\w-]+)\)/.exec(sectionColourVar(section.code))?.[1] as TokenName] as const),
+          ...DOCUMENT_SECTIONS.map((section) => [section.code, /var\((--am-[\w-]+)\)/.exec(sectionColourVar(section.code))?.[1] as TokenName] as const),
           ['neutral', /var\((--am-[\w-]+)\)/.exec(sectionColourVar(null))?.[1] as TokenName] as const,
         ];
-        expect(outlines).toHaveLength(PROJECT_SECTIONS.length + 1);
+        expect(outlines).toHaveLength(DOCUMENT_SECTIONS.length + 1);
         for (const [name, token] of outlines) {
           for (const remapped of [false, true]) {
             for (const [against, surface] of [['fill', fill], ['row', row], ['tint', hover]] as const) {

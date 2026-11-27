@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { queryKeys } from '@/shared/api';
 import { DOCUMENT_PAGE_LIMIT } from '@/entities/document-version';
-import { PROJECT_STRUCTURE_ORDER } from '@/entities/project';
+import { DOCUMENT_STRUCTURE_ORDER } from '@/entities/project';
 import { ProjectDetailPage } from '@/_pages/project-detail';
 import { ProjectSections, ProjectStructureView, projectStructure } from '@/widgets/project-sections';
 
@@ -60,9 +60,9 @@ describe('the grouping', () => {
     expect(structure.unclassified).toHaveLength(1);
   });
 
-  it('keeps all fifteen sections in the S-5 order, empty ones included, and loses no document', () => {
+  it('keeps all sixteen sections in the S-5 order and ИРД last, empty ones included, and loses no document', () => {
     const structure = projectStructure(ITEMS);
-    expect(structure.sections.map((g) => g.section.code)).toEqual([...PROJECT_STRUCTURE_ORDER]);
+    expect(structure.sections.map((g) => g.section.code)).toEqual([...DOCUMENT_STRUCTURE_ORDER]);
     const placed = structure.sections.reduce((n, g) => n + g.documents.length, 0) + structure.unclassified.length;
     expect(placed).toBe(ITEMS.length);
   });
@@ -74,8 +74,8 @@ describe('the structure as a reader sees it', () => {
     createElement(ProjectStructureView, { projectUid: PROJECT_UID, items: ITEMS, hasNextPage: false }),
   );
 
-  it('lists fifteen sections in the S-5 order, then «Не классифицировано»', () => {
-    expect(groupOrder(markup)).toEqual([...PROJECT_STRUCTURE_ORDER, 'unclassified']);
+  it('lists sixteen sections in the S-5 order and ИРД last, then «Не классифицировано»', () => {
+    expect(groupOrder(markup)).toEqual([...DOCUMENT_STRUCTURE_ORDER, 'unclassified']);
     expect(markup).toContain('Не классифицировано');
   });
 

@@ -27,7 +27,7 @@
 
 import { useState } from 'react';
 
-import type { ProjectSection as SectionCode, ProjectStage, SectionReview, SectionReviewOption } from '@/shared/api';
+import type { DocumentSection as SectionCode, ProjectStage, SectionReview, SectionReviewOption } from '@/shared/api';
 import { LoadingState } from '@/shared/ui';
 import type { ClassificationFailure, VersionAddress } from '@/entities/document-version';
 import {

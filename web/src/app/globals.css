@@ -247,8 +247,9 @@
   /*
    * ---- the section palette (`UIP-G-17`, `Г1-C`) -----------------------------------
    *
-   * Fifteen tokens, one per section: `--am-section-01` ... `--am-section-15`, numbered in hue
-   * order. Which token a section wears is the one list in
+   * Sixteen tokens, one per section: `--am-section-01` ... `--am-section-15`, numbered in hue
+   * order, for the fifteen analysed sections, and `--am-section-16` for ИРД (`R-159e`), the
+   * storage-only section, outside the hue arc (see the end of this note). Which token a section wears is the one list in
    * `web/src/entities/project/model/section-colour.ts`; a section's colour is drawn as a dot
    * (or a bar) on a neutral surface, never as a fill that carries text, so there is no ink
    * token and no tint, and the code or the name always stands next to it (a colour is never
@@ -281,7 +282,12 @@
    * something), and an OKLab distance between any two colours and between menu neighbours
    * that stays above the thresholds that file records. It prints the measured table.
    *
-   * `--am-section-colour` is not a sixteenth colour: it is the one property a dot (or a
+   * ИРД (`R-159e`, `FORK-L9A-IRD-SECTION`) is kept and never analysed, and it stands last in the
+   * menu. Its token 16 is not a sixteenth hue on the arc: it is a quiet blue-grey, OKLCH chroma
+   * 0.03 at hue 220 and the palette's own lightness (0.545 light, 0.75 dark). It sits as far from
+   * the page as every other dot, and its low chroma keeps it far from every hued token.
+   *
+   * `--am-section-colour` is not a section colour: it is the one property a dot (or a
    * row that holds a dot) sets to a section token, and the stylesheet of the dot reads. Its
    * value here is the neutral colour a row «Без раздела» wears; a section sets it inline.
    */
@@ -300,6 +306,7 @@
   --am-section-13: #b34945;
   --am-section-14: #b14f21;
   --am-section-15: #a25d07;
+  --am-section-16: #5d757c;
   --am-section-colour: var(--am-inert);
 
   /* ---- elevation --------------------------------------------------------------- */
@@ -530,6 +537,7 @@
     --am-section-13: #fa8880;
     --am-section-14: #f78e62;
     --am-section-15: #ec9845;
+    --am-section-16: #9ab3bb;
 
     /* ---- elevation ---------------------------------------------------------------- */
     --am-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -629,6 +637,7 @@
   --am-section-13: #fa8880;
   --am-section-14: #f78e62;
   --am-section-15: #ec9845;
+  --am-section-16: #9ab3bb;
 
   /* ---- elevation ---------------------------------------------------------------- */
   --am-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);

@@ -95,7 +95,7 @@ import {
   DOCUMENT_PAGE_LIMIT, UPLOAD_CONSTRAINTS_STATED, UPLOAD_ENVELOPE_RULES, VERSION_PAGE_LIMIT, classifyUploadFailure,
   precheckProblemMessage,
 } from '@/entities/document-version';
-import { PROJECT_PAGE_LIMIT, PROJECT_SECTIONS, PROJECT_STRUCTURE_ORDER, projectSectionOf } from '@/entities/project';
+import { DOCUMENT_SECTIONS, PROJECT_PAGE_LIMIT, PROJECT_SECTIONS, PROJECT_STRUCTURE_ORDER, projectSectionOf } from '@/entities/project';
 import type { AnalysisProfileListItem, CarryoverCandidate, VersionClassificationRevision } from '@/shared/api';
 import { ClassifyVersionFormView } from '@/features/classify-version';
 import { CorrectVersionClassificationFormView } from '@/features/correct-version-classification';
@@ -1148,7 +1148,7 @@ const record = (over: Partial<DecisionRecord> = {}): DecisionRecord => ({
 
 function apiError(status: number, code: ErrorCode): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: code,
     message: 'Сообщение об отказе.',
     correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -1160,7 +1160,7 @@ function apiError(status: number, code: ErrorCode): ApiError {
 /** A norms refusal with the one classifier the seal registered for it (`W55A-WEB-NORMS`). */
 function normsRefusal(code: ErrorCode, details: Readonly<Record<string, string>>): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.61.0',
+    contract_version: '1.62.0',
     error_code: code,
     message: 'Сообщение об отказе.',
     correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -1210,7 +1210,7 @@ function dashboardSummary(over: Partial<DashboardSummary> = {}): DashboardSummar
       spend: { model_call_count: 1, cost_micros: 34400, cost_basis: 'estimated' },
     },
     section_breakdown: [
-      ...PROJECT_SECTIONS.map((section) => ({
+      ...DOCUMENT_SECTIONS.map((section) => ({
         section: section.code,
         document_count: section.code === 'KM' ? 1 : 0,
         ...sectionAudit(section.code === 'KM' ? 1 : 0),
@@ -1568,7 +1568,7 @@ function emptyClient(): Client {
         { verdict: 'needs_manual_review', count: 0 },
       ],
       run_activity: runActivityWithoutSpend(),
-      section_breakdown: PROJECT_SECTIONS.map((section) => ({
+      section_breakdown: DOCUMENT_SECTIONS.map((section) => ({
         section: section.code,
         document_count: 0,
         ...sectionAudit(0),
@@ -2156,7 +2156,7 @@ function startRunExecutorShapes(): ReactElement {
     code: ErrorCode, status: number, retryable: boolean,
     details: Readonly<Record<string, string>>, message = 'Сообщение об отказе.',
   ): ApiError => new ApiError(status, {
-    contract_version: '1.61.0', error_code: code, message, correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
+    contract_version: '1.62.0', error_code: code, message, correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
     retryable, details,
   }, '0f0e9d8c-7b6a-4948-b726-150413021100');
   const cannotServe = (reason: string) =>
@@ -2526,7 +2526,7 @@ const EXTRA_SHAPES: readonly ScreenCase[] = [
         sections:
           state === 'listed'
             ? sectionNavigationOf(
-              PROJECT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, ...sectionAudit(3) })),
+              DOCUMENT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, ...sectionAudit(3) })),
               PROJECT_UID,
               `/projects/${PROJECT_UID}/sections/KJ`,
             )
@@ -2547,7 +2547,7 @@ const EXTRA_SHAPES: readonly ScreenCase[] = [
         pathname: `/projects/${PROJECT_UID}/sections/KJ`,
         projectUid: PROJECT_UID,
         sections: sectionNavigationOf(
-          PROJECT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, ...sectionAudit(3, { awaiting_decision: 2 }) })),
+          DOCUMENT_SECTIONS.map((section) => ({ section: section.code, document_count: 3, ...sectionAudit(3, { awaiting_decision: 2 }) })),
           PROJECT_UID,
           `/projects/${PROJECT_UID}/sections/KJ`,
         ),
@@ -4941,7 +4941,7 @@ describe('the guard can tell an English label from a legitimate Latin string', (
         new ApiError(
           422,
           {
-            contract_version: '1.61.0',
+            contract_version: '1.62.0',
             error_code: 'validation_failed',
             message: 'A caller-safe sentence.',
             correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -4963,7 +4963,7 @@ describe('the guard can tell an English label from a legitimate Latin string', (
         new ApiError(
           503,
           {
-            contract_version: '1.61.0',
+            contract_version: '1.62.0',
             error_code: 'dependency_unavailable',
             message: 'A caller-safe sentence.',
             correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',

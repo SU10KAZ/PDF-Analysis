@@ -38,7 +38,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-HEAD = "0072_decision_memory_imported"
+HEAD = "0073_ird_section"
 
 #: Every base table of the schema at ``HEAD`` (``relkind`` ``r``, schema ``public``).
 TABLES = frozenset((
@@ -600,7 +600,9 @@ SEQUENCES = {
 #: `0072_decision_memory_imported` (`FORK-L9B`) adds four checks to existing tables (``ck_decision_memory_case_origin_source``,
 #: ``ck_decision_memory_case_origin_for_source``, ``ck_decision_memory_decision_source_for_origin``, ``ck_decision_memory_content_legacy``;
 #: ``ck_decision_memory_content_provider_mode`` is redefined, same name) and one table: eleven checks, one foreign key, the primary key and the
-#: unique legacy key: c 1614, f 419, p 171, t 9, u 144. **Computed from the migration, not measured**: this host had no Docker on 2026-11-27.
+#: unique legacy key: c 1614, f 419, p 171, t 9, u 144 (computed from the migration, then confirmed by
+#: ``tests/integration/recovery/test_schema_coverage.py`` on a throwaway database at ``0072``, 2026-11-27).
+#: `0073_ird_section` (`FORK-L9A-IRD-SECTION`) redefines three checks under their own names and adds none: unchanged.
 CONSTRAINT_COUNTS = {"c": 1614, "f": 419, "p": 171, "t": 9, "u": 144}
 
 #: Indexes in schema ``public`` at ``HEAD`` (primary-key and unique indexes included): 386 at 0041,
@@ -627,8 +629,8 @@ CONSTRAINT_COUNTS = {"c": 1614, "f": 419, "p": 171, "t": 9, "u": 144}
 #: `0069_account_last_project` adds one (its primary key): 542.
 #: `0071_run_restart` adds two (the partial unique indexes of the active restart of a source and of the command of a restart): 544 (measured on a
 #: throwaway database at ``0071``, 2026-11-17).
-#: `0072_decision_memory_imported` adds three (the provenance table's primary key, its unique legacy key and the batch lookup): 547 (**computed, not
-#: measured**: no Docker on this host on 2026-11-27).
+#: `0072_decision_memory_imported` adds three (the provenance table's primary key, its unique legacy key and the batch lookup): 547 (confirmed by
+#: ``test_schema_coverage.py`` on a throwaway database at ``0072``, 2026-11-27). `0073_ird_section` adds none.
 INDEX_COUNT = 547
 
 #: Trigger functions that make a table immutable or append-only (the claim a restore must keep).

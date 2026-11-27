@@ -82,8 +82,9 @@ def _expected_sections() -> dict[str, tuple[str, str]]:
 
 
 def _catalogue() -> dict[str, str]:
+    """The analysed sections of the catalogue: the storage-only ИРД has no package (`R-159e`)."""
     data = json.loads(CATALOGUE.read_text("utf-8"))
-    return {entry["code"]: entry["name"] for entry in data["sections"]}
+    return {entry["code"]: entry["name"] for entry in data["sections"] if not entry.get("storage_only")}
 
 
 def _packages() -> list[tuple[Path, dict[str, Any]]]:

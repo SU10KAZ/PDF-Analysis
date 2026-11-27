@@ -36,6 +36,7 @@ import type { DocumentVersion, ProjectUid } from '@/shared/api';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui';
 import { classifyListingFailure, routes } from '@/shared/lib';
 import { useMayActAsExpert } from '@/entities/account';
+import { isStorageOnlySection } from '@/entities/project';
 import {
   AuditTallyLine, DocumentCardGrid, auditTally, useDocumentList,
 } from '@/entities/document-version';
@@ -170,11 +171,15 @@ export function ProjectStructureView({ projectUid, items, hasNextPage, selection
                     {/* `R-151l`: the section's own page lists every document of the section, not one page of the project. */}
                     <p data-section-page-link={section.code}>
                       <Link href={routes.projectSection(projectUid, section.code)}>Открыть раздел</Link>
-                      {/* `UI-A-53`: the section's optimisation, with the project and the section in the address. */}
-                      {' · '}
-                      <Link href={routes.sectionOptimisation(section.code, projectUid)} data-section-optimisation-link={section.code}>
-                        Оптимизация раздела
-                      </Link>
+                      {/* `UI-A-53`: the section's optimisation, with the project and the section in the address; none for ИРД (`R-159e`). */}
+                      {isStorageOnlySection(section) ? null : (
+                        <>
+                          {' · '}
+                          <Link href={routes.sectionOptimisation(section.code, projectUid)} data-section-optimisation-link={section.code}>
+                            Оптимизация раздела
+                          </Link>
+                        </>
+                      )}
                     </p>
                     {documents.length === 0 ? null : (
                       <DocumentRows projectUid={projectUid} documents={documents} selection={selection} />

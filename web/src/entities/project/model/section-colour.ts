@@ -9,7 +9,7 @@
  * section's heading, the sections table and the work schedule must agree on one colour per
  * section, and agreement is only checkable when the answer is stored once).
  *
- * **What it names.** The tokens `--am-section-01` ... `--am-section-15` of `globals.css`,
+ * **What it names.** The tokens `--am-section-01` ... `--am-section-16` of `globals.css` (16 is ИРД's, `R-159e`),
  * which hold the colours in both themes. Nothing here knows a hex value, so a theme or a
  * retuned palette costs no change in this file. `tests/unit/projects/section-colour.test.ts`
  * holds the list whole (every section has a token, every token exists in the stylesheet,
@@ -18,20 +18,20 @@
  *
  * **Why the numbers are not in catalogue order.** The tokens are numbered in hue order, and
  * the entries below are written in the order of the menu (`PROJECT_STRUCTURE_ORDER`): the
- * section at menu position `i`, counted from 0, wears token `(4 i mod 15) + 1`. A step of four
+ * analysed section at menu position `i`, counted from 0, wears token `(4 i mod 15) + 1`. A step of four
  * hues is about 80 degrees, so two sections next to each other in the menu never look alike,
  * and neither do two a place or two further apart.
  *
  * **«Без раздела».** A document with no confirmed section gets no section colour: it wears
- * the neutral token the stylesheet already has for inert things, and there is no sixteenth
+ * the neutral token the stylesheet already has for inert things, and there is no extra
  * colour. That case is stated by passing `null`, never by leaving a section out: a code this
  * catalogue does not know is a defect and throws, as `projectSectionOf` does.
  */
 
 import type { CSSProperties } from 'react';
 
-import type { ProjectSectionCode } from './section';
-import { projectSectionOf } from './section';
+import type { DocumentSectionCode } from './section';
+import { documentSectionOf } from './section';
 
 type TokenNumber =
   | '01'
@@ -48,7 +48,8 @@ type TokenNumber =
   | '12'
   | '13'
   | '14'
-  | '15';
+  | '15'
+  | '16';
 
 /** A custom property of the section palette, spelled as the stylesheet declares it. */
 export type SectionColourToken = `--am-section-${TokenNumber}`;
@@ -57,7 +58,7 @@ export type SectionColourToken = `--am-section-${TokenNumber}`;
  * Section code to palette token. Total over the codes (a missing or an extra key stops this
  * object type-checking) and written in menu order, so the step reads straight off the page.
  */
-export const SECTION_COLOUR_TOKENS: Readonly<Record<ProjectSectionCode, SectionColourToken>> = {
+export const SECTION_COLOUR_TOKENS: Readonly<Record<DocumentSectionCode, SectionColourToken>> = {
   AR: '--am-section-01',
   AI: '--am-section-05',
   PS: '--am-section-09',
@@ -73,9 +74,12 @@ export const SECTION_COLOUR_TOKENS: Readonly<Record<ProjectSectionCode, SectionC
   ITP: '--am-section-04',
   GP: '--am-section-08',
   PB: '--am-section-12',
+  // `R-159e`: ИРД, kept and never analysed, last in the document structure. It wears the one token outside the hue
+  // arc: a quiet blue-grey at the palette's lightness, far from every hue (see `globals.css`).
+  IRD: '--am-section-16',
 };
 
-/** What a row without a section wears: an existing neutral token, not a sixteenth colour. */
+/** What a row without a section wears: an existing neutral token, not a section's colour. */
 const NO_SECTION_COLOUR = 'var(--am-inert)';
 
 /** The custom property a dot reads, and a row that holds a dot may set for it. */
@@ -88,9 +92,9 @@ export type SectionColourStyle = CSSProperties & { readonly '--am-section-colour
  * The colour of a section as a CSS value: the `var()` reference to its palette token, or the
  * neutral one for `null` («Без раздела»). A code outside the catalogue throws.
  */
-export function sectionColourVar(code: ProjectSectionCode | null): string {
+export function sectionColourVar(code: DocumentSectionCode | null): string {
   if (code === null) return NO_SECTION_COLOUR;
-  const section = projectSectionOf(code);
+  const section = documentSectionOf(code);
   return `var(${SECTION_COLOUR_TOKENS[section.code]})`;
 }
 
@@ -98,6 +102,6 @@ export function sectionColourVar(code: ProjectSectionCode | null): string {
  * The style that gives an element (a dot, or a row whose dot reads it) its section's colour:
  * the custom property a CSS module reads, set to the section's token.
  */
-export function sectionColourStyle(code: ProjectSectionCode | null): SectionColourStyle {
+export function sectionColourStyle(code: DocumentSectionCode | null): SectionColourStyle {
   return { [SECTION_COLOUR_PROPERTY]: sectionColourVar(code) } as SectionColourStyle;
 }

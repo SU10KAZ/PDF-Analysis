@@ -28,7 +28,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type {
   DocumentVersion,
-  ProjectSection as SectionCode,
+  DocumentSection as SectionCode,
   ProjectStage,
   SectionReview,
   VersionClassification,

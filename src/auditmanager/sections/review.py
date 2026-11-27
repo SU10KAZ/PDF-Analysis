@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from auditmanager.sections.suggestion import SectionSuggestion, _catalogue, suggest_sections
+from auditmanager.sections.suggestion import CATALOGUE_SIZE, SectionSuggestion, _catalogue, suggest_sections
 from auditmanager.shared.identity import IdentityError, VersionUid
 
 
@@ -48,7 +48,7 @@ def prepare_section_review(
 
     catalogue = _catalogue()
     codes = {entry.code for entry in catalogue}
-    if len(catalogue) != 15 or len(codes) != 15:
+    if len(catalogue) != CATALOGUE_SIZE or len(codes) != CATALOGUE_SIZE:
         raise SectionReviewUnavailable("section_catalogue_invalid")
 
     suggestions = suggest_sections(filename, extracted_text)

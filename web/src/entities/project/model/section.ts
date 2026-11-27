@@ -50,9 +50,21 @@
  * documents grouped by the section an expert confirmed for their current version — follows
  * the order of poll answer `S-5` instead: АР, then the cheap profiles first
  * ({@link PROJECT_STRUCTURE_ORDER}).
+ *
+ * **`R-159e`, `FORK-L9A-IRD-SECTION` (contract 1.62.0): ИРД, a document section that is never analysed.**
+ * The contract's `DocumentSection` is `ProjectSection` and `IRD` («Исходно-разрешительная документация»).
+ * A document is filed, classified and listed under it, and no run starts on it. Two lists stand side by
+ * side here: {@link PROJECT_SECTIONS}, the fifteen analysed sections, read by every analysis and
+ * optimisation screen, and {@link DOCUMENT_SECTIONS}, those fifteen and ИРД. The second is read wherever
+ * documents are filed and counted: the menu «Разделы», the section page, the project structure, the
+ * dashboard and a version's classification. ИРД stands last in the document structure
+ * ({@link DOCUMENT_STRUCTURE_ORDER}).
  */
 
-import type { ProjectSection as ContractProjectSection } from '@/shared/api';
+import type {
+  DocumentSection as ContractDocumentSection,
+  ProjectSection as ContractProjectSection,
+} from '@/shared/api';
 
 /** A section code, exactly as the legacy application spells it. Never shown to a user. */
 export type ProjectSectionCode =
@@ -72,10 +84,28 @@ export type ProjectSectionCode =
   | 'POS'
   | 'PS';
 
-/** The route that analyses a section: starts on the section screen use its text profile. */
-export type SectionAnalysis = 'text_profile';
+/** A document section's code: an analysed section's, or `IRD`, which is kept and never analysed (`R-159e`). */
+export type DocumentSectionCode = ProjectSectionCode | 'IRD';
 
-export interface ProjectSection {
+/**
+ * How a section is treated: `text_profile`, the section's text profile analyses it; `storage_only`, its
+ * documents are kept and listed, never analysed (ИРД, `R-159e`).
+ */
+export type SectionAnalysis = 'text_profile' | 'storage_only';
+
+/** One document section: what a menu row, a section page and a classification show. */
+export interface DocumentSection {
+  /** The machine value; carried in `data-section`, never shown as text. */
+  readonly code: DocumentSectionCode;
+  /** The Cyrillic mark a designer writes on a title block. */
+  readonly abbr: string;
+  /** The section's name in the words a reviewer uses. */
+  readonly name: string;
+  /** Whether the section is analysed or only kept. */
+  readonly analysedBy: SectionAnalysis;
+}
+
+export interface ProjectSection extends DocumentSection {
   /**
    * The machine value: the legacy code. It is carried in `data-section` so an instrument
    * can address a section without reading a label, and it never reaches the screen as
@@ -91,7 +121,7 @@ export interface ProjectSection {
    * file or any version. It is never shown as a code; the dashboard carries it in
    * `data-analysed-by` so an instrument can address it.
    */
-  readonly analysedBy: SectionAnalysis;
+  readonly analysedBy: 'text_profile';
 }
 
 /**
@@ -127,6 +157,29 @@ export const PROJECT_SECTIONS: readonly ProjectSection[] = [
 type SameSet<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const _sectionCodesAreTheContracts: SameSet<ProjectSectionCode, ContractProjectSection> = true;
 void _sectionCodesAreTheContracts;
+const _documentSectionCodesAreTheContracts: SameSet<DocumentSectionCode, ContractDocumentSection> = true;
+void _documentSectionCodesAreTheContracts;
+
+/** ИРД (`R-159e`): a document section no profile analyses. The run actions are not offered on it. */
+export const STORAGE_ONLY_SECTION: DocumentSection = {
+  code: 'IRD',
+  abbr: 'ИРД',
+  name: 'Исходно-разрешительная документация',
+  analysedBy: 'storage_only',
+};
+
+/** Every section a document is filed under: the fifteen analysed ones and ИРД, in that order. */
+export const DOCUMENT_SECTIONS: readonly DocumentSection[] = [...PROJECT_SECTIONS, STORAGE_ONLY_SECTION];
+
+/** Whether a section is kept and never analysed (ИРД). */
+export function isStorageOnlySection(section: DocumentSection): boolean {
+  return section.analysedBy === 'storage_only';
+}
+
+/** Whether a section code is ИРД's, the one no run starts on (`R-159e`). */
+export function isStorageOnlyCode(code: string): boolean {
+  return code === STORAGE_ONLY_SECTION.code;
+}
 
 /**
  * The order of the project structure: poll answer `S-5`, «cheap first» after АР —
@@ -150,9 +203,20 @@ export const PROJECT_STRUCTURE_ORDER: readonly ProjectSectionCode[] = [
   'PB',
 ];
 
-/** The section carrying `code`, or `null` when nothing does. Never a silent default. */
+/**
+ * The document structure: the project structure's fifteen, then ИРД (`R-159e`), which is kept and never
+ * analysed and therefore comes last.
+ */
+export const DOCUMENT_STRUCTURE_ORDER: readonly DocumentSectionCode[] = [...PROJECT_STRUCTURE_ORDER, 'IRD'];
+
+/** The analysed section carrying `code`, or `null` when nothing does. Never a silent default. */
 export function findProjectSection(code: string): ProjectSection | null {
   return PROJECT_SECTIONS.find((section) => section.code === code) ?? null;
+}
+
+/** The document section carrying `code` (one of the sixteen), or `null` when nothing does. */
+export function findDocumentSection(code: string): DocumentSection | null {
+  return DOCUMENT_SECTIONS.find((section) => section.code === code) ?? null;
 }
 
 /** A code outside this module's fifteen. A defect in this build, never a label to guess. */
@@ -176,14 +240,26 @@ export function projectSectionOf(code: ProjectSectionCode): ProjectSection {
   return section;
 }
 
-/** The fifteen sections in the project structure's order (`S-5`). */
+/** The document section carrying a contract code; a code outside the sixteen throws. */
+export function documentSectionOf(code: DocumentSectionCode): DocumentSection {
+  const section = findDocumentSection(code);
+  if (section === null) throw new UnknownProjectSectionError(code);
+  return section;
+}
+
+/** The fifteen analysed sections in the project structure's order (`S-5`). */
 export function sectionsInStructureOrder(): readonly ProjectSection[] {
   return PROJECT_STRUCTURE_ORDER.map(projectSectionOf);
 }
 
-/** A code's position in the project structure's order (`S-5`), for sorting. */
-export function structureRank(code: ProjectSectionCode): number {
-  return PROJECT_STRUCTURE_ORDER.indexOf(code);
+/** The sixteen document sections in the document structure's order: `S-5`, then ИРД. */
+export function documentSectionsInStructureOrder(): readonly DocumentSection[] {
+  return DOCUMENT_STRUCTURE_ORDER.map(documentSectionOf);
+}
+
+/** A code's position in the document structure's order (`S-5`, then ИРД), for sorting. */
+export function structureRank(code: DocumentSectionCode): number {
+  return DOCUMENT_STRUCTURE_ORDER.indexOf(code);
 }
 
 /**
@@ -191,6 +267,6 @@ export function structureRank(code: ProjectSectionCode): number {
  *
  * The legacy code is not part of it. A reviewer reads `АР`, not `AR`.
  */
-export function projectSectionTitle(section: ProjectSection): string {
+export function projectSectionTitle(section: DocumentSection): string {
   return `${section.name} (${section.abbr})`;
 }

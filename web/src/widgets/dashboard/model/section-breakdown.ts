@@ -1,7 +1,7 @@
 /**
  * Per-section document counts, computed over `getDashboardSummary`'s `section_breakdown`.
  *
- * `R-40`/`D-56`: the server counts published documents for each of the fifteen
+ * `R-40`/`D-56`: the server counts published documents for each of the sixteen document
  * sections plus an unclassified bucket, zeros included (`SectionDocumentCount`'s own doc comment in
  * `shared/api/generated/types.gen.ts`: "Every one of the fifteen current codes is present
  * even at `document_count: 0`").
@@ -14,7 +14,7 @@
  * `docs/program/reviews/W46-JUDGE-X.md` §`X2-a`). It also used to drop, with no signal, a
  * row whose section the frozen codes do not recognise.
  *
- * So this function checks the closed vocabulary instead of filling it: the fifteen section
+ * So this function checks the closed vocabulary instead of filling it: the sixteen section
  * codes, once each, plus the unclassified bucket, once — anything short of exactly that (a
  * missing member, a repeated one, or one this module does not recognise) is reported as
  * `{ ok: false }`, and it is the caller's job to show that as a fault rather than as a
@@ -22,14 +22,14 @@
  * summarised at all.
  *
  * **The unclassified bucket is never folded into a section.** A
- * row with no `section` is a document with no section recorded, not a fifteenth code —
- * `entities/project`'s `PROJECT_SECTIONS` stays the fifteen sections, and this module keeps
+ * row with no `section` is a document with no section recorded, not a seventeenth code —
+ * `entities/project`'s `DOCUMENT_SECTIONS` stays the sixteen sections (the fifteen analysed and ИРД, `R-159e`), and this module keeps
  * the unclassified count beside it rather than inside it.
  */
 
 import type { SectionDocumentCount } from '@/shared/api';
-import type { ProjectSectionCode } from '@/entities/project';
-import { PROJECT_SECTIONS } from '@/entities/project';
+import type { DocumentSectionCode } from '@/entities/project';
+import { DOCUMENT_SECTIONS } from '@/entities/project';
 
 /**
  * `UI-A-35`, `R-150n`…`R-150u` (`UI-PARITY-METRICS.md`): the original's five numbers of a section row —
@@ -45,9 +45,9 @@ export interface SectionAuditFigures {
 }
 
 /**
- * `UI-A-36`: the original's «Σ Итого» row -- the column sums of the fifteen section rows above it, the same arithmetic the
+ * `UI-A-36`: the original's «Σ Итого» row -- the column sums of the sixteen section rows above it, the same arithmetic the
  * documents and verdicts panels already do over their rows. It is the sum of what the table shows, so «Без раздела» (a
- * row of its own, never folded into a section) is not in it. The audit sums exist only when all fifteen rows carry
+ * row of its own, never folded into a section) is not in it. The audit sums exist only when all sixteen rows carry
  * `audit_counts`: one absent row makes them absent, not a smaller number.
  */
 export interface SectionTotals {
@@ -128,9 +128,9 @@ export const SECTION_UNCLASSIFIED_HINT =
   'Документы, у которых эксперт ещё не подтвердил раздел текущей версии. Раздел подтверждает эксперт на экране версии.';
 
 export interface SectionBreakdownSummary {
-  readonly byCode: Readonly<Record<ProjectSectionCode, number>>;
+  readonly byCode: Readonly<Record<DocumentSectionCode, number>>;
   readonly totals: SectionTotals;
-  readonly auditByCode: Readonly<Partial<Record<ProjectSectionCode, SectionAuditFigures>>>;
+  readonly auditByCode: Readonly<Partial<Record<DocumentSectionCode, SectionAuditFigures>>>;
   /** Documents with no section at all. Never merged into any of the section codes. */
   readonly unclassifiedCount: number;
 }
@@ -140,15 +140,15 @@ export type SectionBreakdownResult =
   /** The response did not carry exactly the closed vocabulary: a member missing, repeated, or unrecognised. */
   | { readonly ok: false };
 
-const KNOWN_CODES: ReadonlySet<ProjectSectionCode> = new Set(
-  PROJECT_SECTIONS.map((section) => section.code),
+const KNOWN_CODES: ReadonlySet<DocumentSectionCode> = new Set(
+  DOCUMENT_SECTIONS.map((section) => section.code),
 );
 
 export function summarizeSectionBreakdown(
   rows: readonly SectionDocumentCount[],
 ): SectionBreakdownResult {
-  const counts = new Map<ProjectSectionCode, number>();
-  const audits: Partial<Record<ProjectSectionCode, SectionAuditFigures>> = {};
+  const counts = new Map<DocumentSectionCode, number>();
+  const audits: Partial<Record<DocumentSectionCode, SectionAuditFigures>> = {};
   let unclassifiedCount: number | null = null;
 
   for (const row of rows) {
@@ -169,14 +169,14 @@ export function summarizeSectionBreakdown(
     }
   }
 
-  if (unclassifiedCount === null || counts.size !== PROJECT_SECTIONS.length) return { ok: false };
+  if (unclassifiedCount === null || counts.size !== DOCUMENT_SECTIONS.length) return { ok: false };
 
-  const byCode = Object.fromEntries(counts) as Record<ProjectSectionCode, number>;
+  const byCode = Object.fromEntries(counts) as Record<DocumentSectionCode, number>;
   const figures = Object.values(audits);
   const totals: SectionTotals = {
     documents: [...counts.values()].reduce((sum, count) => sum + count, 0),
     audit:
-      figures.length === PROJECT_SECTIONS.length
+      figures.length === DOCUMENT_SECTIONS.length
         ? {
             notRun: figures.reduce((sum, row) => sum + row.notRun, 0),
             noExpertDecision: figures.reduce((sum, row) => sum + row.noExpertDecision, 0),

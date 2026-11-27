@@ -23,13 +23,14 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 
-import type { ProjectUid, RunId, RunStatus, VersionUid, VersionUploadKind } from '@/shared/api';
+import type { DocumentSection, ProjectUid, RunId, RunStatus, VersionUid, VersionUploadKind } from '@/shared/api';
 import { formatInstant, routes } from '@/shared/lib';
 import { EmptyState, LoadingState, RunStateBadge } from '@/shared/ui';
 import { useMe } from '@/entities/account';
 import { CHIP_STATE_LABELS, formatElapsed, isRunAnimating, useRunList, useRunStages } from '@/entities/audit-run';
 import type { RunChip, RunChipId } from '@/entities/audit-run';
 import { canExecute } from '@/entities/execution';
+import { isStorageOnlyCode } from '@/entities/project';
 import { RunStagesDialog } from '@/widgets/run-stages-dialog';
 import { maySeeServer } from '@/widgets/run-progress';
 
@@ -43,6 +44,8 @@ export interface LastRunCardProps {
   readonly versionUid: VersionUid;
   /** How the version reached the product; a comparison PDF is analysed without the portal's markup, and the card says so. */
   readonly uploadKind?: VersionUploadKind | undefined;
+  /** The version's confirmed section; ИРД (`R-159e`) is kept and never analysed, so the card offers no start for it. */
+  readonly sectionCode?: DocumentSection | null | undefined;
   /** Called with the 202 reading so the page can move to the run. */
   readonly onRunStarted?: ((run: RunStatus) => void) | undefined;
   /** Test seam: the stage window starts open on this chip, drawn open without `showModal`. */
@@ -59,7 +62,7 @@ export function LastRunCard(props: LastRunCardProps) {
   return <VersionLastRun key={props.versionUid} {...props} />;
 }
 
-function VersionLastRun({ projectUid, versionUid, uploadKind, onRunStarted, initiallyOpenChip }: LastRunCardProps) {
+function VersionLastRun({ projectUid, versionUid, uploadKind, sectionCode, onRunStarted, initiallyOpenChip }: LastRunCardProps) {
   const titleId = useId();
   const list = useRunList(versionUid);
   const latest = list.data?.items[0] ?? null;
@@ -71,7 +74,9 @@ function VersionLastRun({ projectUid, versionUid, uploadKind, onRunStarted, init
   const [openChip, setOpenChip] = useState<RunChipId | null>(initiallyOpenChip ?? null);
 
   const chips = latest === null ? [] : lastRunChips(latest, stages);
-  const start = (
+  const start = sectionCode !== undefined && sectionCode !== null && isStorageOnlyCode(sectionCode) ? (
+    <p className="am-note" data-storage-only-section="">Раздел ИРД только хранит документы: анализ по нему не запускается.</p>
+  ) : (
     <>
       {uploadKind === 'comparison_pdf' ? <p className="am-note">Анализ будет выполнен по исходному PDF без разметки портала.</p> : null}
       <StartRunWithReadiness

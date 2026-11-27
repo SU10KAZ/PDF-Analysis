@@ -41,7 +41,7 @@ import type { Role, SectionReview } from '@/shared/api';
 import { ErrorState, LoadingState } from '@/shared/ui';
 import { VERSION_CLASSIFICATION_ANCHOR, formatInstant } from '@/shared/lib';
 import { failureMessage } from '@/shared/api/failure-message';
-import { SectionDot } from '@/entities/project';
+import { SectionDot, isStorageOnlyCode } from '@/entities/project';
 import type { VersionAddress } from '@/entities/document-version';
 import {
   ClassificationBadges,
@@ -92,7 +92,8 @@ export function VersionClassificationView({
 
   if (classification !== null) {
     const option = reviewOptionOf(review.options, classification.section_code);
-    const profileUnavailable = option !== null && !option.executable;
+    // `R-159e`: ИРД has no profile by design; the badges say «без анализа» rather than a missing profile.
+    const profileUnavailable = option !== null && !option.executable && !isStorageOnlyCode(classification.section_code);
     const mayCorrect = canCorrectClassification(roles) && onCorrecting !== undefined;
     return (
       <div className={styles.confirmed} data-classification-state="confirmed" data-classified-document={address.documentUid}>

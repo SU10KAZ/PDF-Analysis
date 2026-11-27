@@ -1,4 +1,4 @@
-"""The 15-section catalogue suggests but never confirms a discipline."""
+"""The 16-section catalogue (the fifteen analysed sections and the storage-only ИРД) suggests but never confirms a discipline."""
 
 from __future__ import annotations
 
@@ -13,18 +13,19 @@ from auditmanager.sections import suggest_sections
 CATALOGUE = Path(__file__).resolve().parents[3] / "src/auditmanager/sections/suggestion_patterns.json"
 EXPECTED_CODES = {
     "AI", "AR", "EOM", "GP", "ITP", "KJ", "KM", "OV", "PB", "POS",
-    "PS", "PT", "SS", "TX", "VK",
+    "PS", "PT", "SS", "TX", "VK", "IRD",
 }
 
 
-def test_all_fifteen_sections_have_distinct_codes_and_names() -> None:
+def test_all_sixteen_sections_have_distinct_codes_and_names() -> None:
     data = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     entries = data["sections"]
     assert data["legacy_registry_sha256"] == (
         "0263e34ed60dd025a191230217832580bddefcdf10b7841f326784f8f8b08970"
     )
     assert {item["code"] for item in entries} == EXPECTED_CODES
-    assert len({item["name"] for item in entries}) == 15
+    assert len({item["name"] for item in entries}) == 16
+    assert [item["code"] for item in entries if item.get("storage_only")] == ["IRD"]
     assert {item["code"]: item["name"] for item in entries}["PS"] == "Пояснительная записка"
     assert {item["code"]: item["name"] for item in entries}["PB"] == "Пожарная безопасность"
     assert sum(item["source"] == "legacy" for item in entries) == 14
