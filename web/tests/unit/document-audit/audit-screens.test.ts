@@ -205,7 +205,9 @@ describe('the dashboard’s «Не запускались»', () => {
 
   it('links a section that has some, and leaves a zero a plain number', () => {
     const markup = dashboard(summary(0), PROJECT_UID);
-    expect((markup.match(/data-not-run-link/g) ?? []).length).toBe(DOCUMENT_SECTION_VALUES.length - 1);
+    // AR holds the zero; ИРД is never run, so it has no link either (`FORK-L9A-IRD-SECTION`).
+    expect((markup.match(/data-not-run-link/g) ?? []).length).toBe(DOCUMENT_SECTION_VALUES.length - 2);
+    expect(markup).not.toContain('/sections/IRD?filter=not_run');
     expect(markup).not.toContain('/sections/AR?filter=not_run');
   });
 
