@@ -32,7 +32,7 @@ This file is the work queue of a **fork** of this repository: the product on its
 | `FORK-L2-RESIDENT-EMBEDDER` | A resident BGE-M3 F32 embedder replaces `norm-embed` and the night encoder | `FORK-L0-MEASURE` |
 | `FORK-L3-PRECEDENTS-ON-THE-FLY` | Precedent vectors at decision and run time; the night window removed; critic examples for every observation | `FORK-L2-RESIDENT-EMBEDDER`, `FORK-L8-PRECEDENT-SEARCH` |
 | `FORK-L6-OFFDISK-BACKUPS` | Encrypted off-disk copies with a restore drill | the owner's decision; **due before the first client data** |
-| `FORK-L9-LEGACY-IMPORT` | PDF-proverka's documents and expert decisions in the fork; the old system frozen on day X (`R-159a`…`R-159g`) | `FORK-L6-OFFDISK-BACKUPS`, `FORK-LS3-OBJECT-STORAGE` or freed disk, `FORK-L2-RESIDENT-EMBEDDER`, `FORK-L8-PRECEDENT-SEARCH`, the ИРД section slice |
+| `FORK-L9-LEGACY-IMPORT` | PDF-proverka's documents and expert decisions in the fork; the old system frozen on day X (`R-159a`…`R-159g`) | `FORK-L6-OFFDISK-BACKUPS`, `FORK-LS3-OBJECT-STORAGE` or freed disk, `FORK-L2-RESIDENT-EMBEDDER`, `FORK-L8-PRECEDENT-SEARCH`, the ИРД section slice (built, `FORK-L9A-IRD-SECTION`) |
 
 - LS3, L5 and L8 run in parallel. L8 owns the migration head during its wave.
 - L3 comes after L8 because both touch `src/auditmanager/precedents/vectors/intents.py`.

@@ -27,7 +27,7 @@ The fork's data lane.
 - A provenance table (legacy key → new identity) is a migration. It takes the head only after `FORK-L8-PRECEDENT-SEARCH`'s wave.
 
 ## Build slices (found 2026-11-26)
-- **A. Section ИРД (`R-159e`).** The contract's `ProjectSection` enum, the `document.section` CHECK of `0011` (a migration) and the web's section registry and order. A minor contract version with release note and web pins (`AGENTS.md` section 6.1).
+- **A. Section ИРД (`R-159e`). Built 2026-11-27 (`FORK-L9A-IRD-SECTION`, commits `69496bcff`, `218214fc5`):** contract 1.62.0 (`DocumentSection`), migration `0073_ird_section`, a storage-only catalogue entry refused at run start, the web's sixteenth section, product 0.34.0.
 - **B. Imported cases in decision memory (`R-159a`, `R-159h`, `R-159j`).**
   - `decision_memory_case` (`0059`) makes every origin NOT NULL: observation, finding, project, document, version and run.
   - `decision_memory_content` makes `stage_id`, `analysis_profile_id`, `prompt_bundle_id` and `provider_mode` NOT NULL.
