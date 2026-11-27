@@ -50,6 +50,7 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any
 
@@ -65,11 +66,24 @@ REQUIRED_SUFFIXES = ("_blocks.json", "_results.md")
 OPTIONAL_SUFFIXES = ("_results.html", "_stamp_audit.json")
 OLD_FORMAT_SUFFIXES = ("_result.json", "_document.md", "_ocr.html")
 TEXT_LIMIT = 4000
+#: The old system wrote some times with ``datetime.now().isoformat()`` (no zone) on its server, whose zone is Moscow
+#: (measured 2026-11-27: ``date +%Z`` is MSK, ``/etc/timezone`` is Europe/Moscow). A zone-less time is read in that zone.
+LEGACY_SERVER_ZONE = ZoneInfo("Europe/Moscow")
 STAGE_TITLES = {"stage_1": "стадия 1", "stage_2": "стадия 2"}
 SEVERITY_WORDS = frozenset({
     "КРИТИЧЕСКОЕ", "ЭКОНОМИЧЕСКОЕ", "ЭКСПЛУАТАЦИОННОЕ", "РЕКОМЕНДАТЕЛЬНОЕ", "РЕКОMENДАТЕЛЬНОЕ",
     "ПРОВЕРИТЬ ПО СМЕЖНЫМ", "ПРОВЕРИТЬ_ПО_СМЕЖНЫМ",
 })
+
+
+#: Latin letters typed inside the old system's Cyrillic severity words (measured: «РЕКОMENДАТЕЛЬНОЕ», «РЕКОMENDАТЕЛЬНОЕ»).
+_CYRILLIC_FOR_LATIN = str.maketrans("ABCDEHKMNOPTX", "АВСДЕНКМНОРТХ")
+
+
+def normalise_severity(word: str) -> str:
+    """The old severity word with its Latin look-alike letters made Cyrillic; an unknown word stays as it is."""
+    fixed = word.strip().translate(_CYRILLIC_FOR_LATIN)
+    return fixed if fixed in SEVERITY_WORDS else word
 
 
 class LoadRefused(Exception):
@@ -177,7 +191,7 @@ def plan_decision(row: dict[str, Any]) -> PlannedDecision:
         item.skip_reason = "no_text"
     elif len(text) > TEXT_LIMIT:
         item.skip_reason = "text_too_long"
-    elif row.get("severity", "").strip() and row["severity"].strip() not in SEVERITY_WORDS:
+    elif row.get("severity", "").strip() and normalise_severity(row["severity"]) not in SEVERITY_WORDS:
         item.skip_reason = "unknown_severity"
     elif not row.get("decided_at"):
         item.skip_reason = "no_date"
@@ -214,10 +228,10 @@ def bundle_file(version: PlannedVersion) -> Iterator[Any]:
 
 
 def parse_time(value: str) -> tuple[datetime, bool]:
-    """An ISO time; a time without a zone is taken as UTC and reported (the old system wrote ``Z`` times)."""
+    """An ISO time; a time without a zone is the old server's local time (Moscow), and is counted in the report."""
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if moment.tzinfo is None:
-        return moment.replace(tzinfo=timezone.utc), True
+        return moment.replace(tzinfo=LEGACY_SERVER_ZONE), True
     return moment, False
 
 
@@ -347,7 +361,7 @@ def apply_plan(plan: Plan, *, admin_login: str, batch_id: str) -> dict[str, Any]
                                   version_id=row.get("version_id"), item_id=row["item_id"]),
                     import_batch_id=batch_id, category=row.get("category") or "", section_code=(row.get("section") or None),
                     finding_text=row["text"].strip(), recommendation_text=recommendation,
-                    legacy_severity=row.get("severity") or "", verdict=row["verdict"],
+                    legacy_severity=normalise_severity(row.get("severity") or ""), verdict=row["verdict"],
                     reason=(row.get("reason") or "").strip() or None,
                     reviewer=(row.get("reviewer") or "").strip()[:256] or None, decided_at=decided_at,
                     text_source=row["text_source"] if row.get("text_source") in ("log", "latest") else "log",
@@ -366,7 +380,7 @@ def apply_plan(plan: Plan, *, admin_login: str, batch_id: str) -> dict[str, Any]
                 decisions["imported" if result.created else "already_present"] += 1
                 decisions["with_document" if document is not None else "without_document"] += 1
     report["decisions"] = decisions
-    report["naive_times_taken_as_utc"] = naive_times
+    report["zone_less_times_read_as_moscow"] = naive_times
     report["versions"] = dict(report["versions"])
     report["decisions"] = dict(report["decisions"])
     return report

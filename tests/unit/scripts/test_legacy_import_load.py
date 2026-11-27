@@ -144,8 +144,15 @@ def test_apply_needs_a_rehearsal_database_or_the_copy_record(tmp_path: Path) -> 
     assert load.check_target(url, rehearsal=False, copy_record=str(record))["mode"] == "real"
 
 
-def test_a_time_without_a_zone_is_taken_as_utc_and_counted() -> None:
+def test_a_time_without_a_zone_is_the_old_servers_moscow_time_and_counted() -> None:
     moment, naive = load.parse_time("2026-05-07T10:00:00")
-    assert naive and moment.utcoffset().total_seconds() == 0
+    assert naive and moment.utcoffset().total_seconds() == 3 * 3600
     moment, naive = load.parse_time("2026-05-07T10:00:00.619Z")
     assert not naive
+
+
+def test_latin_letters_inside_a_severity_word_are_read_as_cyrillic() -> None:
+    assert load.normalise_severity("РЕКОMENDАТЕЛЬНОЕ") == "РЕКОМЕНДАТЕЛЬНОЕ"
+    assert load.normalise_severity("РЕКОMENДАТЕЛЬНОЕ") == "РЕКОМЕНДАТЕЛЬНОЕ"
+    assert load.normalise_severity("КРИТИЧЕСКОЕ") == "КРИТИЧЕСКОЕ"
+    assert load.normalise_severity("НЕВЕДОМОЕ") == "НЕВЕДОМОЕ"
