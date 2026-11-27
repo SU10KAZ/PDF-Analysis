@@ -207,9 +207,9 @@ objects, or a client asking for a storage statement); under `A-3` no scan covers
   are imported too, through the ordinary ingest and decision memory (`FORK-L9-LEGACY-IMPORT`).
 - **Database.** PostgreSQL stays in the stack (`R-156d`); for the fork this replaces the planned managed
   cluster (`R-153ab`, `docs/program/YC-MOVE-PLAN.md`).
-- **Objects.** MinIO in the stack at bring-up; an early lane of the fork moves the objects to a private Yandex
-  Object Storage bucket (`R-156f`, `ADR-0006`). Region, bucket and account are the owner's when that lane
-  starts.
+- **Objects.** MinIO in the stack at bring-up; an early lane of the fork moves the objects to a private
+  Object Storage bucket (`R-156f`, `ADR-0006`); the provider is Cloud.ru, bucket `auditmanager`, region
+  `ru-central-1` (`R-159m`, 2026-11-27).
 - **Memory.** `AD-04` applies: limits are fixed by a measurement on that server. Starting budget of the fork storage plan r2 (`R-156l`):
   PostgreSQL 6 GB, embedder 8 GB and 8 cores, worker 2.5 GB, api 1.5 GB, web and proxy 0.75 GB, MinIO 1 GB
   until the bucket move, image build 3 GB, development 5 GB. Amendment 2026-11-18 (`R-156o`): the embedder's

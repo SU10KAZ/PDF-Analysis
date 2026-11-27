@@ -2084,7 +2084,7 @@ same day (the second to lane `AD02-DEFAULT-PRIVILEGES-01`); they do not concern 
 | R-156c | «Векторизацию делать на лету и использовать модель с большим объемом параметров». | On the fork server texts are embedded when they arrive, not in a night window, by a model larger than today's BGE-M3 int8 profile. |
 | R-156d | «БД мы делаем локальную, так как яндекс клауд предоставляет нам в сравнении урезанные решения по векторизации с меньшим количеством параметров и не даст такой скорости векторизации новых данных „на лету“». | On the fork server the database stays local, in the stack; a managed cluster is not the target. |
 | R-156e | «Репозиторий разработки и папка развернутого приложения находятся на одном логическом диске, что снимает необходимость ssh миграции БД». | On the fork server the cross-host copy transport is not needed to move the database. |
-| R-156f | Where the fork stores files: «Локальный MinIO, надо поднять. Одна из первых линий разработки будет перенос на бакет яндекс». | The fork starts with MinIO in the stack; an early lane of the fork moves the objects to a private Yandex Object Storage bucket. The database stays local (`R-156d`). |
+| R-156f | Where the fork stores files: «Локальный MinIO, надо поднять. Одна из первых линий разработки будет перенос на бакет яндекс». | The fork starts with MinIO in the stack; an early lane of the fork moves the objects to a private Yandex Object Storage bucket. The database stays local (`R-156d`). **Revised by `R-159m` (2026-11-27):** the bucket is at Cloud.ru. |
 | R-156g | Which data comes to the fork server: «Корпус норм». | Only the norms corpus; no projects, no decision memory, no PDF-proverka import. **Revised by `R-159a` (2026-11-26):** PDF-proverka's documents and expert decisions are imported. |
 | R-156h | Hardware for embeddings: «Только cpu 12 ядер». | The fork server is CPU only, 12 cores, no GPU. |
 | R-156i | Off-disk backups: «Решение после развертывание можешь пометить в планах миграций». | The off-disk backup target is decided after the fork is deployed and before the first client data. |
@@ -2226,3 +2226,11 @@ The occasion: decision memory (migration `0059`) makes every case name a run, an
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
 | R-159l | Poll «Утверждаете план «Импортированные записи в памяти решений»? Старые решения станут отдельным видом записи без прогона и замечания в новой системе, со справкой о происхождении. ИИ-критик использует их как примеры. Нужны миграция базы 0072, поправка к ADR-0027 и небольшая правка API.»: «Утверждаю, делай (Рекомендую)». | `FORK-L9B` is approved and built: migration `0072_decision_memory_imported`, the write path `import_legacy_case`, the readers, the minor contract `1.61.0`, and the dated addendum to `ADR-0027`. |
+
+## 3.69 — R-159m, the fork's object storage is Cloud.ru (owner's action, 2026-11-27)
+
+The occasion: the owner obtained S3 credentials from the provider and had them recorded on the server. That session's handoff is `.local/handoff/fork-ls3-s3-access.md`; it holds no secret. The owner relayed it to this session, which treats it as the owner's own statement of fact. This session did not read the env file, which is root-only.
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159m | The owner's action instead of the poll of `FORK-LS3-OBJECT-STORAGE`: a bucket at Cloud.ru. Reported facts: endpoint `https://s3.cloud.ru`, bucket `auditmanager` (empty on 2026-11-27), region `ru-central-1` (`us-east-1` is refused with HTTP 400), the access key written as `<tenant>:<key>` (a bare key is refused with HTTP 403), and HeadBucket, List, Put, Get and Delete all succeeded. | `R-156f` is revised: the fork's objects move to Cloud.ru Object Storage, not Yandex. The LS3 opening poll (region, bucket, account) is answered. Still checked at the start of LS3: the bucket is private, its key is scoped to it, versioning is off, and the client's signing and addressing are accepted. The values sit commented out in `infra/deploy/env/alpha.env`; the running stack still uses MinIO. `R-156d` (the database stays local) is unchanged. |

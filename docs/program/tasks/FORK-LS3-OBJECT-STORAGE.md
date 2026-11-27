@@ -1,4 +1,4 @@
-# Task FORK-LS3-OBJECT-STORAGE — move the fork's objects from MinIO to Yandex Object Storage
+# Task FORK-LS3-OBJECT-STORAGE — move the fork's objects from MinIO to Cloud.ru Object Storage
 
 ## Outcome
 The stack runs with an external S3 bucket (`ALPHA_S3_MODE=external`). The MinIO service and its volume are removed after a verified move.
@@ -23,8 +23,8 @@ The fork's storage lane: `src/auditmanager/storage/**`, `infra/deploy/**`, `infr
    Switch the env, run `verify-deployed.sh`, do a practice read, and only then remove the MinIO volume.
    - Alternative: when this lane lands before an import, import the norms bundle straight into the bucket.
 
-## Owner decisions at the start (poll)
-The region and the place client data are stored (ru-central1 or kz1), the bucket name, and who owns the cloud account.
+## Owner decisions at the start
+**Answered by `R-159m` (2026-11-27):** Cloud.ru, endpoint `https://s3.cloud.ru`, bucket `auditmanager`, region `ru-central-1`, access key written as `<tenant>:<key>`. The values are commented out in `infra/deploy/env/alpha.env`. What remains open and what the switch breaks today is listed in `.local/handoff/fork-ls3-s3-access.md`: the MinIO-root guard of `deploy.sh`, `s3-init` and `depends_on: s3` in compose, and the `mc` operator scripts.
 The bucket is private, its key is scoped to that bucket only, and versioning is off, because versioning breaks erasure (`ADR-0006` fork note).
 
 ## Checks

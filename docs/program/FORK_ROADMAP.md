@@ -26,7 +26,7 @@ This file is the work queue of a **fork** of this repository: the product on its
 | Task | Outcome | Depends on |
 |---|---|---|
 | `FORK-L0-MEASURE` | Measured memory and CPU per service under a 500-page run; embedder p95 alone and beside LLM workers; final limits | the install |
-| `FORK-LS3-OBJECT-STORAGE` | Objects move from MinIO to Yandex Object Storage | `FORK-L0-MEASURE` |
+| `FORK-LS3-OBJECT-STORAGE` | Objects move from MinIO to Cloud.ru Object Storage (`R-159m`) | `FORK-L0-MEASURE` |
 | `FORK-L5-PG-TUNING` | PostgreSQL tuned for 32 GB; memory limits from L0 | `FORK-L0-MEASURE` |
 | `FORK-L8-PRECEDENT-SEARCH` | Exact precedent scan made cheap: `halfvec(1024)`, the 24-month window in SQL | `FORK-L0-MEASURE` |
 | `FORK-L2-RESIDENT-EMBEDDER` | A resident BGE-M3 F32 embedder replaces `norm-embed` and the night encoder | `FORK-L0-MEASURE` |
@@ -65,7 +65,6 @@ This file is the work queue of a **fork** of this repository: the product on its
 
 | Question | When |
 |---|---|
-| The Yandex region, bucket name and cloud account | at the start of `FORK-LS3-OBJECT-STORAGE` |
 | The off-disk backup target | before the first client data (`R-156i`) |
 | Who is the fork's release integrator for `main` | before the first `main` publication |
 | Day X, when PDF-proverka becomes read-only (`R-159b`) | after the L9 rehearsal on object 213 |
