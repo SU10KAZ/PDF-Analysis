@@ -36,6 +36,7 @@ import shutil
 import socket
 import subprocess
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -599,30 +600,49 @@ class TestCostCeiling:
 
 
 class TestOffHostBackup:
-    """No configuration in this repository can make this check pass today -- that is the
-    honest state of the tree, not a bug in the check. The point being pinned is narrower:
-    the finding comes from the marked block and not from some other, unremovable source."""
+    """`FORK-L6-OFFDISK-BACKUPS`: the check reads what `backup.sh` recorded. A name alone never makes it pass."""
 
-    def test_it_is_always_a_finding(self, tmp_path: Path) -> None:
-        env_file = _alpha_env(tmp_path)
+    def _record(self, tmp_path: Path, finished_at: str) -> tuple[str, ...]:
+        state = tmp_path / "backups/state"
+        state.mkdir(parents=True)
+        (state / "last-backup.json").write_text(
+            '{\n  "finished_at": "%s",\n  "snapshot": "abcdef0123456789"\n}\n' % finished_at, encoding="utf-8")
+        return ("ALPHA_BACKUP_REPOSITORY=s3:https://s3.example/bucket/backups", f"ALPHA_BACKUP_DIR={tmp_path / 'backups'}")
+
+    def _check(self, tmp_path: Path, extra: tuple[str, ...] = (), script: Path | None = None) -> str:
+        env_file = _alpha_env(tmp_path, extra=extra)
         completed, _ = _run(
             ("--env-file", str(env_file), "--provider-env-file", str(tmp_path / "np.env")),
             tmp_path=tmp_path,
+            script=script,
         )
-        assert "readiness FINDING off-host-backup " in completed.stdout, completed.stdout
-        assert "owner's" in completed.stdout
+        return completed.stdout
+
+    def test_no_repository_is_a_finding(self, tmp_path: Path) -> None:
+        stdout = self._check(tmp_path)
+        assert "readiness FINDING off-host-backup " in stdout, stdout
+        assert "ALPHA_BACKUP_REPOSITORY is not set" in stdout
+
+    def test_a_repository_with_no_copy_is_a_finding(self, tmp_path: Path) -> None:
+        stdout = self._check(tmp_path, ("ALPHA_BACKUP_REPOSITORY=s3:https://s3.example/bucket/backups",
+                                        f"ALPHA_BACKUP_DIR={tmp_path / 'backups'}"))
+        assert "readiness FINDING off-host-backup " in stdout and "no copy has completed" in stdout, stdout
+
+    def test_a_fresh_copy_is_ok(self, tmp_path: Path) -> None:
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        stdout = self._check(tmp_path, self._record(tmp_path, now))
+        assert "readiness OK      off-host-backup " in stdout and "abcdef012345" in stdout, stdout
+
+    def test_a_stale_copy_is_a_finding(self, tmp_path: Path) -> None:
+        stale = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 40 * 3600))
+        stdout = self._check(tmp_path, self._record(tmp_path, stale))
+        assert "readiness FINDING off-host-backup " in stdout and "40 hours ago" in stdout, stdout
 
     def test_the_check_is_shown_able_to_fail(self, tmp_path: Path) -> None:
         """Delete the block, and the finding is gone -- so it really was this block
         producing it, not some unremovable fallback text."""
-        env_file = _alpha_env(tmp_path)
         mutant = _write_mutant(tmp_path, "off-host-backup")
-        completed, _ = _run(
-            ("--env-file", str(env_file), "--provider-env-file", str(tmp_path / "np.env")),
-            tmp_path=tmp_path,
-            script=mutant,
-        )
-        assert "off-host-backup" not in completed.stdout
+        assert "off-host-backup" not in self._check(tmp_path, script=mutant)
 
 
 class TestTheSummaryAndExitStatus:

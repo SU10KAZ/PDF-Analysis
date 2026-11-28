@@ -1,0 +1,12 @@
+# `FORK-L6-OFFDISK-BACKUPS`: the nightly copy. @SCHEDULE@ is `ALPHA_BACKUP_SCHEDULE` (default 02:30 host time).
+# Persistent: a night the host was down is made up at the next boot. Disable it to stop copies; those taken are kept.
+[Unit]
+Description=AuditManager off-disk copy, nightly (FORK-L6)
+
+[Timer]
+OnCalendar=@SCHEDULE@
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

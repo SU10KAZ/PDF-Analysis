@@ -1,0 +1,11 @@
+# `FORK-L6-OFFDISK-BACKUPS`: the monthly restore drill. @DRILL_SCHEDULE@ is `ALPHA_BACKUP_DRILL_SCHEDULE` (default the
+# 1st of the month, 05:00 host time, after that night's copy).
+[Unit]
+Description=AuditManager restore drill, monthly (FORK-L6)
+
+[Timer]
+OnCalendar=@DRILL_SCHEDULE@
+Persistent=true
+
+[Install]
+WantedBy=timers.target

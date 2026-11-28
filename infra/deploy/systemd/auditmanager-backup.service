@@ -1,0 +1,16 @@
+# `FORK-L6-OFFDISK-BACKUPS` (`R-156i`, `R-159q`): one encrypted copy of the stack off the server's disk. Written to
+# /etc/systemd/system by `infra/deploy/backup.sh install`, which fills in @REPO@ and @ENV_FILE@.
+[Unit]
+Description=AuditManager off-disk copy: dump, verify, send, thin out (FORK-L6)
+Documentation=file:@REPO@/docs/program/tasks/FORK-L6-OFFDISK-BACKUPS.md
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@REPO@/infra/deploy/backup.sh run --env-file @ENV_FILE@
+# A first copy of a large bucket takes hours: no start timeout.
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle

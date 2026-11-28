@@ -220,6 +220,11 @@ objects, or a client asking for a storage statement); under `A-3` no scan covers
 - **Risk.** No copy leaves the server, so a disk loss loses the database, the objects and every copy (A-1,
   A-4); accepted while it holds only the re-importable corpus. **Open:** the off-disk backup target, decided
   after deployment and before the first client data (`R-156i`).
+  **Amended 2026-11-28 (`R-159p`, revised by `R-159q`):** the target is the prefix `backups/` of the one Cloud.ru
+  bucket. `infra/deploy/backup.sh` sends restic copies, encrypted on the server, every night and drills a restore
+  every month (`FORK-L6-OFFDISK-BACKUPS`). Commitment 14 still holds: `readiness.sh` reports `off-host-backup` as a
+  finding until a copy is recorded, and again when the last one is older than 36 hours. Accepted limit: once the
+  working objects move into the same bucket (`FORK-LS3`), the objects and their copies share one bucket and one key.
 
 ## Commitments and their mechanical checks
 
@@ -305,3 +310,4 @@ the new failure domains.
 - 2026-11-18 — section 11 amended: embedder budget 4 GB, p95 latency in the `AD-04` measurement (`R-156o`).
 - 2026-11-20 — decision 1 amended: the deploy target is the repository's variables, and the host accepts only its own repository (`R-158f`).
 - 2026-11-23 — decision 1 amended: a fork deploys locally by a pull timer, opting out of GitHub by `DEPLOY_MODE=local`; the repository check's limit is stated (`R-158h`).
+- 2026-11-28 — section 11 amended: the off-disk copies, `backup.sh` to `auditmanager/backups/` on Cloud.ru (`R-159q`, `FORK-L6-OFFDISK-BACKUPS`).

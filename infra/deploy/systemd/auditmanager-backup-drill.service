@@ -1,0 +1,15 @@
+# `FORK-L6-OFFDISK-BACKUPS`: the restore drill. The latest copy is restored into a throwaway directory and a throwaway
+# PostgreSQL container with no network, checked, and removed. The running stack is not touched.
+[Unit]
+Description=AuditManager restore drill of the latest off-disk copy (FORK-L6)
+Documentation=file:@REPO@/docs/program/tasks/FORK-L6-OFFDISK-BACKUPS.md
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@REPO@/infra/deploy/backup.sh drill --env-file @ENV_FILE@
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle

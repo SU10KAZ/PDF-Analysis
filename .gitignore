@@ -33,3 +33,5 @@ fixtures/private/
 # API token and the service passwords. The `*.example` files beside it ARE committed.
 infra/deploy/env/*.env
 infra/deploy/dumps/
+# FORK-L6: backup.sh keeps its staging copy and state here.
+infra/deploy/backups/

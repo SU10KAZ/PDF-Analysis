@@ -530,9 +530,8 @@ address back — so *"the last rebuild was fine"* is not evidence about the next
   about a server that has a previous version on it. What `deploy.sh` does instead is put
   the **build before the switch**, so a failed build leaves whatever was serving still
   serving;
-* **anything needing a second machine** — no blue/green, no failover, no off-host backup
-  target. `reset.sh`'s dumps land on this host's disk and getting them off it is not
-  automated here;
+* **anything needing a second machine** — no blue/green, no failover. `reset.sh`'s dumps land on
+  this host's disk; the off-disk copies are `backup.sh`'s (§22), not `reset.sh`'s;
 * **certificate renewal on a host whose terminator is not this stack.** With `ALPHA_CERT_NAME` set the
   stack renews its own certificate (§6). Without it nothing here obtains or renews one, and the host's
   nginx, outside this repository, is whatever it was (`D-191`).
@@ -1160,7 +1159,7 @@ Six checks, none of them re-deriving a question this tree already answers elsewh
 | `plain-http` | is the plain application port off this host, and, with a name, does port 80 answer an application path with a redirect to HTTPS and nothing else? | `ALPHA_BIND_ADDRESS` (`D-49`); with a name, a `curl` of the challenge listener (`R-146s`); without one, the old reading: nothing in this tree closes plain HTTP once it is published |
 | `provider-mode` | is `AUDITMANAGER_PROVIDER_MODE` a real provider, and does it have the credential it needs? | `auditmanager.bootstrap.settings.load()` — the composition root's own validation, the thing that actually decides whether `api` starts |
 | `cost-ceiling` | what does `AUDITMANAGER_RUN_COST_CEILING_USD` resolve to? | the same `load()` call |
-| `off-host-backup` | is there a destination off this host for `reset.sh`'s dumps? | nothing — §5 above already says this is not automated anywhere in this tree, so this check always finds it open, honestly, rather than inventing a name for a mechanism that does not exist |
+| `off-host-backup` | did `backup.sh` (§22) send a copy off this host in the last 36 hours? | `ALPHA_BACKUP_DIR/state/last-backup.json`, the record `backup.sh run` writes after a copy was sent. No repository, no record or a record older than 36 hours is a finding; a configured name alone never passes (`ADR-0021` commitment 14) |
 
 `default-credential` needs `docker`, because the question is about the *deployed* database;
 `provider-mode` and `cost-ceiling` need this repository's own `.venv` (`make bootstrap`),
@@ -2652,3 +2651,55 @@ must not be able to reach it. The list stays five files (`test_the_copy_key_file
 * No dump, no mirror, no reach into the copies (step 6). No secure wipe. No legal-hold check. A bucket with versioning enabled is refused.
 * It does not recall a training export. It does not change `data_class` or any setting (section 20).
 * `--resume` finishes a forget that this tool started; it is not a way to forget a second selection.
+
+## 22. Off-disk copies (`FORK-L6-OFFDISK-BACKUPS`; `R-156i`, `R-159q`)
+
+`infra/deploy/backup.sh` takes the copy `reset.sh` takes before a wipe (`database.dump`, `objects/`, `objects.attrs`),
+adds a `manifest.json`, and sends it with restic, encrypted on this host, to `ALPHA_BACKUP_REPOSITORY`: the prefix
+`backups/` of the one Cloud.ru bucket. A timer runs it every night and thins out old copies by retention. A second
+timer restores the latest copy once a month into a throwaway directory and a throwaway PostgreSQL container with no
+network, checks it and removes both. The running stack is never touched by the drill.
+
+### Setting it up, once
+
+1. `sudo apt install restic` (the version the rehearsal used: 0.16.4, Ubuntu 24.04).
+2. Fill in the `ALPHA_BACKUP_*` block of `env/alpha.env` (see `alpha.env.example`). The key id of Cloud.ru is
+   `<tenant>:<key>`. Generate the password with `openssl rand -base64 33`.
+3. **Keep `ALPHA_BACKUP_PASSWORD` off this server too**, in the owner's password manager. Without it no copy can be
+   read; after a disk loss it is gone along with the env file.
+4. `sudo infra/deploy/backup.sh init`: creates the encrypted repository.
+5. `sudo infra/deploy/backup.sh run`: the first copy. It sends the whole bucket; later nights send only what changed.
+6. `sudo infra/deploy/backup.sh drill`: the first restore drill. Expect `drill passed: copy … restores at <head> …`.
+7. `sudo infra/deploy/backup.sh install`: writes `auditmanager-backup{,-drill}.{service,timer}` and enables both.
+
+### Every day
+
+* `sudo infra/deploy/backup.sh status`: the timers, `last-backup.json`, `last-drill.json`, `last-failure.json`.
+* `readiness.sh` reports `off-host-backup` as a finding when the last copy is older than 36 hours.
+* `journalctl -u auditmanager-backup.service` holds each night's output.
+
+### Putting a copy back
+
+1. `restic snapshots` and `restic restore <id>:<staging path> --target <empty dir>`, with the five `ALPHA_BACKUP_*`
+   values in the environment as `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY` and `-o s3.region=… -o s3.bucket-lookup=path`.
+2. `infra/deploy/reset.sh --database <db> --bucket <bucket> --restore <that dir>` (§7): the same format, so the same
+   restore path, with the credential revocation and the 443 gate that come with it.
+
+### What its guards are, and what it does not do
+
+* It refuses before it reaches anything when: the env file or a backup name is missing; the repository is a
+  bucket root rather than a prefix (`R-159q`); the password is under 24 characters; a retention value is not a whole
+  number; restic is not installed; the disk has less than `ALPHA_BACKUP_MIN_FREE_GIB` free; another run holds the
+  lock. A copy whose object count, mirror or attributes disagree is never sent (`D-17`). Each guard is shown able to
+  fail by `tests/integration/composition/test_backup_script.py`.
+* It keeps a staging copy of the bucket on this disk between nights. That costs the bucket's size once.
+* The dump is uncompressed (`--compress=0`) so that restic sends only changed tables. On the rehearsal a second copy
+  of a 63 MB dump sent 2.7 MB.
+* Retention: 7 daily, 4 weekly, 3 monthly copies by default. **An erased project lives on in the copies until the
+  last copy that holds it is thinned out** (`ADR-0022` section 7), at most about three months with the defaults.
+* It does not copy `env/alpha.env` or `env/provider.env`. The provider key ring is not in any copy, as for
+  `reset.sh` (`ADR-0022` section 7).
+* It is not the migrating deploy's copy: `deploy.sh` still asks for the attested copy of §13 (`R-146t`, `R-93`).
+* After `FORK-LS3` the working objects and their copies share one bucket and one key (`R-159q`). The purge and erasure
+  paths must never touch `backups/`.

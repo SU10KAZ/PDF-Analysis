@@ -41,9 +41,8 @@
 #     re-implementing "is AUDITMANAGER_PROVIDER_MODE one of the three declared modes" or
 #     "does live/proxy mode have the credential it needs" in bash a second time.
 #
-# `off-host-backup` has no existing module to consult: nothing in this tree names an off-host
-# destination, so it is read against the values `docs/program/DEPLOYMENT_RUNBOOK.md` §1 and §5
-# already document.
+# `off-host-backup` reads the record `infra/deploy/backup.sh` writes after each copy it sent
+# (`FORK-L6-OFFDISK-BACKUPS`).
 #
 # `tls` and `plain-http` were rewritten by `PROD-01-TLS-ACME-01` for the layout in which this stack
 # terminates TLS itself (`ADR-0021` section 2). `tls` asks the proxy's own TLS listener what certificate
@@ -479,15 +478,31 @@ echo
 # <<< check: executor-source
 
 # >>> check: off-host-backup
-# Step 8's off-host half. `infra/deploy/reset.sh` dumps and verifies the dump before it
-# drops anything, but the dump lands under `$ALPHA_DUMP_ROOT` on THIS host's own disk.
-# Moving a copy off this host is not automated anywhere in this tree --
-# `DEPLOYMENT_RUNBOOK.md` section 5 says so in its own words ("no off-host backup target
-# ... not automated here") -- and GO_PATH row 8 names the destination as the owner's. This
-# always reports the finding rather than inventing a variable this tree cannot act on: a
-# check that could be made to say OK by setting an unread name would be the silent fallback
-# AGENTS.md section 4 forbids, in the one place this command exists to prevent it.
-finding off-host-backup "no destination exists in this repository. reset.sh's dumps land under \$ALPHA_DUMP_ROOT on this host's own disk (default: $HERE/dumps); getting a copy off this host is not automated (DEPLOYMENT_RUNBOOK.md section 5). The destination is the owner's (GO_PATH row 8)."
+# Step 8's off-host half, since `FORK-L6-OFFDISK-BACKUPS` (`R-156i`, `R-159q`) answered by `infra/deploy/backup.sh`. It
+# is read from what that script RECORDS, never from a name alone: a repository that is configured but has never received
+# a copy is a finding, and so is a last copy older than 36 hours (a nightly timer that missed a night and the next).
+BACKUP_REPOSITORY="$(configured ALPHA_BACKUP_REPOSITORY)"
+BACKUP_RECORD="$(configured ALPHA_BACKUP_DIR)"
+BACKUP_RECORD="${BACKUP_RECORD:-$HERE/backups}/state/last-backup.json"
+if [ -z "$BACKUP_REPOSITORY" ]; then
+    finding off-host-backup "ALPHA_BACKUP_REPOSITORY is not set: no off-host copies are configured. reset.sh's dumps land on this host's own disk; backup.sh sends encrypted copies off it (DEPLOYMENT_RUNBOOK.md section 22)."
+elif [ ! -r "$BACKUP_RECORD" ]; then
+    finding off-host-backup "a repository is configured but no copy has completed: $BACKUP_RECORD is absent. Run 'backup.sh init' once, then 'backup.sh run' (or let its timer)."
+else
+    BACKUP_FINISHED="$(sed -n 's/.*"finished_at": "\([^"]*\)".*/\1/p' "$BACKUP_RECORD" | head -1)"
+    BACKUP_SNAPSHOT="$(sed -n 's/.*"snapshot": "\([^"]*\)".*/\1/p' "$BACKUP_RECORD" | head -1)"
+    BACKUP_EPOCH="$(date -u -d "$BACKUP_FINISHED" +%s 2>/dev/null || true)"
+    if [ -z "$BACKUP_EPOCH" ]; then
+        unknown off-host-backup "$BACKUP_RECORD names no readable finished_at."
+    else
+        BACKUP_AGE_HOURS=$(( ($(date -u +%s) - BACKUP_EPOCH) / 3600 ))
+        if [ "$BACKUP_AGE_HOURS" -gt 36 ]; then
+            finding off-host-backup "the last off-host copy finished at $BACKUP_FINISHED, $BACKUP_AGE_HOURS hours ago (more than 36). See 'backup.sh status' and last-failure.json."
+        else
+            ok off-host-backup "the last off-host copy (${BACKUP_SNAPSHOT:0:12}) finished at $BACKUP_FINISHED, $BACKUP_AGE_HOURS hours ago."
+        fi
+    fi
+fi
 echo
 # <<< check: off-host-backup
 
