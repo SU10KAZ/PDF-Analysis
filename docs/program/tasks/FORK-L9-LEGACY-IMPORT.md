@@ -38,7 +38,7 @@ The fork's data lane.
 - A and B both take the migration head, in one wave with one owner, after or outside `FORK-L8`'s wave.
 
 ## Depends on
-- **`FORK-L6-OFFDISK-BACKUPS`.** This is the first client data (`R-156i`), and the one-off copy of `R-88`/`R-110` precedes the first load.
+- **The one-off copy of `R-88`/`R-110`** precedes the first load. `FORK-L6-OFFDISK-BACKUPS` is no longer a dependency: the owner ruled no off-disk copies (`R-159r`), and the copy stays on this disk.
 - **`FORK-LS3-OBJECT-STORAGE` or freed disk (`R-159c`).** Before the import the disk keeps at least the import's footprint (about 35 GB of PDF plus the database) plus a 15 % margin of the disk.
 - **`FORK-L2-RESIDENT-EMBEDDER` and `FORK-L8-PRECEDENT-SEARCH`.** The decision cases are embedded on arrival.
 - **The ИРД section slice (`R-159e`).**

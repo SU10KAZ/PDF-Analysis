@@ -1,5 +1,7 @@
 # Task FORK-L6-OFFDISK-BACKUPS — encrypted copies off the server's disk
 
+**Status (2026-11-28):** built and rehearsed (`51804eb88`); **not enabled**. The owner ruled that no off-disk copies are taken (`R-159r`); the facts it diverges from are recorded with that ruling. Enabling it later is runbook section 22, steps 1–7.
+
 ## Outcome
 Copies of the database and objects leave the server's disk, encrypted on the client side, with a monthly restore drill.
 Until this lands, losing the disk means losing the database. While it holds only the norms corpus, re-installing is the recovery path (`R-156i`).

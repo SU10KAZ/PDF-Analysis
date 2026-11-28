@@ -225,6 +225,8 @@ objects, or a client asking for a storage statement); under `A-3` no scan covers
   every month (`FORK-L6-OFFDISK-BACKUPS`). Commitment 14 still holds: `readiness.sh` reports `off-host-backup` as a
   finding until a copy is recorded, and again when the last one is older than 36 hours. Accepted limit: once the
   working objects move into the same bucket (`FORK-LS3`), the objects and their copies share one bucket and one key.
+  **Amended again 2026-11-28 (`R-159r`):** the owner ruled no off-disk copies. `backup.sh` stays in the tree, not
+  enabled; the Risk above (a disk loss loses everything) stands, and the finding stays visible.
 
 ## Commitments and their mechanical checks
 

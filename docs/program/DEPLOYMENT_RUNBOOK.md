@@ -2654,6 +2654,9 @@ must not be able to reach it. The list stays five files (`test_the_copy_key_file
 
 ## 22. Off-disk copies (`FORK-L6-OFFDISK-BACKUPS`; `R-156i`, `R-159q`)
 
+**Not enabled on the fork server (`R-159r`, 2026-11-28):** the owner ruled no off-disk copies. What follows is how to
+enable them if that changes.
+
 `infra/deploy/backup.sh` takes the copy `reset.sh` takes before a wipe (`database.dump`, `objects/`, `objects.attrs`),
 adds a `manifest.json`, and sends it with restic, encrypted on this host, to `ALPHA_BACKUP_REPOSITORY`: the prefix
 `backups/` of the one Cloud.ru bucket. A timer runs it every night and thins out old copies by retention. A second
