@@ -26,6 +26,7 @@ The fork's storage lane: `src/auditmanager/storage/**`, `infra/deploy/**`, `infr
 ## Owner decisions at the start
 **Answered by `R-159m` (2026-11-27):** Cloud.ru, endpoint `https://s3.cloud.ru`, bucket `auditmanager`, region `ru-central-1`, access key written as `<tenant>:<key>`. The values are commented out in `infra/deploy/env/alpha.env`. What remains open and what the switch breaks today is listed in `.local/handoff/fork-ls3-s3-access.md`: the MinIO-root guard of `deploy.sh`, `s3-init` and `depends_on: s3` in compose, and the `mc` operator scripts.
 The bucket is private, its key is scoped to that bucket only, and versioning is off, because versioning breaks erasure (`ADR-0006` fork note).
+**Open before go-live (`R-159q`, 2026-11-28):** the same bucket holds `FORK-L6`'s encrypted copies under `backups/`. The working objects take their own prefix, and no purge or erasure path may touch `backups/`. With the objects in the bucket, the objects and their copies share one bucket and one key; the owner decides again whether that stays.
 
 ## Checks
 - The storage tests.

@@ -2246,4 +2246,10 @@ The occasion: the owner obtained S3 credentials from the provider and had them r
 
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
-| R-159p | Poll «Куда класть резервные копии вне сервера?»: «Второй бакет Cloud.ru (Рекомендую)». | `R-156i` is answered. `FORK-L6-OFFDISK-BACKUPS` sends client-side encrypted copies to a second Cloud.ru bucket. It is separate from the working bucket `auditmanager` (`R-159m`) and has its own key scoped to it. The owner creates the bucket and its key; the key and the restic password live only in the server's env file. `FORK-L9-LEGACY-IMPORT` loads real data only after L6 and the one-off copy of `R-88`. |
+| R-159p | Poll «Куда класть резервные копии вне сервера?»: «Второй бакет Cloud.ru (Рекомендую)». | **Revised by `R-159q` (2026-11-28):** the owner has one Cloud.ru bucket and creates no second one. `R-156i` is answered. `FORK-L6-OFFDISK-BACKUPS` sends client-side encrypted copies to a second Cloud.ru bucket. It is separate from the working bucket `auditmanager` (`R-159m`) and has its own key scoped to it. The owner creates the bucket and its key; the key and the restic password live only in the server's env file. `FORK-L9-LEGACY-IMPORT` loads real data only after L6 and the one-off copy of `R-88`. |
+
+## 3.72 — R-159q, the backups go to a folder of the one bucket (owner's poll answer, 2026-11-28)
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-159q | The owner withdrew `R-159p`: «у меня только один S3 и новый я создавать не хочу». Poll «Второй бакет не нужен… Как сделать?»: «Папка в моём бакете (Рекомендую)». | `R-159p` is revised. `FORK-L6-OFFDISK-BACKUPS` sends client-side encrypted restic copies to the prefix `backups/` of the working bucket `auditmanager` (`R-159m`), with the key already in the server's env file; the owner creates nothing. The restic password lives only in that env file. Known limit, accepted: once `FORK-LS3-OBJECT-STORAGE` moves the working objects into the same bucket, the objects and their copies share one bucket and one key, so deleting the bucket or losing the account loses both. LS3 reopens this question before it goes live. `FORK-L9-LEGACY-IMPORT` still loads real data only after L6 and the one-off copy of `R-88`. |

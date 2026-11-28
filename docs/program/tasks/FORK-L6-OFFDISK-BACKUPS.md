@@ -8,7 +8,8 @@ Until this lands, losing the disk means losing the database. While it holds only
 The fork's operations lane: `infra/deploy/backup.sh` (new), its systemd timer, the `ALPHA_BACKUP_*` env names and `DEPLOYMENT_RUNBOOK.md`.
 
 ## Depends on
-- **The off-disk target: answered by `R-159p` (2026-11-28).** It is a second Cloud.ru bucket with its own key, separate from the working bucket `auditmanager`. The owner creates the bucket and its key. It is due before the first client data, the `FORK-L9` loads.
+- **The off-disk target: answered by `R-159q` (2026-11-28), which revises `R-159p`.** It is the prefix `backups/` of the one Cloud.ru bucket `auditmanager` (`R-159m`), with the key already in the server's env file. The owner creates nothing. It is due before the first client data, the `FORK-L9` loads.
+- **Known limit (`R-159q`).** After `FORK-LS3-OBJECT-STORAGE` the working objects and their copies share one bucket and one key. LS3 reopens the target before it goes live.
 
 ## Shape (the plan; build after the decision)
 - `backup.sh` takes the `reset.sh` format (`database.dump`, `objects.attrs`, `objects/`) without the destructive step, and passes it to restic with client-side encryption, sending it to the off-disk target.
