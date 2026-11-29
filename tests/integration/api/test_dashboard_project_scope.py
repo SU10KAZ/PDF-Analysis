@@ -53,7 +53,8 @@ def test_the_scoped_panels_are_each_projects_own(shipped_router: Surface, sessio
         # One run each, and only that one: the other project's run is in no scoped figure.
         assert sum(_states(body).values()) == 1 and _states(body)["created"] == 1
         assert "spend" not in body["run_activity"], "no provider call in this project: spend is absent, not zero"
-        assert len(body["section_breakdown"]) == 16 and sum(r["document_count"] for r in body["section_breakdown"]) == 0
+        # Sixteen sections since the storage-only ИРД (`FORK-L9A-IRD-SECTION`), plus the unclassified row.
+        assert len(body["section_breakdown"]) == 17 and sum(r["document_count"] for r in body["section_breakdown"]) == 0
         assert set(body) == {
             "documents_by_project", "findings_by_verdict", "run_activity", "section_breakdown",
             "awaiting_decision_findings",
