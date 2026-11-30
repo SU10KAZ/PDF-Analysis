@@ -1,6 +1,6 @@
 # FORK-L9D-LEGACY-REDECISIONS — a repeat pass brings over what PDF-proverka changed
 
-Status: **proposed 2026-11-30, waiting for the owner's approval.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
+Status: **approved 2026-11-30 (`R-159v`, `R-159w`); in work.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
 
 ## Outcome
 - A decision of PDF-proverka is one event from one source. The inventory no longer builds a decision out of two.
