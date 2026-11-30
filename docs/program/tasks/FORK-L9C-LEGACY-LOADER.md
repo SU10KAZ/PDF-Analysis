@@ -103,3 +103,20 @@ A repeat changes nothing, and every run ends with a reconciliation report.
   - versions: 261 load into 225 documents (2.82 GB), 104 `old_format` (`R-159o`) and 193 `no_pdf`;
   - decisions: 22,289 import, 594 `no_text` and 2 `unknown_severity`. The 2 are the «РЕКОMENDАТЕЛЬНОЕ» spelling, which the later commit `0823b8f02` reads, so a fresh plan imports them.
 - **Reports:** `.local/legacy-import/load-213_…-apply-20261127T210140Z.json` and `…-20261127T210527Z.json` (the repeat). They hold client names and stay in git-ignored `.local/`.
+
+## The wrapper for the stack (2026-11-30, `R-159u`)
+- **Why.** On the stack neither PostgreSQL nor MinIO is published, so the loader cannot run on the host as it did in the rehearsal.
+- **What.** `infra/deploy/legacy-import.sh` runs it in a one-off `api` container inside the stack's network, as the application role:
+  - the two loader files, the old objects and the old decisions log are mounted read-only;
+  - reports go to `infra/deploy/legacy-import/` (git-ignored).
+- **Guards.** A dry run is the default. `--apply` is refused unless the copy record is a full copy, attested for `import`, and still open (`R-88`).
+- **Checks:**
+  - `tests/integration/composition/test_legacy_import_script.py`: 20 passed. Each guard refuses before any `docker` call and is shown able to fail; the container's mounts, arguments and empty standard input are held.
+  - **On a throwaway stack `l9wrap`** (the images of `9d2775d27`, migrated to `0073`, `apply-grants.sh` applied), object 213:
+    - the plan: 16 to load, 55 without a PDF, 1,957 decisions, 6 without text;
+    - `--apply` without a record: refused;
+    - `--apply` under an open import record, 4 min 20 s: 16 versions loaded and 1,957 decisions imported (173 with a document, 1,784 without), 0 refusals, the service account created;
+    - a repeat: 16 `replayed`, 1,957 `already_present`;
+    - in SQL: 1 project, 16 documents, 16 versions, 1,957 cases, 1,957 legacy origins.
+  - This is the first run of the loader as the application role (`l9wrap_app`); the earlier rehearsal ran as the owner.
+- **Not proved here:** the copy itself (`copy-serve.sh` run locally) and the load on the real stack.

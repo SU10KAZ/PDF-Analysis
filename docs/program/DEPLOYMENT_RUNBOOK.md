@@ -2706,3 +2706,35 @@ network, checks it and removes both. The running stack is never touched by the d
 * It is not the migrating deploy's copy: `deploy.sh` still asks for the attested copy of §13 (`R-146t`, `R-93`).
 * After `FORK-LS3` the working objects and their copies share one bucket and one key (`R-159q`). The purge and erasure
   paths must never touch `backups/`.
+
+## 23. Loading PDF-proverka's data (`FORK-L9-LEGACY-IMPORT`; `R-159a`…`R-159u`)
+
+`infra/deploy/legacy-import.sh` runs the loader `scripts/legacy_import/load.py` in a one-off `api` container inside the
+stack's network, as the application role. The old objects and the old decisions log are mounted read-only. Its plans and
+reports go to `infra/deploy/legacy-import/` (git-ignored; they hold client names).
+
+### The plan of one object (touches nothing; may be run at any time)
+
+```
+sudo infra/deploy/legacy-import.sh --object <folder> \
+     --objects-root /srv/auditmanager/data/projects_v2/objects \
+     --decisions-log /home/coder/projects/PDF-proverka/knowledge_base/decisions_log.json
+```
+
+It prints the versions to load, the versions with no PDF, the decisions to import and those without text.
+
+### A load (`R-88`: inside the one-off copy's window)
+
+1. Take the copy with `copy-serve.sh`, run locally by root (section 13 names the verbs): `dump-db` (it stops `web`, `api` and
+   `worker`), `inventory-s3 <STAMP>`, the restore test of the dump, `attest <STAMP> <dump-sha256> <report-sha256> import`.
+   The first attestation writes the `real_data` marker: from then on a migrating release needs a fresh attested copy.
+2. Load, object by object, with `--apply --admin-login <an administrator>` added to the command above. The script refuses
+   unless the copy record is a full copy, attested for `import`, and still open.
+3. Read the report: `loaded`, `imported`, `refusals`. A repeat of the same command changes nothing (`replayed`,
+   `already_present`) and is the check that the load is complete.
+4. `copy-serve.sh resume <STAMP>` starts the writers again and closes the record.
+
+### The way back
+
+The dump of step 1 is the full rollback (`copy-serve.sh restore-db <STAMP> <sha256>`). One batch is withdrawn without it by
+archiving its documents and forgetting its decision cases (section 21); nothing the loader wrote is deleted by the loader.

@@ -35,3 +35,5 @@ infra/deploy/env/*.env
 infra/deploy/dumps/
 # FORK-L6: backup.sh keeps its staging copy and state here.
 infra/deploy/backups/
+# FORK-L9C: legacy-import.sh writes its plans and reports here (client names).
+infra/deploy/legacy-import/
