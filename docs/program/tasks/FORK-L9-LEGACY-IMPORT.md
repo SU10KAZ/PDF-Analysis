@@ -73,3 +73,16 @@ The fork's data lane.
 ## Publication authority
 - development_target: a local branch; the fork's `origin` has no `dev`, and its `main` deploys by the local timer (`R-158h`)
 - origin_main_authority: none; the fork's delegated release integrator publishes main
+
+## Deployment record (2026-11-29/30)
+- **Release.** `R-159t`; the owner's «да» for each SHA. `origin/main` moved `f27434b61 → 6e4f52ceb → 9d2775d27`, each a fast-forward without force. It carries slices A (ИРД), B (imported cases), C (the loader), `FORK-L6`'s `backup.sh` (not enabled, `R-159r`) and product 0.34.0.
+- **Candidate checks (`6e4f52ceb`):**
+  - migrations `0071 → 0073 → 0071 → 0073` on a throwaway PostgreSQL;
+  - web: typecheck, lint, `api:verify`, vitest 8,252/8,252, `next build`;
+  - backend: about 20,400 tests passed. Each remaining failure was compared with a worktree of `main`, and one stale pin was fixed (dashboard 16 → 17 rows).
+  - The record is `.local/handoff/release-candidate-6e4f52ceb.md`.
+- **First timer deploy failed, with no outage.** `deploy-local.sh`'s `umask 077` reached `git checkout`, so the release's files were written 0600, and the image's non-root `migrate` could not read `0072` (`PermissionError`). The previous containers kept serving and the database was unchanged.
+- **The fix, `9d2775d27`:** the checkout runs under umask 022. Its test fails without the fix.
+- **Host repair by the owner (sudo):** `git ls-files -z | xargs -0 chmod go+rX` and the two new directories, then a manual `deploy-local.sh`.
+- **Result (2026-11-30 10:33 MSK):** `DEPLOY OK 9d2775d27`. `verify-deployed.sh` says the deployed stack is this tree; every service is healthy, the database is at head, and the schema conforms. No tracked file is left unreadable, and `alpha.env`/`provider.env` stay 0600.
+- **Next (stages 2–3):** the one-off copy of `R-88`/`R-110`, then the real load of object 213.
