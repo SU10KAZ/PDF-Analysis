@@ -120,3 +120,15 @@ A repeat changes nothing, and every run ends with a reconciliation report.
     - in SQL: 1 project, 16 documents, 16 versions, 1,957 cases, 1,957 legacy origins.
   - This is the first run of the loader as the application role (`l9wrap_app`); the earlier rehearsal ran as the owner.
 - **Not proved here:** the copy itself (`copy-serve.sh` run locally) and the load on the real stack.
+
+## The copy and the load, rehearsed end to end (2026-11-30, throwaway stack `l9wrap`)
+- **What ran.** The owner's helper `.local/handoff/l9-copy.sh` (git-ignored) calls only the project's tools: `copy-serve.sh` run locally with the verb in `SSH_ORIGINAL_COMMAND`, `scripts/stand-copy/restore-test.sh` and `legacy-import.sh`.
+- **`check`:** `status` and `capacity` answered. No record and no marker were present.
+- **`copy`, 5 s on the empty stack:**
+  - `dump-db`, then `inventory-s3`;
+  - the dump fetched and restored into a `--network none` container, with the fingerprint reproduced;
+  - `attest … import`, which wrote the `real_data` marker.
+- **`load 213`, 4 min 23 s under that record:** 16 versions loaded and 1,957 decisions imported (173 with a document, 1,784 without), 0 refusals.
+- **`resume`:** the record closed. A further `load` was then refused («it is not open»).
+- **Not rehearsed:** stopping and starting `web`, `api` and `worker` (the throwaway stack ran none; that is `copy-serve.sh`'s own tested behaviour), and a database of the real stack's size.
+- **Release `8950f607b`** reached the server by the timer at 12:05 MSK; the new files came out 0755/0644, so the umask fix of `9d2775d27` holds on a real deploy.
