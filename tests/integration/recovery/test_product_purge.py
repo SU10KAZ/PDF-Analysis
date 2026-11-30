@@ -106,7 +106,9 @@ def test_the_declaration_partitions_exactly_the_tables_schema_coverage_declares(
     # the four above); the probe, the pass of a run with its advice and a finding's block evidence are product data (PRODUCT 91 -> 95).
     # `0067_precedents_wave5` (`CRIT-SEAL-53`): a failure pattern and its status journal join it (13 -> 15); the parameter facts and the cross evidence are product
     # data (PRODUCT 95 -> 97); KEEP 67 -> 69.
-    assert tool.KEEP_MEMORY_TABLES <= tool.KEEP_TABLES and len(tool.KEEP_MEMORY_TABLES) == 16  # `0072` (`FORK-L9B`): + decision_memory_legacy_origin
+    # `0072` (`FORK-L9B`): + decision_memory_legacy_origin (16); `0074` (`FORK-L9D`): + decision_memory_legacy_key and
+    # decision_memory_legacy_decision (18).
+    assert tool.KEEP_MEMORY_TABLES <= tool.KEEP_TABLES and len(tool.KEEP_MEMORY_TABLES) == 18
     assert {"decision_memory_pattern", "decision_memory_pattern_status_event"} <= tool.KEEP_MEMORY_TABLES
     assert "decision_memory_legacy_origin" in tool.KEEP_MEMORY_TABLES  # `0072_decision_memory_imported` (`FORK-L9B`)
     assert {"decision_memory_legacy_key", "decision_memory_legacy_decision"} <= tool.KEEP_MEMORY_TABLES  # `0074_legacy_redecisions` (`FORK-L9D`)
@@ -130,7 +132,9 @@ def test_the_declaration_partitions_exactly_the_tables_schema_coverage_declares(
     assert "set_last_project" in tool.PRODUCT_COMMAND_TYPES and "set_last_project" not in tool.KEEP_COMMAND_TYPES
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case is memory content: +1 KEEP (70 -> 71), PRODUCT unchanged.
     assert "decision_memory_legacy_origin" in tool.KEEP_MEMORY_TABLES and "decision_memory_legacy_origin" not in tool.PRODUCT_TABLES
-    assert len(tool.PRODUCT_TABLES) == 98 and len(tool.KEEP_TABLES) == 71 and len(tool.MIXED_TABLES) == 3
+    # `0074_legacy_redecisions` (`FORK-L9D`): the key's digest and the provenance of an appended decision are the memory's own: +2 KEEP (71 -> 73).
+    assert not {"decision_memory_legacy_key", "decision_memory_legacy_decision"} & tool.PRODUCT_TABLES
+    assert len(tool.PRODUCT_TABLES) == 98 and len(tool.KEEP_TABLES) == 73 and len(tool.MIXED_TABLES) == 3
     assert tool.PRODUCT_TABLES | tool.KEEP_TABLES | tool.MIXED_TABLES == TABLES
     # the corpus half of KEEP is schema_coverage's own list, not a copy of it
     assert tool.KEEP_NORM_TABLES is EXEMPT_FROM_FINGERPRINT

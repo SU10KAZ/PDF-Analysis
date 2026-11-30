@@ -472,12 +472,17 @@ from sqlalchemy import Engine, text
 #: ``ck_document_section``, ``ck_document_version_classification_section_code`` and
 #: ``ck_document_version_classification_correction_section_code`` are redefined under their own names to admit ``IRD``. Every other
 #: family is byte-identical to the ``0072`` seal.
+#: Resealed 2026-11-30 for ``0074_legacy_redecisions`` (`FORK-L9D`), from this module's own inventory of a throwaway PostgreSQL 17.11 migrated
+#: fresh to ``0074``. Two tables arrive, ``decision_memory_legacy_key`` (3 columns) and ``decision_memory_legacy_decision`` (6): columns
+#: 1956 -> 1965, relations 186 -> 188, constraints 2357 -> 2370 (seven checks, three foreign keys, two primary keys, one unique), indexes
+#: 547 -> 552, triggers 306 -> 309 (the key's immutability, and the forget guard and the guard on INSERT of the appended decision's
+#: provenance). Functions, views, extensions, sequences, policies and the state topology are byte-identical to the ``0073`` seal.
 EXPECTED_INVENTORY: dict[str, tuple[int, str]] = {
-    "columns": (1956, "ad63b4775bd0c2b7d6997c7e07d3dbdcc0c890d62e446494de268806ad9f57a9"),
-    "relations": (186, "5c884e1516b3b3a864bae1be3d5822360800faf1e7bb52331e1b70460ff286ca"),
-    "constraints": (2357, "8fa76ae2418522060986275592384a3a93f177bc9377c8053acfc2a62bc40573"),
-    "indexes": (547, "ad88b318a9a9e32a13f8609b4dce35a4cd8cbabfea285fbd38bd34c6088f3f9f"),
-    "triggers": (306, "1efc6211ed8ecd172ec7b282ca1fdcd1b3678d38020daa11569abc179512d7b4"),
+    "columns": (1965, "7e574190fb21d6cbca0c7bd08e236becefc05321f76223f65d28e23c6b1fc75b"),
+    "relations": (188, "f92e3fc0a8d1ea4ea76460dd0ae3e067eef72cab1bc5f04a4c6e2aeb6ee3a01b"),
+    "constraints": (2370, "f4f396deccec436ad9baa7bd9fcb832bff5d6bc6090ed5ac3f156148960a8132"),
+    "indexes": (552, "786f1be389cbd1915f23d38007723805d94317f333d49fbf3211f1b0d1b00382"),
+    "triggers": (309, "8b9357d9cc624151420319374d86a0ebb93318eb4e45289d1f993bcfb6453abb"),
     "functions": (87, "9a7a27586ae104fd04a562f06fbf0489f0be838a7065c2a35f76a6a4ccb387eb"),
     "views": (7, "5e78d3a1fd6d83febea265c402139aefd89d63afd83c1f38acd71979822d1ef8"),
     "extensions": (1, "81a067095db43b64056597402d99e045d6deba0c83f1a535889dda45ec7fefb1"),

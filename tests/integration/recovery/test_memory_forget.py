@@ -376,6 +376,61 @@ def test_one_case_by_identity_and_everything_by_all(stand: Stand, memory: Memory
     assert count(stand, "decision_memory_case") == 5 and count(stand, "decision_memory_decision") == 6   # the identity side is whole
 
 
+def test_a_forgotten_imported_case_loses_its_provenance_keeps_its_key_and_is_not_loaded_again(
+    stand: Stand, memory: Memory, tmp_path: Path,
+) -> None:
+    """`FORK-L9D` (migration ``0074``): the case of a decision imported from PDF-proverka, with a decision appended by a repeat pass.
+
+    The forget removes the expert's name and words (the provenance of the case and of the appended decision, the decision texts, the
+    content) and leaves the case, its two decisions and the digest of its legacy key. The loader's next pass then writes nothing.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy.orm import Session
+
+    from auditmanager.decision_memory.public import LegacyDecisionFact, LegacyKey, import_legacy_case, legacy_key_digest
+
+    key = LegacyKey(object_id="73a0e59a", document_code="13АВ-РД-МЗ", version_id="v001", item_id="F-001")
+    when = datetime(2026, 9, 2, 12, 0, tzinfo=timezone.utc)
+    (author,) = scalars(stand, "SELECT user_uid FROM app_user WHERE login = :login", login=ADMIN)
+
+    def fact(**over: Any) -> LegacyDecisionFact:
+        values: dict[str, Any] = {
+            "key": key, "import_batch_id": "batch-1", "category": "normative_refs", "section_code": "EOM",
+            "finding_text": "Ссылка на несуществующий ГОСТ", "recommendation_text": None, "legacy_severity": "", "verdict": "rejected",
+            "reason": "ГОСТ существует.", "reviewer": "Кулик А.С.", "decided_at": when, "text_source": "log", "author_user_uid": author,
+        }
+        values.update(over)
+        return LegacyDecisionFact(**values)
+
+    def load(what: LegacyDecisionFact) -> Any:
+        with Session(stand.engine) as session, session.begin():
+            return import_legacy_case(session, what)
+
+    later = fact(verdict="accepted", reason=None, reviewer="Калинина А.", decided_at=when + timedelta(days=30), import_batch_id="batch-2")
+    first = load(fact())
+    assert load(later).outcome == "revised"
+    case = first.case_id
+    code, out, err = plan_and_apply(tool, stand, tmp_path / "imported", ["--case", case])
+    assert code == 0, (out, err)
+
+    for table in ("decision_memory_legacy_origin", "decision_memory_legacy_decision", "decision_memory_content"):
+        assert count(stand, table, "case_id = :c", c=case) == 0, table
+    assert count(stand, "decision_memory_decision_text",
+                 "memory_decision_id IN (SELECT memory_decision_id FROM decision_memory_decision WHERE case_id = :c)", c=case) == 0
+    assert count(stand, "decision_memory_case", "case_id = :c", c=case) == 1
+    assert count(stand, "decision_memory_decision", "case_id = :c", c=case) == 2
+    assert scalars(stand, "SELECT key_sha256 FROM decision_memory_legacy_key WHERE case_id = :c", c=case) == [legacy_key_digest(key)]
+    assert scalars(stand, "SELECT status FROM decision_memory_case_current WHERE case_id = :c", c=case) == ["forgotten"]
+
+    cases = count(stand, "decision_memory_case")
+    for again in (fact(), later, fact(finding_text="Совсем другое замечание")):
+        result = load(again)
+        assert (result.outcome, result.created, result.case_id) == ("forgotten", False, case)
+    assert count(stand, "decision_memory_case") == cases and count(stand, "decision_memory_content", "case_id = :c", c=case) == 0
+    assert count(stand, "decision_memory_decision", "case_id = :c", c=case) == 2
+
+
 # --- a crash after the commit, and the resume --------------------------------------------------------------------------
 
 
