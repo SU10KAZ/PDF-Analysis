@@ -38,7 +38,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-HEAD = "0073_ird_section"
+HEAD = "0074_legacy_redecisions"
 
 #: Every base table of the schema at ``HEAD`` (``relkind`` ``r``, schema ``public``).
 TABLES = frozenset((
@@ -113,6 +113,9 @@ TABLES = frozenset((
     "account_last_project",
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of a case imported from PDF-proverka (KEEP, the content side of a case).
     "decision_memory_legacy_origin",
+    # `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key (KEEP, beside the tombstone) and the provenance of a
+    # decision appended to an imported case (KEEP, the content side of a case).
+    "decision_memory_legacy_key", "decision_memory_legacy_decision",
 ))
 
 #: Views at ``HEAD``. A view carries no rows; it is restored from the dump and checked by name.
@@ -504,6 +507,11 @@ TRIGGERS = (
     # INSERT of `0064` (7), as every content table of a case.
     ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forget_guard", "am_guard_decision_memory_forget", 27),
     ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
+    # `0074_legacy_redecisions` (`FORK-L9D`): the key's digest is never updated or deleted (27); the provenance of an appended decision takes the
+    # guards of every content table of a case.
+    ("decision_memory_legacy_decision", "trg_decision_memory_legacy_decision_forget_guard", "am_guard_decision_memory_forget", 27),
+    ("decision_memory_legacy_decision", "trg_decision_memory_legacy_decision_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
+    ("decision_memory_legacy_key", "trg_decision_memory_legacy_key_immutable", "am_immutable_row", 27),
     ("finding_cross_evidence", "trg_finding_cross_evidence_immutable", "am_immutable_row", 27),
     ("finding_cross_evidence", "trg_finding_cross_evidence_version", "am_check_finding_cross_evidence", 7),
     ("project_parameter_fact", "trg_project_parameter_fact_immutable", "am_immutable_row", 27),
@@ -603,7 +611,10 @@ SEQUENCES = {
 #: unique legacy key: c 1614, f 419, p 171, t 9, u 144 (computed from the migration, then confirmed by
 #: ``tests/integration/recovery/test_schema_coverage.py`` on a throwaway database at ``0072``, 2026-11-27).
 #: `0073_ird_section` (`FORK-L9A-IRD-SECTION`) redefines three checks under their own names and adds none: unchanged.
-CONSTRAINT_COUNTS = {"c": 1614, "f": 419, "p": 171, "t": 9, "u": 144}
+#: `0074_legacy_redecisions` (`FORK-L9D`) adds two tables. The legacy key: two checks, the foreign key to the case, the primary key and the
+#: unique case. The provenance of an appended decision: five checks, two foreign keys and the primary key. c 1621, f 422, p 173, t 9, u 145
+#: (measured on a throwaway database at ``0074``, 2026-11-30).
+CONSTRAINT_COUNTS = {"c": 1621, "f": 422, "p": 173, "t": 9, "u": 145}
 
 #: Indexes in schema ``public`` at ``HEAD`` (primary-key and unique indexes included): 386 at 0041,
 #: plus 40 of 0042 (12 primary keys, 19 unique constraints, eight run indexes, one partial unique
@@ -631,7 +642,9 @@ CONSTRAINT_COUNTS = {"c": 1614, "f": 419, "p": 171, "t": 9, "u": 144}
 #: throwaway database at ``0071``, 2026-11-17).
 #: `0072_decision_memory_imported` adds three (the provenance table's primary key, its unique legacy key and the batch lookup): 547 (confirmed by
 #: ``test_schema_coverage.py`` on a throwaway database at ``0072``, 2026-11-27). `0073_ird_section` adds none.
-INDEX_COUNT = 547
+#: `0074_legacy_redecisions` adds five (the key table's primary key and unique case; the appended decision's primary key, case lookup and batch
+#: lookup): 552 (measured on a throwaway database at ``0074``, 2026-11-30).
+INDEX_COUNT = 552
 
 #: Trigger functions that make a table immutable or append-only (the claim a restore must keep).
 GUARD_FUNCTIONS = frozenset((

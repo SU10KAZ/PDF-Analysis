@@ -187,6 +187,8 @@ EXPECTED_TABLES = {
     "finding_cross_evidence",
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of a case imported from PDF-proverka.
     "decision_memory_legacy_origin",
+    # `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key and the provenance of an appended decision.
+    "decision_memory_legacy_key", "decision_memory_legacy_decision",
     # `0020_norms_search`: the one current norms snapshot and its append-only history.
     "norm_current_snapshot",
     "norm_current_snapshot_event",

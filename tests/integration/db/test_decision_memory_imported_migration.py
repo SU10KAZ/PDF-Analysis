@@ -10,8 +10,9 @@ Each rule is shown by a row that obeys next to a row that does not, with every t
 * **legacy content** has ``stage_id`` ``legacy`` and may lack the profile, the bundle and the recommendation; no other mode may;
 * **the provenance** is content: ``UPDATE`` refused; ``DELETE`` only beside a forget of its case; nothing inserted for a forgotten case; one
   row per legacy key, a missing version counting as one value;
-* **``import_legacy_case``** is idempotent on the key, refuses a different decision under the same key, writes the case, content,
-  provenance, decision and text, and its case is queued by the precedents backfill like any case;
+* **``import_legacy_case``** is idempotent on the key, refuses another finding under the same key, writes the case, content,
+  provenance, decision and text, and its case is queued by the precedents backfill like any case (a later decision of the same finding is
+  `FORK-L9D`'s: `test_legacy_redecisions_migration.py`);
 * **the downgrade is refused while imported data exists**, and only then.
 
 Not run on the host that wrote it (no Docker on 2026-11-27): see the task's report.
@@ -224,10 +225,11 @@ def test_import_legacy_case_is_idempotent_refuses_a_conflict_and_is_queued_by_th
     with Session(at_head) as session, session.begin():
         again = import_legacy_case(session, _fact(admin, import_batch_id="batch-2"))
     assert not again.created and again.case_id == first.case_id
+    # another finding under the key is a conflict, never an overwrite (a later decision of the same finding is `FORK-L9D`'s, and its own test's)
     with Session(at_head) as session, session.begin():
         with pytest.raises(DomainError) as caught:
-            import_legacy_case(session, _fact(admin, verdict="accepted"))
-    assert caught.value.code == ErrorCode.CONFLICT
+            import_legacy_case(session, _fact(admin, finding_text="Совсем другое замечание"))
+    assert caught.value.code == ErrorCode.CONFLICT and caught.value.detail_fields["conflict_reason"] == "legacy_finding_differs"
     with at_head.connect() as connection:
         row = connection.execute(text(
             "SELECT k.origin_source, k.origin_run_id, k.origin_project_uid, k.data_class, k.crop_state, c.provider_mode, c.stage_id, "
@@ -272,8 +274,9 @@ def test_the_downgrade_is_refused_while_imported_data_exists(at_head: Engine, mi
     assert answer.returncode != 0 and "refusing to downgrade 0072_decision_memory_imported" in output, answer.describe()
     with at_head.begin() as connection:
         connection.execute(text("SET LOCAL session_replication_role = replica"))
-        for table in ("decision_memory_decision_text", "decision_memory_decision", "decision_memory_legacy_origin", "decision_memory_content",
-                      "decision_memory_case"):
+        # `0074_legacy_redecisions` keeps the key's digest beside the case; the way down to `0071` passes it
+        for table in ("decision_memory_decision_text", "decision_memory_decision", "decision_memory_legacy_origin", "decision_memory_legacy_key",
+                      "decision_memory_content", "decision_memory_case"):
             column = "memory_decision_id IN (SELECT memory_decision_id FROM decision_memory_decision WHERE case_id = :c)" \
                 if table == "decision_memory_decision_text" else "case_id = :c"
             connection.execute(text(f"DELETE FROM {table} WHERE {column}"), {"c": case_id})

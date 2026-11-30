@@ -1,7 +1,7 @@
 # ADR-0027: Decision memory — the case content is a primary record that outlives its source
 
 - Status: accepted
-- Date: 2026-11-09; revised 2026-11-18 (ADR-OPTIMISE-01); amended 2026-11-27 (imported cases, `R-159l`)
+- Date: 2026-11-09; revised 2026-11-18 (ADR-OPTIMISE-01); amended 2026-11-27 (imported cases, `R-159l`) and 2026-11-30 (repeat pass, `R-159w`)
 - Basis: accepted in the autonomous window 2026-11-09 (phase M1); **revisable by the repository owner** (a dated addendum). The owner was unreachable: every answer in «Answers recorded in this window» is the design's recommendation (`docs/program/DECISION-MEMORY-01.md` section 9). The owner's goal of 2026-11-07 (`docs/program/ROADMAP.md`, «Owner goals of 2026-11-07», items 2 and 3); the polls `R-153q`…`R-153ar` of 2026-11-10 as built into `ADR-0029`.
 - Amends (for the case content only): `ADR-0012` (the similar-case index is a rebuildable projection), owner ruling `R-16` («never a source of truth») and, for what an erase leaves, `R-146o` / `ADR-0022` section 3. · Amended by: `ADR-0029` (refines decisions 2, 3 and 6 and the answers to Q4 and Q8).
 - Related: `ADR-0006`, `ADR-0012`, `ADR-0020`, `ADR-0022`, `ADR-0026`. Design: `docs/program/DECISION-MEMORY-01.md`.
@@ -49,6 +49,15 @@ A case may come from PDF-proverka instead of a product decision: `decision_memor
 - **Unchanged.** Decisions 2, 5 and 6 hold: the erase leaves it, its content is append-only with forget, and the context's boundary is the same.
 - **Revisit trigger.** «Real client data is about to enter the memory (`D-291`)» is met by this addendum.
 
+### Addendum 2026-11-30 — a repeat pass over a changing source (`R-159v`, `R-159w`, `FORK-L9D-LEGACY-REDECISIONS`)
+
+PDF-proverka stays in use while its objects are loaded, so the loader meets a legacy key again and finds what the old system changed. Migration `0074_legacy_redecisions`; no API shape changes.
+- **The key outlives a forget.** `decision_memory_legacy_key` holds the SHA-256 of the legacy key, one row per imported case, append-only and not content: it names no document and no person. The addendum of 2026-11-27 kept the key only in the provenance, which a forget removes; the next pass then loaded the forgotten decision again as a new case. A forgotten imported case now takes nothing.
+- **A finding is its text.** Under a key already imported, the same text is the same finding. Its other attributes (recommendation, proposed severity, category, section, norm strings, page, text source, document) stay as the first import wrote them; a repeat that brings other ones is told so and changes nothing.
+- **A later decision of the same finding is appended.** When the verdict, reason, reviewer or time differ, a new decision row of `origin_kind` `imported` becomes the current one, as a later product decision on the same observation does (decision 5: nothing is updated). Its provenance is `decision_memory_legacy_decision` (KEEP, under the forget guard): the batch, the expert's name (`R-159d`) and the whole reason when it is longer than the decision text holds. The first decision's provenance stays in `decision_memory_legacy_origin`.
+- **Refused, never overwritten.** Another finding under the key is `conflict` (`legacy_finding_differs`); the importer may load it as a case of its own under another key. A decision dated earlier than the case's current one is `conflict` (`legacy_decision_not_later`), because it could not become current.
+- **Unchanged.** Decisions 2, 3, 5 and 6 hold. A withdrawn case still takes a later decision and stays withdrawn.
+
 ## Consequences
 
 - Positive: a table added by the memory is a `KEEP` table; the purge and the erase stop on an unclassified table, which is the forcing function.
@@ -77,3 +86,4 @@ The owner revises any answer in the table (a dated addendum); one of the open qu
 - 2026-11-18 — status statements updated to dev fb6c2203e: `D-390` is closed (the `data_class` setting exists, `scripts/recovery/memory_setting.py`); the hints are delivered by `ADR-0029` (`src/auditmanager/precedents/hints.py`); the export is still not built (no `decision_memory_export` table or export tool in the tree).
 - 2026-11-18 — Alternatives, Verification and Revisit trigger written from the decisions (the original had none).
 - 2026-11-27 — addendum «imported cases» (`R-159l`): a legacy case from PDF-proverka, migration `0072`, contract `1.61.0`.
+- 2026-11-30 — addendum «a repeat pass over a changing source» (`R-159v`, `R-159w`): the key outlives a forget, a later decision is appended; migration `0074`.

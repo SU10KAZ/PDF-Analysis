@@ -39,6 +39,8 @@ SEAL_TABLES = frozenset({
     "decision_memory_pattern", "decision_memory_pattern_status_event",
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case.
     "decision_memory_legacy_origin",
+    # `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key and the provenance of an appended decision.
+    "decision_memory_legacy_key", "decision_memory_legacy_decision",
 })
 PREVIOUS = "0060_run_from_stage"
 CONTENT_TABLES = (

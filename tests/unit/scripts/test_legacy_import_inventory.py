@@ -6,7 +6,9 @@ A small synthetic tree in the old system's layout is used. The cases check:
 - the union of the two decision sources keys a decision by (object, document, version, item);
 - a log entry without a version is resolved to the current version and says so;
 - a numbering drift between the log's text and the latest findings is reported as `different`;
-- nothing outside `--output` is written.
+- nothing outside `--output` is written;
+- a key held by both sources is one event, a re-decision (the later record whole) or two decisions about two findings
+  (`FORK-L9D`, `R-159w`), and no row mixes two events.
 """
 
 from __future__ import annotations
@@ -143,3 +145,131 @@ def test_the_section_list_is_the_contracts() -> None:
     assert inventory.SECTION_CODES == frozenset(
         {"AR", "AI", "KM", "KJ", "OV", "EOM", "VK", "PT", "PB", "SS", "ITP", "GP", "TX", "POS", "PS"})
     assert "IRD" not in inventory.SECTION_CODES and "IRD" in inventory.PENDING_SECTIONS
+
+
+# --- FORK-L9D: one decision from one record --------------------------------------------------------------------------------
+
+REVIEWED = "2026-11-13T12:46:13"  # zone-less: the old server's Moscow time
+LOGGED = "2026-05-06T08:36:15"
+
+
+def relations_tree(base: Path) -> tuple[Path, Path]:
+    """One document whose current version `v002` was re-analysed after the log stopped."""
+    root = base / "objects"
+    obj = root / "214_Alia"
+    write(obj / "object.json", {"object_id": "o214", "display_name": "214. Alia"})
+    doc = obj / "disciplines/AR/documents/AR1"
+    write(doc / "document.json", {"document_code": "AR1", "discipline": "AR", "current_version": "v002"})
+    write(doc / "current_version.txt", "v002")
+    v2 = doc / "versions/v002"
+    write(v2 / "01_input/AR1.pdf", b"%PDF-1.4 ar1 v2")
+    write(v2 / "version.json", {"version_no": 2, "label": "V2"})
+    write(v2 / "03_analysis/latest/03_findings.json", {"findings": [
+        {"id": "F-001", "problem": "Неверифицированная ссылка на свод правил для электромобилей", "norm": "СП 506", "page": 4},
+        {"id": "F-002", "problem": "Расход теплоносителя в таблице нагрузок не сходится", "solution": "Пересчитать"},
+        {"id": "F-003", "problem": "Расход воздуха завес не обоснован", "solution": "Обосновать"},
+        {"id": "F-004", "problem": "Противопожарные пояса показаны только на отдельных отметках", "norm": "СП 2.13130",
+         "page": 39, "severity": "КРИТИЧЕСКОЕ", "category": "fire", "solution": "Показать пояса"},
+        {"id": "F-005", "problem": "Тип лестничных клеток не подтверждён расчётом", "solution": "Подтвердить"},
+        {"id": "F-006", "problem": "Уклоны кровли несогласованы между планом и разрезами"}]})
+    write(v2 / "04_review/expert_review.json", {"reviewer": "Гривапш А. А.", "reviewed_at": "2026-11-13T12:46:27", "decisions": [
+        # the same event as the log's, whose summary is worded differently
+        {"item_id": "F-001", "decision": "rejected", "rejection_reason": "СП действовал", "timestamp": "2026-07-09T13:27:28.721Z"},
+        # the same finding, decided again later, with a reason
+        {"item_id": "F-002", "decision": "rejected", "rejection_reason": "Расход верен", "reviewer": "Калинина А.",
+         "timestamp": "2026-10-27T18:47:41"},
+        # the same finding, decided again later, with no reason of its own
+        {"item_id": "F-003", "decision": "accepted", "rejection_reason": None, "reviewer": "Калинина А.",
+         "timestamp": "2026-10-27T18:47:41"},
+        # another finding under the number, another verdict
+        {"item_id": "F-004", "decision": "rejected", "rejection_reason": "Пояс задан примечанием 5", "reviewer": "Гривапш А. А.",
+         "timestamp": REVIEWED},
+        # another finding under the number, the same verdict, months later
+        {"item_id": "F-005", "decision": "accepted", "rejection_reason": None, "reviewer": "Гривапш А. А.", "timestamp": REVIEWED},
+        # the same finding and verdict, re-affirmed later with a reason
+        {"item_id": "F-006", "decision": "rejected", "rejection_reason": "Уклоны согласованы", "reviewer": "Гривапш А. А.",
+         "timestamp": REVIEWED}]})
+    entry = lambda item, summary, verdict, **more: {
+        "object_id": "o214", "source_project": "AR1", "current_version_id": None, "item_id": item, "item_type": "finding",
+        "summary": summary, "expert_decision": verdict, "expert_date": LOGGED, "expert_reviewer": "su10_registry", **more}
+    log = base / "decisions_log.json"
+    write(log, {"entries": [
+        entry("F-001", "Ссылка на утративший силу свод правил", "rejected", expert_date="2026-07-09T13:27:28.721Z",
+              expert_reviewer="Кульдяев Ф. С.", expert_reason="СП действовал", norm_refs=["СП 506.1311500.2021"], page=4),
+        entry("F-002", "Расход теплоносителя в таблице нагрузок не сходится", "accepted"),
+        entry("F-003", "Расход воздуха завес не обоснован", "rejected", expert_reason="Завесы подобраны по расчёту"),
+        entry("F-004", "Противоречие назначения помещения 1.МОП.7", "accepted"),
+        entry("F-005", "Нормативные требования к звукоизоляции без ссылки", "accepted"),
+        entry("F-006", "Уклоны кровли несогласованы между планом и разрезами", "rejected", expert_reason="↩ перенос"),
+    ]})
+    return root, log
+
+
+def relations(tmp_path: Path) -> tuple[dict[tuple[str, str], dict], dict]:
+    root, log = relations_tree(tmp_path)
+    out = tmp_path / "out"
+    assert inventory.main(["--objects-root", str(root), "--decisions-log", str(log), "--output", str(out)]) == 0
+    rows = [json.loads(line) for line in (out / "decisions.jsonl").read_text(encoding="utf-8").splitlines()]
+    by: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        assert (row["item_id"], row["relation"]) not in by
+        by[(row["item_id"], row["relation"])] = row
+    return by, json.loads((out / "summary.json").read_text())
+
+
+def test_a_reworded_text_with_the_same_verdict_and_time_is_one_event(tmp_path: Path) -> None:
+    by, _ = relations(tmp_path)
+    row = by[("F-001", "one_event")]
+    assert row["sources"] == ["log", "review"] and row["text_check"] == "different"
+    assert row["text"] == "Ссылка на утративший силу свод правил" and row["text_source"] == "log"  # R-159i
+    assert (row["verdict"], row["reason"], row["reviewer"]) == ("rejected", "СП действовал", "Кульдяев Ф. С.")
+    assert row["norm_refs"] == ["СП 506.1311500.2021"] and row["page"] == 4
+    assert row["recommendation"] == ""  # a renumbered item lends nothing
+
+
+def test_a_finding_decided_again_is_the_later_record_whole(tmp_path: Path) -> None:
+    by, summary = relations(tmp_path)
+    with_reason = by[("F-002", "re_decided")]
+    assert (with_reason["verdict"], with_reason["reason"]) == ("rejected", "Расход верен")
+    assert (with_reason["reviewer"], with_reason["decided_at"]) == ("Калинина А.", "2026-10-27T18:47:41")
+    assert with_reason["text_source"] == "log" and with_reason["recommendation"] == "Пересчитать"
+    without_reason = by[("F-003", "re_decided")]
+    assert without_reason["verdict"] == "accepted"
+    assert without_reason["reason"] == "", "the reason of the earlier, opposite decision is not this decision's"
+    assert without_reason["reviewer"] == "Калинина А."
+    assert summary["decisions"]["skipped"]["superseded_in_source"] == 2
+
+
+def test_two_findings_under_one_number_are_two_decisions_each_whole(tmp_path: Path) -> None:
+    by, summary = relations(tmp_path)
+    logged, reviewed = by[("F-004", "split_log")], by[("F-004", "split_review")]
+    assert logged["sources"] == ["log"] and reviewed["sources"] == ["review"]
+    assert (logged["text"], logged["verdict"], logged["reason"]) == ("Противоречие назначения помещения 1.МОП.7", "accepted", "")
+    assert (logged["reviewer"], logged["decided_at"], logged["version_resolution"]) == ("su10_registry", LOGGED, "assumed_current")
+    # the other finding's attributes are not lent to the log's decision
+    assert (logged["norm_refs"], logged["page"], logged["severity"], logged["recommendation"]) == ([], None, "", "")
+    assert reviewed["text"].startswith("Противопожарные пояса") and reviewed["text_source"] == "latest"
+    assert (reviewed["verdict"], reviewed["reason"]) == ("rejected", "Пояс задан примечанием 5")
+    assert (reviewed["reviewer"], reviewed["decided_at"], reviewed["version_resolution"]) == ("Гривапш А. А.", REVIEWED, "exact")
+    assert (reviewed["norm_refs"], reviewed["page"], reviewed["severity"]) == (["СП 2.13130"], 39, "КРИТИЧЕСКОЕ")
+    assert reviewed["recommendation"] == "Показать пояса"
+    # the same verdict months apart is still two findings when the texts differ
+    assert by[("F-005", "split_log")]["text"].startswith("Нормативные требования")
+    assert by[("F-005", "split_review")]["text"].startswith("Тип лестничных клеток")
+    assert summary["decisions"]["skipped"]["split_into_two"] == 2
+    assert summary["decisions"]["by_relation"] == {"one_event": 2, "re_decided": 2, "split_log": 2, "split_review": 2}
+
+
+def test_the_same_finding_and_verdict_re_affirmed_later_stays_one_decision(tmp_path: Path) -> None:
+    by, _ = relations(tmp_path)
+    row = by[("F-006", "one_event")]
+    assert (row["verdict"], row["reason"]) == ("rejected", "Уклоны согласованы")
+    assert (row["reviewer"], row["decided_at"]) == ("su10_registry", LOGGED)
+
+
+def test_relate_reads_a_zone_less_time_as_moscow() -> None:
+    review = {"decision": "rejected", "timestamp": "2026-07-09T16:27:30"}  # Moscow
+    log = {"expert_decision": "rejected", "expert_date": "2026-07-09T13:27:28.721Z", "summary": "Один текст"}
+    assert inventory.relate(review, log, {"text": "Совсем другой текст о другом"}) == "one_event"
+    assert inventory.relate({**review, "timestamp": "2026-07-09T13:27:30"}, log, {"text": "Совсем другой текст о другом"}) == "split"
+    assert inventory.relate({"decision": ""}, log, {"text": "Совсем другой текст о другом"}) == "one_event"

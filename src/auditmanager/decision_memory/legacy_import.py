@@ -6,7 +6,20 @@ The old system's decisions have no observation, finding or run of this product, 
 - content with ``provider_mode`` ``legacy``, ``stage_id`` ``legacy``, no evidence rows and no crops;
 - one decision (``origin_kind`` ``imported``, no ledger event) authored by the service account the caller names (`R-159d`), with the
   expert's reason as its text;
-- the provenance row (``decision_memory_legacy_origin``) whose legacy key makes the write idempotent.
+- the provenance row (``decision_memory_legacy_origin``);
+- the legacy key as a digest (``decision_memory_legacy_key``, migration ``0074``), which makes the write idempotent and, unlike the
+  provenance, outlives a forget.
+
+A repeat pass may meet a key again (`FORK-L9D`, `ADR-0027` addendum 2026-11-30, `R-159v`), and what it brings is one of four things:
+- the same decision: nothing is written;
+- **another decision of the same finding** (the verdict, reason, reviewer or time differ): a decision row is appended and becomes the
+  current one, with its provenance in ``decision_memory_legacy_decision``. Nothing is updated;
+- **another finding** (the text differs): ``conflict`` with ``conflict_reason`` ``legacy_finding_differs``. The caller decides whether it is
+  a case of its own under another key; this module never overwrites;
+- a forgotten case: nothing is written, and the case stays forgotten.
+
+A finding is its text. Its other attributes (recommendation, proposed severity, category, section, norm references, page, text source,
+document) are what the first import wrote; when a repeat brings other ones they are kept and the result says so.
 
 The vectors are not queued here. The precedents backfill (``add_intents_for_new_cases``) takes every case without an intent, an imported one
 included, as it takes a captured one: this context does not import the precedents core (`ADR-0027` decision 6).
@@ -26,6 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from auditmanager.decision_memory.models import COMMENT_MAX_CHARS, CROP_STATE_NONE_AVAILABLE
+from auditmanager.decision_memory.status import KIND_FORGET
 from auditmanager.shared.errors import DomainError, ErrorCode
 from auditmanager.shared.identity import (
     DecisionMemoryCaseId,
@@ -68,12 +82,55 @@ VERDICT_EVENT: Final[dict[str, str]] = {"accepted": "accept", "rejected": "rejec
 
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
 _LOCK_PREFIX: Final[str] = "decision_memory_legacy_key:"
+#: ``conflict_reason`` of the two refusals a repeat pass can meet (`FORK-L9D`).
+CONFLICT_FINDING_DIFFERS: Final[str] = "legacy_finding_differs"
+CONFLICT_DECISION_NOT_LATER: Final[str] = "legacy_decision_not_later"
+
+#: :attr:`LegacyImportResult.outcome`.
+OUTCOME_CREATED: Final[str] = "created"
+OUTCOME_UNCHANGED: Final[str] = "unchanged"
+OUTCOME_REVISED: Final[str] = "revised"
+OUTCOME_FORGOTTEN: Final[str] = "forgotten"
+
 _FIND = text(
     """
-    SELECT k.case_id, k.content_sha256 FROM decision_memory_legacy_origin o
-      JOIN decision_memory_case k ON k.case_id = o.case_id
-     WHERE o.source_system = :source_system AND o.legacy_object_id = :object_id AND o.legacy_document_code = :document_code
-       AND o.legacy_version_id IS NOT DISTINCT FROM :version_id AND o.legacy_item_id = :item_id
+    SELECT y.case_id,
+           (SELECT e.kind FROM decision_memory_status_event e WHERE e.case_id = y.case_id
+             ORDER BY e.created_at DESC, e.status_event_id DESC LIMIT 1) AS last_status
+      FROM decision_memory_legacy_key y
+     WHERE y.key_sha256 = :key_sha256
+    """
+)
+_STORED_FINDING = text(
+    """
+    SELECT c.finding_text, c.recommendation_text, c.proposed_severity, k.category, k.section_code,
+           k.origin_project_uid, k.origin_document_uid, k.origin_version_uid, o.legacy_norm_refs, o.legacy_page, o.text_source
+      FROM decision_memory_case k
+      JOIN decision_memory_content c ON c.case_id = k.case_id
+      JOIN decision_memory_legacy_origin o ON o.case_id = k.case_id
+     WHERE k.case_id = :case_id
+     ORDER BY c.revision DESC LIMIT 1
+    """
+)
+# The order is that of ``decision_memory_case_current`` (migration ``0061``): the row this reads is the case's current decision.
+_CURRENT_DECISION = text(
+    """
+    SELECT d.memory_decision_id, d.verdict, d.decided_at, t.comment,
+           CASE WHEN r.memory_decision_id IS NULL THEN o.legacy_reviewer ELSE r.legacy_reviewer END AS reviewer,
+           CASE WHEN r.memory_decision_id IS NULL THEN o.full_reason ELSE r.full_reason END AS full_reason
+      FROM decision_memory_decision d
+      JOIN decision_memory_legacy_origin o ON o.case_id = d.case_id
+      LEFT JOIN decision_memory_decision_text t ON t.memory_decision_id = d.memory_decision_id
+      LEFT JOIN decision_memory_legacy_decision r ON r.memory_decision_id = d.memory_decision_id
+     WHERE d.case_id = :case_id
+     ORDER BY d.decided_at DESC, d.memory_decision_id DESC LIMIT 1
+    """
+)
+_INSERT_KEY = text("INSERT INTO decision_memory_legacy_key (key_sha256, case_id) VALUES (:key_sha256, :case_id)")
+_INSERT_LEGACY_DECISION = text(
+    """
+    INSERT INTO decision_memory_legacy_decision (memory_decision_id, case_id, import_batch_id, legacy_reviewer, full_reason)
+    VALUES (:memory_decision_id, :case_id, :import_batch_id, :reviewer, :full_reason)
     """
 )
 _INSERT_CASE = text(
@@ -252,9 +309,15 @@ class LegacyDecisionFact:
 
 @dataclass(frozen=True, slots=True)
 class LegacyImportResult:
+    """What one import did. ``created`` is true only for a new case; ``outcome`` says which of the four things happened."""
+
     case_id: str
     created: bool
+    #: The decision this call wrote: the first one of a new case or the one appended to an existing case. ``None`` when nothing was written.
     memory_decision_id: str | None = field(default=None)
+    outcome: str = OUTCOME_CREATED
+    #: The finding's text is the stored one, but another attribute of the fact differs from what the first import wrote. It was kept.
+    attributes_differ: bool = False
 
 
 def legacy_digest(fact: LegacyDecisionFact) -> str:
@@ -279,24 +342,59 @@ def legacy_digest(fact: LegacyDecisionFact) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def import_legacy_case(session: Session, fact: LegacyDecisionFact) -> LegacyImportResult:
-    """Write one imported case, idempotently on its legacy key.
+def legacy_key_digest(key: LegacyKey) -> str:
+    """SHA-256 of a legacy key in its canonical form: equal for equal keys, different otherwise. Migration ``0074`` computes the same in SQL."""
+    def part(value: str) -> str:
+        return f"{len(value)}:{value}"
 
-    A repeat of the same decision returns the existing case and writes nothing. A different decision under a key already imported is a
-    ``conflict``, never an overwrite. Forgetting an imported case leaves its case and decision rows, so a repeat after a forget also returns
-    the existing case and writes nothing.
+    canonical = "|".join((key.source_system, part(key.object_id), part(key.document_code),
+                          "-" if key.version_id is None else part(key.version_id), part(key.item_id)))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _attributes_differ(stored: dict[str, object], fact: LegacyDecisionFact) -> bool:
+    document = fact.document
+    return (
+        stored["recommendation_text"], stored["proposed_severity"], stored["category"], stored["section_code"],
+        tuple(stored["legacy_norm_refs"] or ()), stored["legacy_page"], stored["text_source"],  # type: ignore[arg-type]
+        stored["origin_project_uid"], stored["origin_document_uid"], stored["origin_version_uid"],
+    ) != (
+        fact.recommendation_text, fact.severity, fact.category_code, fact.section_code, tuple(fact.norm_refs), fact.page, fact.text_source,
+        None if document is None else document.project_uid, None if document is None else document.document_uid,
+        None if document is None else document.version_uid,
+    )
+
+
+def _insert_decision(session: Session, case_id: str, fact: LegacyDecisionFact) -> str:
+    memory_decision_id = DecisionMemoryDecisionId.new().value
+    session.execute(_INSERT_DECISION, {
+        "memory_decision_id": memory_decision_id, "case_id": case_id, "event_type": VERDICT_EVENT[fact.verdict],
+        "verdict": fact.verdict, "severity": fact.severity if fact.verdict == "accepted" else None,
+        "author_user_uid": fact.author_user_uid, "decided_at": fact.decided_at,
+    })
+    session.execute(_INSERT_DECISION_TEXT, {"memory_decision_id": memory_decision_id, "comment": fact.comment})
+    return memory_decision_id
+
+
+def import_legacy_case(session: Session, fact: LegacyDecisionFact) -> LegacyImportResult:
+    """Write one decision of the old system, idempotently on its legacy key.
+
+    A new key creates the case. Under a key already imported: the same decision writes nothing; another decision of the same finding is
+    appended and becomes current; another finding is a ``conflict`` (``legacy_finding_differs``), never an overwrite; a forgotten case
+    takes nothing. A decision that could not become current, because its time is earlier than the current decision's, is a ``conflict``
+    (``legacy_decision_not_later``).
     """
     key = fact.key
     params = {"source_system": key.source_system, "object_id": key.object_id, "document_code": key.document_code,
               "version_id": key.version_id, "item_id": key.item_id}
     session.execute(_LOCK, {"key": _LOCK_PREFIX + json.dumps(list(params.values()), ensure_ascii=False)})
-    digest = legacy_digest(fact)
-    found = session.execute(_FIND, params).mappings().first()
+    key_sha256 = legacy_key_digest(key)
+    found = session.execute(_FIND, {"key_sha256": key_sha256}).mappings().first()
     if found is not None:
-        if found["content_sha256"] != digest:
-            raise DomainError(ErrorCode.CONFLICT,
-                              message="a different decision was already imported under this legacy key; it is never overwritten")
-        return LegacyImportResult(case_id=str(found["case_id"]), created=False)
+        case_id = str(found["case_id"])
+        if found["last_status"] == KIND_FORGET:
+            return LegacyImportResult(case_id=case_id, created=False, outcome=OUTCOME_FORGOTTEN)
+        return _repeat(session, case_id, fact)
 
     case_id = DecisionMemoryCaseId.new().value
     document = fact.document
@@ -309,8 +407,9 @@ def import_legacy_case(session: Session, fact: LegacyDecisionFact) -> LegacyImpo
         "section_code": fact.section_code,
         "crop_state": CROP_STATE_NONE_AVAILABLE,
         "capture_version": CAPTURE_VERSION_LEGACY,
-        "content_sha256": digest,
+        "content_sha256": legacy_digest(fact),
     })
+    session.execute(_INSERT_KEY, {"key_sha256": key_sha256, "case_id": case_id})
     session.execute(_INSERT_CONTENT, {
         "case_id": case_id, "finding_text": fact.finding_text, "recommendation_text": fact.recommendation_text,
         "proposed_severity": fact.severity, "stage_id": STAGE_LEGACY, "provider_mode": PROVIDER_MODE_LEGACY,
@@ -319,11 +418,39 @@ def import_legacy_case(session: Session, fact: LegacyDecisionFact) -> LegacyImpo
         "case_id": case_id, **params, "import_batch_id": fact.import_batch_id, "reviewer": fact.reviewer,
         "norm_refs": list(fact.norm_refs), "page": fact.page, "text_source": fact.text_source, "full_reason": fact.full_reason,
     })
-    memory_decision_id = DecisionMemoryDecisionId.new().value
-    session.execute(_INSERT_DECISION, {
-        "memory_decision_id": memory_decision_id, "case_id": case_id, "event_type": VERDICT_EVENT[fact.verdict],
-        "verdict": fact.verdict, "severity": fact.severity if fact.verdict == "accepted" else None,
-        "author_user_uid": fact.author_user_uid, "decided_at": fact.decided_at,
-    })
-    session.execute(_INSERT_DECISION_TEXT, {"memory_decision_id": memory_decision_id, "comment": fact.comment})
+    memory_decision_id = _insert_decision(session, case_id, fact)
     return LegacyImportResult(case_id=case_id, created=True, memory_decision_id=memory_decision_id)
+
+
+def _repeat(session: Session, case_id: str, fact: LegacyDecisionFact) -> LegacyImportResult:
+    """The fact against the case its key already names: the same decision, a later one of the same finding, or another finding."""
+    stored = session.execute(_STORED_FINDING, {"case_id": case_id}).mappings().first()
+    current = session.execute(_CURRENT_DECISION, {"case_id": case_id}).mappings().first()
+    if stored is None or current is None:
+        # A key whose case has no content and no forget event: a state no write path of this module leaves. Refuse instead of guessing.
+        raise DomainError(ErrorCode.CONFLICT, message="the imported case under this legacy key holds no content to compare with")
+    if stored["finding_text"] != fact.finding_text:
+        raise DomainError(
+            ErrorCode.CONFLICT, message="another finding was already imported under this legacy key; it is never overwritten",
+            conflict_reason=CONFLICT_FINDING_DIFFERS,
+        )
+    differ = _attributes_differ(dict(stored), fact)
+    stored_reason = current["full_reason"] if current["full_reason"] is not None else current["comment"]
+    fact_reason = fact.full_reason if fact.full_reason is not None else fact.comment
+    same_decision = (current["verdict"], stored_reason, current["reviewer"], current["decided_at"]) == (
+        fact.verdict, fact_reason, fact.reviewer, fact.decided_at)
+    if same_decision:
+        return LegacyImportResult(case_id=case_id, created=False, outcome=OUTCOME_UNCHANGED, attributes_differ=differ)
+    if fact.decided_at < current["decided_at"]:
+        raise DomainError(
+            ErrorCode.CONFLICT,
+            message="the old system's decision is dated earlier than the case's current one, so it could not become current",
+            conflict_reason=CONFLICT_DECISION_NOT_LATER,
+        )
+    memory_decision_id = _insert_decision(session, case_id, fact)
+    session.execute(_INSERT_LEGACY_DECISION, {
+        "memory_decision_id": memory_decision_id, "case_id": case_id, "import_batch_id": fact.import_batch_id,
+        "reviewer": fact.reviewer, "full_reason": fact.full_reason,
+    })
+    return LegacyImportResult(case_id=case_id, created=False, memory_decision_id=memory_decision_id, outcome=OUTCOME_REVISED,
+                              attributes_differ=differ)

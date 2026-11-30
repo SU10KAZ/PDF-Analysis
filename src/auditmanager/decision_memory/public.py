@@ -46,6 +46,8 @@ from auditmanager.decision_memory.models import (
 )
 from auditmanager.decision_memory.legacy_import import (
     CAPTURE_VERSION_LEGACY,
+    CONFLICT_DECISION_NOT_LATER,
+    CONFLICT_FINDING_DIFFERS,
     ORIGIN_SOURCE_LEGACY_IMPORT,
     ORIGIN_SOURCE_PRODUCT,
     ORIGIN_SOURCES,
@@ -58,6 +60,7 @@ from auditmanager.decision_memory.legacy_import import (
     LegacyKey,
     import_legacy_case,
     legacy_digest,
+    legacy_key_digest,
 )
 from auditmanager.decision_memory.reads import (
     MAX_PAGE,
@@ -119,6 +122,8 @@ __all__ = [
     "CROP_STATE_NONE_AVAILABLE",
     "CROP_STATE_REFERENCED",
     "CONFLICT_CASE_FORGOTTEN",
+    "CONFLICT_DECISION_NOT_LATER",
+    "CONFLICT_FINDING_DIFFERS",
     "DATA_CLASSES",
     "DESCRIPTION_MAX_CHARS",
     "KIND_FORGET",
@@ -171,6 +176,7 @@ __all__ = [
     "content_digest",
     "import_legacy_case",
     "legacy_digest",
+    "legacy_key_digest",
     "next_status",
     "restore_case",
     "select_block_crops",

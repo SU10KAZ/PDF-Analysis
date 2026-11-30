@@ -7,7 +7,9 @@ id per test keeps a repeated run from meeting an earlier one. The cases:
 * the first load creates the object, both versions of one document, the stage document and the decisions;
 * a repeat creates nothing and reports everything as already present;
 * a PDF already loaded into the object is skipped, not loaded twice;
-* a decision on a version without a PDF enters memory with no document, and one on a loaded version is linked to it.
+* a decision on a version without a PDF enters memory with no document, and one on a loaded version is linked to it;
+* the old system changes after the load, and the repeat brings the difference over (`FORK-L9D`): a decision made since, a decision
+  that changed, and another finding under a loaded number. A third pass changes nothing.
 """
 
 from __future__ import annotations
@@ -131,3 +133,61 @@ def test_load_repeat_duplicate_and_decisions(tmp_path: Path) -> None:
             ("F-001", "legacy_import", True, "AR", "real", "rejected", "imported", True, "Кулик А.С."),
             ("F-002", "legacy_import", False, "OV", "real", "accepted", "imported", True, None),
         ]
+
+
+def test_a_repeat_brings_over_what_the_old_system_changed(tmp_path: Path) -> None:
+    from auditmanager.shared.db.config import DatabaseSettings, parse_database_url
+    from auditmanager.shared.db.engine import create_database_engine
+
+    object_id = f"t{uuid.uuid4().hex[:12]}"
+    first = load.apply_plan(plan(tmp_path, object_id), admin_login="admin", batch_id=f"it-{object_id}-1")
+    assert first["decisions"] == {"imported": 2, "with_document": 1, "without_document": 1} and first["refusals"] == []
+
+    # PDF-proverka goes on working. АР-1 v002 is analysed again, so its numbers now name other findings, and reviewed; the expert decides
+    # ОВ-1's F-002 again.
+    obj = tmp_path / "objects/900_Test"
+    ar = obj / "disciplines/AR/documents/АР-1/versions/v002"
+    write(ar / "03_analysis/latest/03_findings.json", {"findings": [
+        {"id": "F-001", "problem": "Ширина пути эвакуации меньше нормы", "solution": "Увеличить ширину", "norm": "СП 1.13130", "page": 7},
+        {"id": "F-003", "problem": "Нет экспликации помещений", "solution": "Добавить экспликацию"}]})
+    write(ar / "04_review/expert_review.json", {"reviewer": "Гривапш А. А.", "reviewed_at": "2026-11-13T12:46:27", "decisions": [
+        {"item_id": "F-001", "item_type": "finding", "decision": "accepted", "rejection_reason": None, "timestamp": "2026-11-13T12:46:13"},
+        {"item_id": "F-003", "item_type": "finding", "decision": "rejected", "rejection_reason": "Экспликация на листе 2",
+         "timestamp": "2026-11-13T12:46:20"}]})
+    write(obj / "disciplines/OV/documents/ОВ-1/versions/v001/04_review/expert_review.json", {"reviewer": "Калинина А.", "decisions": [
+        {"item_id": "F-002", "item_type": "finding", "decision": "rejected", "rejection_reason": "Расчёт приложен",
+         "timestamp": "2026-10-27T18:47:41"}]})
+
+    root, log = obj.parent, tmp_path / "decisions_log.json"
+    versions, objects = inv.inventory_versions(root, verify=False)
+    decisions, _ = inv.inventory_decisions(root, log, versions, objects)
+    changed = load.build_plan("900_Test", versions, decisions)
+    assert load.plan_summary(changed)["decision_relations"] == {"split_log": 1, "split_review": 1, "re_decided": 1, "single": 1}
+
+    second = load.apply_plan(changed, admin_login="admin", batch_id=f"it-{object_id}-2")
+    assert second["refusals"] == []
+    assert second["decisions"] == {"already_present": 1, "imported": 2, "revised": 1, "separate_finding": 1,
+                                   "with_document": 3, "without_document": 1}
+    third = load.apply_plan(changed, admin_login="admin", batch_id=f"it-{object_id}-3")
+    assert third["refusals"] == []
+    assert third["decisions"] == {"already_present": 4, "separate_finding": 1, "with_document": 3, "without_document": 1}
+
+    separate = load.separate_item_id("F-001", "Ширина пути эвакуации меньше нормы")
+    assert separate is not None and separate.startswith("F-001~") and len(separate) == len("F-001~") + 16
+    engine = create_database_engine(DatabaseSettings(url=parse_database_url(os.environ["DATABASE_URL"])))
+    with engine.connect() as connection:
+        cases = connection.execute(text(
+            "SELECT o.legacy_item_id, k.finding_text, v.current_verdict, v.decision_count, o.legacy_reviewer, o.import_batch_id "
+            "FROM decision_memory_legacy_origin o JOIN decision_memory_content k USING (case_id) "
+            "JOIN decision_memory_case_current v USING (case_id) WHERE o.legacy_object_id = :o ORDER BY 1"), {"o": object_id}).all()
+        appended = connection.execute(text(
+            "SELECT o.legacy_item_id, r.legacy_reviewer, r.import_batch_id, t.comment FROM decision_memory_legacy_decision r "
+            "JOIN decision_memory_legacy_origin o USING (case_id) JOIN decision_memory_decision_text t USING (memory_decision_id) "
+            "WHERE o.legacy_object_id = :o"), {"o": object_id}).all()
+    assert [tuple(row) for row in cases] == [
+        ("F-001", "Не указан класс огнестойкости", "rejected", 1, "Кулик А.С.", f"it-{object_id}-1"),      # the log's decision, untouched
+        (separate, "Ширина пути эвакуации меньше нормы", "accepted", 1, "Гривапш А. А.", f"it-{object_id}-2"),  # the other finding
+        ("F-002", "Нет расчёта воздухообмена", "rejected", 2, None, f"it-{object_id}-1"),                 # decided again
+        ("F-003", "Нет экспликации помещений", "rejected", 1, "Гривапш А. А.", f"it-{object_id}-2"),         # decided since
+    ]
+    assert [tuple(row) for row in appended] == [("F-002", "Калинина А.", f"it-{object_id}-2", "Расчёт приложен")]

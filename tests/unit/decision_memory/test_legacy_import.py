@@ -133,6 +133,21 @@ def test_the_import_batch_and_the_author_are_not_part_of_what_the_case_holds():
     assert legacy_digest(replace(fact(), author_user_uid="usr_01JC0000000000000000000001")) == legacy_digest(fact())
 
 
+def test_the_key_digest_is_equal_for_equal_keys_and_moves_with_every_part():
+    """`FORK-L9D`: the digest migration ``0074`` computes in SQL. The pinned value holds the two forms together."""
+    from auditmanager.decision_memory.legacy_import import legacy_key_digest
+
+    key = LegacyKey(object_id="73a0e59a", document_code="13АВ-РД-МЗ", version_id="v001", item_id="F-001")
+    assert legacy_key_digest(key) == "a518f773e734b87b8833f3d0b9e800e0480c4bcdc54d5d454082354b64b6fd53"
+    assert legacy_key_digest(replace(key)) == legacy_key_digest(key)
+    others = (replace(key, object_id="73a0e59b"), replace(key, document_code="13АВ-РД-М3"), replace(key, version_id="v002"),
+              replace(key, version_id=None), replace(key, item_id="F-002"),
+              # the parts are length-prefixed, so characters cannot move between two of them
+              replace(key, document_code="13АВ-РД-МЗ|4:v001", version_id=None), replace(key, object_id="73a0e59a1", document_code="3АВ-РД-МЗ"))
+    digests = {legacy_key_digest(other) for other in others}
+    assert len(digests) == len(others) and legacy_key_digest(key) not in digests
+
+
 def test_the_public_surface_exports_the_write_path():
     for name in ("import_legacy_case", "LegacyDecisionFact", "LegacyKey", "ImportedDocument", "ORIGIN_SOURCES"):
         assert name in public.__all__ and hasattr(public, name)

@@ -2503,6 +2503,6 @@
     "api_codes": 27,
     "stored_vocabulary": 25
   },
-  "migration_head": "0073_ird_section",
+  "migration_head": "0074_legacy_redecisions",
   "contract_version": "1.62.0"
 }

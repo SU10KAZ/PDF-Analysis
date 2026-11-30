@@ -1,83 +1,100 @@
 # FORK-L9D-LEGACY-REDECISIONS — a repeat pass brings over what PDF-proverka changed
 
-Status: **approved 2026-11-30 (`R-159v`, `R-159w`); in work.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
+Status: **approved 2026-11-30 (`R-159v`, `R-159w`); built, not released.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
 
 ## Outcome
-- A decision of PDF-proverka is one event from one source. The inventory no longer builds a decision out of two.
+- A decision of PDF-proverka is one event from one record. The inventory no longer builds a decision out of two.
 - A repeat pass of the loader brings over a decision the old system changed after its load: the case gets the later decision beside the earlier one. Nothing is overwritten.
 - Another finding shown under an already-loaded number becomes its own case.
-- Object 213, loaded on 2026-11-30 under the earlier rule, is corrected by an ordinary repeat pass.
+- A decision the operator has forgotten is not loaded again.
+- Object 213, loaded on 2026-11-30 under the earlier rule, is corrected by an ordinary repeat pass (4 decisions).
 
 ## Facts that shape it (measured 2026-11-30, read-only)
-- **The decision log stopped on 2026-10-02 15:23** (28,413 entries, the file's own time). The review files (`04_review/expert_review.json`, 47,556 decisions) are written to this day. For a key both hold, the log is the state on or before 2 October and the review file is the live state.
-- **The merge of `inventory.py` takes the verdict and the reason from the review item, and the text, the time and the reviewer from the log entry.** For keys held by both sources:
+- **The decision log stopped on 2026-10-02 15:23** (28,413 entries). The review files (`04_review/expert_review.json`, 47,556 decisions) are written to this day. For a key both hold, the log is the state on or before 2 October and the review file is the live state.
+- **The merge of `inventory.py` took the verdict and the reason from the review item, and the text, the time and the reviewer from the log entry.** For keys held by both, by the rule now built (`inventory.relate`):
 
   | Relation of the two records | 213 | 214 | 256 | 297 | 314 |
   | --- | --- | --- | --- | --- | --- |
-  | Same verdict, times within 2 minutes: one event | 1,559 | 6,489 | 9,561 | 4,004 | 2,509 |
-  | Same verdict, times apart (a carry-over or a re-affirmation) | 2 | 411 | 33 | 70 | 40 |
-  | Same finding text, **different verdicts**; the review is the later one every time | 4 | 49 | 6 | 0 | 1 |
-  | **Different finding texts** (the number drifted): two findings merged into one row | 2 | 1,184 | 36 | 0 | 0 |
-  | of these, with different verdicts | 0 | 205 | 7 | 0 | 0 |
+  | One event: the same verdict, and the same finding or times within 2 minutes | 1,563 | 6,930 | 9,594 | 4,074 | 2,549 |
+  | Decided again: the same finding, another verdict; the review is the later one every time | 4 | 49 | 6 | 0 | 1 |
+  | **Two findings under one number:** different texts and different events | 0 | 1,154 | 36 | 0 | 0 |
+  | of these, the old rule gave the log's text a verdict the log did not hold | 0 | 175 | 7 | 0 | 0 |
 
-- **A drifted row is a chimera.** Example, `13АВ-РД-АР1.1-К1` `F-004`: the log holds «Противоречие назначения помещения 1.МОП.7…», accepted on 2026-05-06, with no version named. The review of `v002` (2026-11-13, after the re-analysis of 2026-11-11) rejects its `F-004`, which is a finding about fire belts. The merged row is the May text with the November rejection and its reason. `R-159i` settled whose text such a row takes; the verdict and the reason were not asked about and were taken from the other record.
-  - 1,134 of the 1,184 in 214 are log entries without a version, attached to the current version by assumption.
-- **On the real stack (213):** 2 drifted rows (verdicts equal; the reason shown belongs to the other finding) and 4 rows with the later verdict but the earlier time and reviewer. No row of 213 carries a verdict that contradicts its text.
-- **Changes in four days** (inventories of 2026-11-26 and 2026-11-30): 238 new decisions; in 214 the reason of 98, the verdict of 18 and the reviewer and time of 2 changed under an existing key. Part are real re-decisions (an expert replacing an auto-carried decision by their own), part are the drift above appearing when a review file is written.
-- **The memory's model already has the shape.** Every memory table is append-only. A case may hold several decisions; `decision_memory_case_current` shows the latest by `decided_at`, then by id. `import_legacy_case` today refuses any difference under a loaded key as `conflict`.
+- **A drifted row was a chimera.** Example, `13АВ-РД-АР1.1-К1` `F-004`: the log holds «Противоречие назначения помещения 1.МОП.7…», accepted on 2026-05-06, with no version named. The review of `v002` (2026-11-13, after the re-analysis of 2026-11-11) rejects its `F-004`, a finding about fire belts. The merged row was the May text with the November rejection and its reason. `R-159i` settled whose text such a row takes; the verdict and the reason were not asked about and were taken from the other record.
+- **A different text alone is not a different finding.** 213 has 2 keys whose texts differ by wording only: the log entry and the review item carry the same verdict, the same reason and the same time to the millisecond. They are one event and stay one row.
+- **Corrections of what was first reported to the owner on 2026-11-30:**
+  - 213 holds 4 imprecise decisions, not 6. The 2 «merged» ones are the reworded pair above and are correct as loaded.
+  - 214 has 1,154 numbers that hold two findings, not 1,184, and 175 contradicted verdicts, not 205. The 30 are review items without a verdict yet, where the log decides alone.
+- **On the real stack (213):** 4 decisions have the later verdict and reason with the earlier time and reviewer (`su10_registry`, 2026-05-30, instead of Калинина А., 2026-10-27). No decision of 213 carries a verdict that contradicts its text.
+- **Changes in four days** (inventories of 2026-11-26 and 2026-11-30): 238 new decisions; in 214 the reason of 98, the verdict of 18 and the reviewer and time of 2 changed under an existing key.
+- **A forget did not hold against a repeat** (found while building, shown on a throwaway database). `0072` kept the legacy key only in the provenance row, which a forget removes; the next pass found no key and created the case again. The docstring of `import_legacy_case` said the opposite.
+- **The memory's model already has the shape.** Every memory table is append-only. A case may hold several decisions; `decision_memory_case_current` shows the latest by `decided_at`, then by id.
 
-## Shape
-### Part 1 — the loader reads one decision from one source (`scripts/legacy_import/`, no product change)
-For a key held by both the log and a review file:
-- **One event** (same verdict): as today. The log gives the text, the time and the reviewer (the original decision); the review gives the reason when it has one.
-- **Re-decided** (same finding, different verdicts): the later record whole. The verdict, reason, reviewer and time come from the review item; the text stays the log's (`R-159i`). The earlier log decision is counted as `superseded_in_source` and not loaded.
-- **Drifted** (different finding texts): two rows.
-  - the log's decision whole (text, verdict, reason, reviewer, time), under the key as today;
-  - the review's decision whole, with the text of the latest analysis under that number.
-- A log entry without a version keeps today's attachment to the current version.
-- The plan and the report count each of the three.
+## What was built
+### Part 1 — the loader reads one decision from one record (`scripts/legacy_import/inventory.py`)
+For a key held by both the log and a review file (`relate`):
+- **One event** (the same verdict, and the same finding or times within two minutes): as before. The log gives the text, time and reviewer; the review gives the reason when it has one.
+- **Decided again** (the same finding, another verdict): the later record whole: verdict, reason, reviewer and time. The text stays the log's (`R-159i`). The reason of the earlier, opposite decision is never lent. The earlier decision is counted `superseded_in_source` and not loaded.
+- **Two findings** (different texts and different events): two rows, each whole. `split_log` is the log's decision with the log's text. `split_review` is the review's decision with the text and attributes of the latest analysis under that number.
+- The latest analysis lends its norm references and page only where its text agrees with the log's (it lent them unconditionally before).
+- A zone-less time is Moscow time, as in the loader.
+- Every row carries its `relation`; the plan and the summary count them.
 
-### Part 2 — the memory takes a later decision of the same finding (product, migration `0074`)
+Real data by the new rule: 50,669 decisions (49,479 before; the 1,190 more are the second halves of the split numbers). Against the old rule, the only rows of 213 that change are the 4 decided again.
+
+### Part 2 — the memory takes a later decision of the same finding (migration `0074_legacy_redecisions`)
 `decision_memory.public.import_legacy_case`, under a key already loaded:
-- **the same fact:** nothing is written (as today);
-- **the same finding, another decision** (verdict, reason, reviewer or time): a new decision row of `origin_kind` `imported` and its text are appended to the case, and it becomes the current one. Its provenance (the expert's name of `R-159d`, the whole reason when longer than 4,000 characters, the batch, the fact's digest) goes to a new table `decision_memory_legacy_decision`, one row per appended decision, KEEP under the forget guard like `decision_memory_legacy_origin`. A decision whose time is earlier than the case's current one is refused and reported: it could not become current;
-- **another finding** (text, recommendation, proposed severity, category, section, norm references, page, text source or document differ): `conflict` with `conflict_reason: legacy_finding_differs`, as today never an overwrite;
-- a forgotten case accepts nothing, as today.
+- **the same decision:** nothing is written (`unchanged`);
+- **the same finding, another decision** (verdict, reason, reviewer or time): a decision row of `origin_kind` `imported` and its text are appended and become current (`revised`). Its provenance goes to `decision_memory_legacy_decision`: the batch, the expert's name (`R-159d`) and the whole reason when longer than 4,000 characters. An equal time is won by the appended decision;
+- **a decision dated earlier than the current one:** `conflict` (`legacy_decision_not_later`); it could not become current;
+- **another finding** (the text differs): `conflict` (`legacy_finding_differs`), never an overwrite;
+- **a forgotten case:** nothing is written (`forgotten`).
 
-The loader, on `legacy_finding_differs`, loads the fact as its own case under the key «number ~ hash of the finding», derived from the old data alone. A repeat finds it there. This is what loads the second row of a drifted pair, and what a later re-analysis of a loaded version needs.
+A finding is its text. Its other attributes (recommendation, proposed severity, category, section, norm references, page, text source, document) stay as first written; a repeat that brings other ones gets `attributes_differ` and changes nothing.
 
-Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `refused`.
+`decision_memory_legacy_key` holds the SHA-256 of the legacy key, one row per imported case, append-only, and is what the write path now looks a key up by. A forget leaves it, so a forgotten decision stays forgotten. The migration gives every existing imported case its key.
+
+The loader (`load.py`), on `legacy_finding_differs`, loads the fact as its own case under the item id «number~first 16 hex of the SHA-256 of the finding's text». It is derived from the old data alone, so a repeat finds it. This loads the `split_review` row of a drifted number, and a finding that a later re-analysis puts under a loaded number.
+
+Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `attributes_kept`, `forgotten`, `refused`.
 
 ### What stays
 - No case, decision or provenance row is updated or deleted. A forget stays the operator's tool.
-- No API shape changes: a case already lists its decisions. The contract version does not move unless a reader needs the new provenance; none does.
+- No API shape changes and the contract version does not move: a case already lists its decisions.
 - The author stays the service account «Импорт из старой системы» (`R-159d`).
 
 ## Paths
-- `scripts/legacy_import/{inventory,load}.py`, their unit and integration tests.
-- `src/auditmanager/decision_memory/{legacy_import,public}.py`.
-- `db/migrations/versions/…_0074_decision_memory_legacy_decision.py` and the places that enumerate memory tables, as `0072` did for `decision_memory_legacy_origin`: the schema shape and invariant inventories, `apply-grants.sh` and the grant classification, `memory_forget.py`, `product_purge.py`, `schema_coverage.py`, `docs/program/P02_SEAMS.md`.
-- `docs/architecture/adr/ADR-0027-decision-memory.md` (a dated addendum), `docs/program/OWNER_RULINGS_2026-09-17.md` (the ruling), this file.
+- `scripts/legacy_import/{inventory,load}.py`; `tests/unit/scripts/test_legacy_import_inventory.py`, `tests/integration/legacy_import/test_loader.py`.
+- `src/auditmanager/decision_memory/{legacy_import,public}.py`; `tests/unit/decision_memory/test_legacy_import.py`.
+- `db/migrations/versions/20261130_0074_legacy_redecisions.py`; `tests/integration/db/test_legacy_redecisions_migration.py`.
+- The places that enumerate memory tables, as `0072` did: `scripts/recovery/{schema_coverage,grant_classification,memory_forget,product_purge}.py`, `infra/deploy/apply-grants.sh`, and the tests that hold them.
+- The migration head's pins: `scripts/recovery/schema_coverage.py`, `tests/support/expected_facts.json`, `docs/manual-tests/PC-01_prototype.md`, `docs/program/CURRENT_STATE.md`.
+- `docs/architecture/adr/ADR-0027-decision-memory.md` (addendum 2026-11-30), `docs/program/P02_SEAMS.md`, `docs/program/OWNER_RULINGS_2026-09-17.md` (section 3.75).
 
-## Order
-1. Part 1 with its tests; a fresh plan of every object reconciled against the table above.
-2. Part 2: the migration, the write path, the readers' tests, the recovery tools.
-3. Rehearsal on a throwaway stack: 213 loaded under the old rule, then a repeat under the new one (expected: 2 separate findings, 6 revised, the rest already present); then 214 whole, and a second pass that changes nothing.
-4. Release. It carries a migration, so the deploy needs a fresh copy attested for `publish` (`R-146t`): a window of several minutes with the site stopped.
-5. A repeat pass of 213 on the real stack inside a copy window, then the next objects.
+## Checks run (2026-11-30, throwaway PostgreSQL 17.11 and MinIO from the stack images, loopback only)
+- `tests/unit/scripts/test_legacy_import_inventory.py` (9), `test_legacy_import_load.py`, `tests/unit/decision_memory` (128): pass.
+- `tests/integration/db/test_legacy_redecisions_migration.py` (6): pass. It holds the key against the write path's digest, the guards of both tables, every outcome of a repeat, the forget (shown able to fail: without the key's row the same fact is a new case) and the downgrade.
+- `tests/integration/legacy_import/test_loader.py` (2): pass. The second loads, changes the old data and repeats twice.
+- `tests/integration/db/` memory, shape and lifecycle suites: the same 5 failures before and after the change, all of them pins of this fork older than this task (4 expect the head `0067`; 1 is the identity-format sweep with 3 older columns).
+- Constraint and index counts of `schema_coverage.py` were measured at `0074`: c 1621, f 422, p 173, t 9, u 145; 552 indexes.
 
-## Checks
-- Unit: every relation of the table above, on synthetic data; the digests and the derived key are stable.
-- Integration on PostgreSQL: append, refusal of an earlier time, refusal after a forget, the forget and the purge remove the new table's rows, upgrade and downgrade of `0074` (the downgrade refuses while the table holds rows).
-- The loader's integration test: load, change the old data, repeat.
-- Rehearsal numbers recorded here.
+## Rehearsal
+Recorded below when run: 213 loaded under the old rule and repeated under the new one (expected: 4 revised, the rest already present, nothing refused), then 214 whole and a second pass that changes nothing.
+
+## Release
+It carries a migration, and the stand holds real data, so the deploy needs a fresh copy attested for `publish` and still open (`R-146t`, `deploy.sh` guard `stand-copy-fresh`): a window of several minutes with the site stopped. `l9-copy.sh` attests `import` and is not that receipt. Publishing to `origin/main` needs the owner's «да» for the SHA (`R-159t`).
 
 ## Integration and rollback
-- The migration adds one table and changes no existing row. Its downgrade is refused once the table is populated, like `0072`.
-- Until the release, nothing changes on the real stack. A repeat pass of today's loader on 213 changes nothing.
+- The migration adds two tables and changes no existing row. Its downgrade is refused once a decision has been appended or an imported case forgotten.
+- Until the release nothing changes on the real stack. The released loader must not run against a stack below `0074`: the write path reads the key table.
 - A wrongly appended decision is not removed; a later pass appends the right one, and the case can be withdrawn or forgotten by the existing operations.
 
 ## Known limits
-- The earlier log decision of a re-decided finding is not loaded (60 over all objects).
-- A finding reworded by a re-analysis is indistinguishable from another finding under the same number and becomes a separate case; the earlier case stays, with its decision.
+- The earlier log decision of a finding decided again is not loaded (60 over all objects).
+- A finding reworded by a re-analysis under the same number, with a decision of another time, cannot be told from another finding: it becomes a separate case, and the earlier case stays with its decision.
+- A case's document link and other attributes are fixed at its first import. A decision loaded without a document does not gain one when its version is loaded later; the report counts it (`attributes_kept`).
+- A case forgotten before `0074` has no key. None exists on the real stack: 213 was loaded on 2026-11-30 and nothing was forgotten.
 - The estimate of the change rate rests on four days.
+
+## Found on the way, not part of this task
+The rehearsal of 214 under the old rule (2026-11-30, 40 min 50 s, 250 of 261 versions loaded, 22,347 decisions) met 11 versions the product's own ingest refuses: 10 with `pdf_reader_limits` («Reading the document needed more memory or time than the accepted envelope allows») and 1 with a page that has no text layer (`13АВ-РД-НВ` `v002`). Their decisions load without a document. Whether the limits are the same in the stack's `api` container is not measured.

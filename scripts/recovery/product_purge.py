@@ -151,6 +151,10 @@ KEEP_MEMORY_TABLES = frozenset((
     # `0072_decision_memory_imported` (`FORK-L9B`, `ADR-0027` addendum 2026-11-27): the provenance of a case imported from PDF-proverka. It
     # references the case only, takes the forget guard and is removed by the forget tool with the case's content.
     "decision_memory_legacy_origin",
+    # `0074_legacy_redecisions` (`FORK-L9D`, `ADR-0027` addendum 2026-11-30): the digest of an imported case's legacy key (append-only, kept
+    # with the tombstone) and the provenance of a decision appended to an imported case (under the forget guard, removed by the forget tool).
+    # Both reference the case and the memory's decision only.
+    "decision_memory_legacy_key", "decision_memory_legacy_decision",
 ))
 #: `0064_precedents_seal` (`CRIT-SEAL-50`): the installation's switches and settings of the «Прецеденты» programme and their journal, the vectors'
 #: control (the pause and the state of the night window) with its journal, and the journal of reference data the stand handed to an agent. They

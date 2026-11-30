@@ -138,6 +138,8 @@ IMMUTABLE_TABLES = {
     # content tables (content, the expert's comment, evidence, normative references, crops) left this list: since `0061` their guard is
     # `am_guard_decision_memory_forget` (UPDATE refused, DELETE only beside a same-transaction forget event), see FORGET_GUARDED_TABLES.
     "decision_memory_case", "decision_memory_decision", "decision_memory_status_event", "decision_memory_setting_event",
+    # `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key is written once with the case and outlives a forget.
+    "decision_memory_legacy_key",
     # `0062_hosts_stage_models` (`HOSTS-SEAL-1`): the one seeded stage layout row and a cell binding are written once and never changed or removed;
     # a host row is never deleted (``am_immutable_row`` guards its DELETE only: its name is frozen and its archive write-once).
     "stage_layout", "audit_run_cell_binding", "executor_host",
@@ -266,6 +268,8 @@ FORGET_GUARDED_TABLES = {
     "decision_memory_pattern", "decision_memory_pattern_status_event",
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case.
     "decision_memory_legacy_origin",
+    # `0074_legacy_redecisions` (`FORK-L9D`): the provenance of a decision appended to an imported case.
+    "decision_memory_legacy_decision",
 }
 
 
@@ -408,6 +412,8 @@ NON_CONTRACT_TABLE_COLUMNS = {
     ("decision_memory_legacy_origin", "legacy_version_id"),
     ("decision_memory_legacy_origin", "legacy_item_id"),
     ("decision_memory_legacy_origin", "import_batch_id"),
+    # `0074_legacy_redecisions` (`FORK-L9D`): the same batch label on the provenance of an appended decision.
+    ("decision_memory_legacy_decision", "import_batch_id"),
 }
 
 

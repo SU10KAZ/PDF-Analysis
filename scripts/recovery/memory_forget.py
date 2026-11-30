@@ -121,13 +121,18 @@ CONTENT_TABLES: dict[str, str] = {
     # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case holds the expert's name and the legacy norm strings,
     # so a forget removes it with the content. It references the case, not the content, so its place in this order is free.
     "decision_memory_legacy_origin": _BY_CASE,
+    # `0074_legacy_redecisions` (`FORK-L9D`): the provenance of a decision appended to an imported case holds the expert's name and may hold
+    # the whole reason, so a forget removes it too. It references the decision and the case, neither of which a forget deletes.
+    "decision_memory_legacy_decision": _BY_CASE,
     "decision_memory_decision_text": _BY_DECISION,
     "decision_memory_content": _BY_CASE,
 }
 #: Tables the tool writes besides the content tables.
 TOUCHED = ("audit_event", "blob", "decision_memory_status_event")
 #: Tables that must come out of the forget exactly as they went in.
-UNCHANGED = ("decision_memory_case", "decision_memory_decision")
+#: `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key stays with the tombstone, so the loader's next pass
+#: does not load the forgotten decision again.
+UNCHANGED = ("decision_memory_case", "decision_memory_decision", "decision_memory_legacy_key")
 
 _CASE_ID = re.compile(r"dmc_[0-9A-HJKMNP-TV-Z]{26}\Z")
 _PROJECT_UID = re.compile(r"prj_[0-9A-HJKMNP-TV-Z]{26}\Z")

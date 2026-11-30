@@ -10,8 +10,16 @@ The plan comes from the read-only inventory (:mod:`inventory`, stage 1). The loa
   «Импорт из старой системы» (`R-159d`). That account is created by the product's own registration and approval when absent.
 
 Nothing is written by SQL or to the bucket directly, and nothing is ever deleted. Every key is derived from the legacy key:
-a hash of the old object id, kind, stage, document code and version id, never from a path or a display name. A repeat changes
-nothing: the commands replay, and ``import_legacy_case`` returns the existing case.
+a hash of the old object id, kind, stage, document code and version id, never from a path or a display name. A repeat of an
+unchanged object changes nothing: the commands replay, and ``import_legacy_case`` returns the existing case.
+
+PDF-proverka is still in use, so a repeat may meet what it changed (`FORK-L9D`, `R-159v`, `R-159w`):
+
+* a decision made since comes over as a new case, and a later version of a document as the next version;
+* a decision of the same finding that changed (verdict, reason, reviewer or time) is appended to its case and becomes current
+  (``revised``);
+* another finding under an already loaded number is a case of its own, under the key «number ~ hash of the finding's text»
+  (``separate_finding``). The inventory's two rows of a drifted number load this way: the log's decision first, then the review's.
 
 Not loaded as documents (their decisions still enter memory, with no document):
 
@@ -94,6 +102,19 @@ def derive_key(kind: str, *parts: str | None) -> str:
     """A command key from the legacy key: ASCII, at most 128 characters, equal for equal parts and different otherwise."""
     body = json.dumps([KEY_SCHEME, kind, *parts], ensure_ascii=False, separators=(",", ":"))
     return f"{KEY_SCHEME}:{kind}:{hashlib.sha256(body.encode('utf-8')).hexdigest()[:48]}"
+
+
+#: ``decision_memory_legacy_origin.legacy_item_id`` holds at most this many characters.
+ITEM_ID_LIMIT = 64
+
+
+def separate_item_id(item_id: str, finding_text: str) -> str | None:
+    """The item id of another finding that met an already loaded number: the number and a hash of the finding's own text.
+
+    Derived from the old data alone, so a repeat finds the same case. ``None`` when the result would not fit the key.
+    """
+    derived = f"{item_id}~{hashlib.sha256(finding_text.encode('utf-8')).hexdigest()[:16]}"
+    return derived if len(derived) <= ITEM_ID_LIMIT else None
 
 
 # --- the plan ---------------------------------------------------------------------------------------------------------
@@ -210,6 +231,8 @@ def plan_summary(plan: Plan) -> dict[str, Any]:
         "bytes_to_load": sum(Path(v.pdf_path).stat().st_size for v in plan.versions if v.skip_reason is None and v.pdf_path),
         "decisions": dict(decisions),
         "decision_notes": dict(Counter(note for d in plan.decisions for note in d.notes)),
+        # `FORK-L9D`: how the two sources of a number related. A drifted number gives two rows (``split_log`` and ``split_review``).
+        "decision_relations": dict(Counter(d.row.get("relation") or "single" for d in plan.decisions)),
     }
 
 
@@ -282,7 +305,9 @@ def ensure_service_account(factory: Any, admin_login: str) -> tuple[str, bool]:
 
 
 def apply_plan(plan: Plan, *, admin_login: str, batch_id: str) -> dict[str, Any]:
-    from auditmanager.decision_memory.public import ImportedDocument, LegacyDecisionFact, LegacyKey, import_legacy_case
+    from auditmanager.decision_memory.public import (
+        CONFLICT_FINDING_DIFFERS, ImportedDocument, LegacyDecisionFact, LegacyKey, import_legacy_case,
+    )
     from auditmanager.ingest import IngestService
     from auditmanager.shared.db.config import DatabaseSettings, parse_database_url
     from auditmanager.shared.db.engine import create_database_engine
@@ -346,6 +371,7 @@ def apply_plan(plan: Plan, *, admin_login: str, batch_id: str) -> dict[str, Any]
     for d in plan.decisions:
         if d.skip_reason is not None:
             decisions[f"skipped:{d.skip_reason}"] += 1
+    outcome_names = {"created": "imported", "unchanged": "already_present", "revised": "revised", "forgotten": "forgotten"}
     for start in range(0, len(pending), 200):
         with session_scope(factory) as session:
             for item in pending[start:start + 200]:
@@ -356,33 +382,56 @@ def apply_plan(plan: Plan, *, admin_login: str, batch_id: str) -> dict[str, Any]
                 recommendation = (row.get("recommendation") or "").strip() or None
                 if recommendation is not None and len(recommendation) > TEXT_LIMIT:
                     recommendation = None
-                fact = LegacyDecisionFact(
-                    key=LegacyKey(object_id=plan.object_id, document_code=row["document_code"],
-                                  version_id=row.get("version_id"), item_id=row["item_id"]),
-                    import_batch_id=batch_id, category=row.get("category") or "", section_code=(row.get("section") or None),
-                    finding_text=row["text"].strip(), recommendation_text=recommendation,
-                    legacy_severity=normalise_severity(row.get("severity") or ""), verdict=row["verdict"],
-                    reason=(row.get("reason") or "").strip() or None,
-                    reviewer=(row.get("reviewer") or "").strip()[:256] or None, decided_at=decided_at,
-                    text_source=row["text_source"] if row.get("text_source") in ("log", "latest") else "log",
-                    author_user_uid=author, norm_refs=tuple(str(n) for n in row.get("norm_refs") or ()),
-                    page=page_text(row.get("page")), document=document,
-                )
-                try:
-                    with session.begin_nested():
-                        result = import_legacy_case(session, fact)
-                except DomainError as error:
+                finding_text = row["text"].strip()
+
+                def fact_under(item_id: str) -> Any:
+                    return LegacyDecisionFact(
+                        key=LegacyKey(object_id=plan.object_id, document_code=row["document_code"],
+                                      version_id=row.get("version_id"), item_id=item_id),
+                        import_batch_id=batch_id, category=row.get("category") or "", section_code=(row.get("section") or None),
+                        finding_text=finding_text, recommendation_text=recommendation,
+                        legacy_severity=normalise_severity(row.get("severity") or ""), verdict=row["verdict"],
+                        reason=(row.get("reason") or "").strip() or None,
+                        reviewer=(row.get("reviewer") or "").strip()[:256] or None, decided_at=decided_at,
+                        text_source=row["text_source"] if row.get("text_source") in ("log", "latest") else "log",
+                        author_user_uid=author, norm_refs=tuple(str(n) for n in row.get("norm_refs") or ()),
+                        page=page_text(row.get("page")), document=document,
+                    )
+
+                def refuse(error: DomainError) -> None:
                     decisions["refused"] += 1
                     report["refusals"].append({"what": "decision", "document_code": row["document_code"],
                                                "version_id": row.get("version_id"), "item_id": row["item_id"],
-                                               "error_code": str(error.code), "message": str(error)})
+                                               "error_code": str(error.code),
+                                               "conflict_reason": error.detail_fields.get("conflict_reason"),
+                                               "message": str(error)})
+
+                separate = False
+                try:
+                    try:
+                        with session.begin_nested():
+                            result = import_legacy_case(session, fact_under(row["item_id"]))
+                    except DomainError as error:
+                        if error.detail_fields.get("conflict_reason") != CONFLICT_FINDING_DIFFERS:
+                            raise
+                        # Another finding already holds this number: this one is a case of its own.
+                        derived = separate_item_id(row["item_id"], finding_text)
+                        if derived is None:
+                            raise
+                        separate = True
+                        with session.begin_nested():
+                            result = import_legacy_case(session, fact_under(derived))
+                except DomainError as error:
+                    refuse(error)
                     continue
-                decisions["imported" if result.created else "already_present"] += 1
+                decisions[outcome_names[result.outcome]] += 1
+                decisions["separate_finding"] += separate
+                decisions["attributes_kept"] += result.attributes_differ
                 decisions["with_document" if document is not None else "without_document"] += 1
     report["decisions"] = decisions
     report["zone_less_times_read_as_moscow"] = naive_times
     report["versions"] = dict(report["versions"])
-    report["decisions"] = dict(report["decisions"])
+    report["decisions"] = {name: count for name, count in report["decisions"].items() if count}
     return report
 
 

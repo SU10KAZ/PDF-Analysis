@@ -20,6 +20,11 @@ Sources and how they are read:
 * A legacy ``item_id`` such as ``F-001`` is a display number. A re-run may have renumbered the
   findings, so the text found under that number in ``03_analysis/latest`` is compared with the
   decision log's own summary where both exist. A disagreement is reported, never resolved here.
+* A decision is one event read from one record (``FORK-L9D``, ``R-159w``). The log stopped on
+  2026-10-02 and the review files are the live state, so a key both hold is one of three things
+  (:func:`relate`): the same event in both; the same finding decided again, where the later record
+  is taken whole; or two decisions about two findings that met under one number, which become two
+  rows. Nothing is mixed across two events.
 
 Usage::
 
@@ -38,6 +43,7 @@ import json
 import re
 import sys
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
@@ -103,6 +109,10 @@ class DecisionRow:
     category: str = ""
     recommendation: str = ""
     section: str = ""  # the log's section, else the section of the document the decision belongs to
+    # FORK-L9D: how the two sources of the key relate. "single" (one source), "one_event" (both record the same decision),
+    # "re_decided" (the same finding decided again: the later record whole), "split_log" / "split_review" (two decisions about
+    # two findings under one number: each record whole, the log's first).
+    relation: str = "single"
 
 
 def read_json(path: Path) -> Any:
@@ -262,6 +272,93 @@ def latest_items(version_dir: Path) -> dict[str, dict[str, Any]]:
     return items
 
 
+#: A zone-less time of the old system is its server's local time, Moscow (measured 2026-11-27; no daylight saving since 2014).
+LEGACY_ZONE = timezone(timedelta(hours=3))
+#: Two records of one decision event carry the same verdict and times at most this far apart.
+ONE_EVENT_SECONDS = 120
+
+
+def legacy_time(value: Any) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=LEGACY_ZONE)
+
+
+def review_time(review: dict[str, Any]) -> datetime | None:
+    return legacy_time(review.get("timestamp") or review.get("_reviewed_at"))
+
+
+def review_is_later(review: dict[str, Any], log: dict[str, Any]) -> bool:
+    """The review file is the live state and the log stopped on 2026-10-02, so an unknown time counts for the review."""
+    review_at, log_at = review_time(review), legacy_time(log.get("expert_date"))
+    return review_at is None or log_at is None or review_at >= log_at
+
+
+def relate(review: dict[str, Any], log: dict[str, Any], latest: dict[str, Any]) -> str:
+    """How a review item and a log entry of one key relate (`FORK-L9D`, `R-159w`).
+
+    ``one_event``: the same verdict, and either the same finding or times within two minutes (a reworded text is still the decision
+    the log recorded). ``re_decided``: the same finding, another verdict. ``split``: different finding texts and different events,
+    so two decisions about two findings. A record that names no verdict relates as ``one_event``: the other one decides alone.
+    """
+    review_verdict, log_verdict = str(review.get("decision") or ""), str(log.get("expert_decision") or "")
+    if review_verdict not in VERDICTS or log_verdict not in VERDICTS:
+        return "one_event"
+    log_text, latest_text = str(log.get("summary") or ""), str(latest.get("text") or "")
+    drifted = bool(log_text and latest_text) and not same_text(log_text, latest_text)
+    review_at, log_at = review_time(review), legacy_time(log.get("expert_date"))
+    close = review_at is not None and log_at is not None and abs((review_at - log_at).total_seconds()) <= ONE_EVENT_SECONDS
+    if drifted and not (review_verdict == log_verdict and close):
+        return "split"
+    return "one_event" if review_verdict == log_verdict else "re_decided"
+
+
+def decision_row(where: dict[str, Any], log: dict[str, Any], review: dict[str, Any], resolution: str,
+                 relation: str) -> DecisionRow | None:
+    """One decision of one key from the records given; ``None`` when they name no verdict."""
+    latest = where["latest"]
+    log_text, latest_text = str(log.get("summary") or ""), str(latest.get("text") or "")
+    if log_text and latest_text:
+        check = "same" if same_text(log_text, latest_text) else "different"
+    else:
+        check = "only_one" if (log_text or latest_text) else "none"
+    lend = latest if check != "different" else {}
+    if relation == "re_decided:review":
+        decided = {"verdict": review.get("decision"), "reason": review.get("rejection_reason") or review.get("reason"),
+                   "reviewer": review.get("reviewer") or review.get("_reviewer_file"),
+                   "decided_at": review.get("timestamp") or review.get("_reviewed_at")}
+    elif relation == "re_decided:log":
+        decided = {"verdict": log.get("expert_decision"), "reason": log.get("expert_reason"),
+                   "reviewer": log.get("expert_reviewer"), "decided_at": log.get("expert_date")}
+    else:
+        decided = {"verdict": review.get("decision") or log.get("expert_decision"),
+                   "reason": review.get("rejection_reason") or review.get("reason") or log.get("expert_reason"),
+                   "reviewer": log.get("expert_reviewer") or review.get("reviewer") or review.get("_reviewer_file"),
+                   "decided_at": log.get("expert_date") or review.get("timestamp") or review.get("_reviewed_at")}
+    verdict = str(decided["verdict"] or "")
+    if verdict not in VERDICTS:
+        return None
+    page = log.get("page") if log.get("page") not in (None, "") else lend.get("page")
+    return DecisionRow(
+        object_folder=where["folder"], object_id=where["object_id"], document_code=where["code"], version_id=where["version"],
+        item_id=where["item_id"], item_type=str(log.get("item_type") or review.get("item_type") or ""), verdict=verdict,
+        reason=str(decided["reason"] or ""), reviewer=str(decided["reviewer"] or ""), decided_at=str(decided["decided_at"] or ""),
+        sources=sorted(name for name, record in (("log", log), ("review", review)) if record), version_resolution=resolution,
+        text=log_text or latest_text, text_source="log" if log_text else ("latest" if latest_text else "none"),
+        text_check=check, norm_refs=list(log.get("norm_refs") or lend.get("norm_refs") or []), page=page,
+        severity=str(log.get("severity") or lend.get("severity") or ""),
+        category=str(log.get("category") or lend.get("category") or ""),
+        recommendation=str(lend.get("recommendation") or ""),
+        section=str(log.get("section") or where["section"]),
+        relation=relation.split(":")[0],
+    )
+
+
 def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
                         objects: dict[str, dict[str, str]]) -> tuple[list[DecisionRow], collections.Counter]:
     folder_by_id = {v["object_id"]: k for k, v in objects.items() if v["object_id"]}
@@ -312,10 +409,6 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
     rows: list[DecisionRow] = []
     for (folder, code, version, item_id), found in merged.items():
         review, log = found.get("review") or {}, found.get("log") or {}
-        verdict = str(review.get("decision") or log.get("expert_decision") or "")
-        if verdict not in VERDICTS:
-            stats["no_verdict"] += 1
-            continue
         resolution = found.get("resolution", "exact")
         if folder.startswith("?"):
             resolution = "object_missing"
@@ -330,28 +423,26 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
                     "document_code", d.parent.parent.name) == code]
                 latest_cache[cache_key] = latest_items(match[0]) if match else {}
             latest = latest_cache[cache_key].get(item_id, {})
-        log_text, latest_text = str(log.get("summary") or ""), str(latest.get("text") or "")
-        if log_text and latest_text:
-            check = "same" if same_text(log_text, latest_text) else "different"
+        where = {"folder": folder, "object_id": objects.get(folder, {}).get("object_id", folder.lstrip("?")), "code": code,
+                 "version": version, "item_id": item_id, "section": section_of.get((folder, code)) or "", "latest": latest}
+        relation = relate(review, log, latest) if review and log else "single"
+        if relation == "split":
+            # Two decisions about two findings met under one number (`R-159w`): each is read whole from its own record.
+            pairs = [(log, {}, resolution, "split_log"), ({}, review, "exact", "split_review")]
+            stats["split_into_two"] += 1
+        elif relation == "re_decided":
+            # The same finding decided again: the later record whole; the text stays the log's (`R-159i`).
+            later = "review" if review_is_later(review, log) else "log"
+            pairs = [(log, review, resolution, f"re_decided:{later}")]
+            stats["superseded_in_source"] += 1
         else:
-            check = "only_one" if (log_text or latest_text) else "none"
-        reviewer = str(log.get("expert_reviewer") or review.get("reviewer") or review.get("_reviewer_file") or "")
-        lend = latest if check != "different" else {}
-        rows.append(DecisionRow(
-            object_folder=folder, object_id=objects.get(folder, {}).get("object_id", folder.lstrip("?")),
-            document_code=code, version_id=version, item_id=item_id,
-            item_type=str(log.get("item_type") or review.get("item_type") or ""), verdict=verdict,
-            reason=str(review.get("rejection_reason") or review.get("reason") or log.get("expert_reason") or ""),
-            reviewer=reviewer, decided_at=str(log.get("expert_date") or review.get("timestamp") or review.get("_reviewed_at") or ""),
-            sources=sorted(set(found["sources"])), version_resolution=resolution,
-            text=log_text or latest_text, text_source="log" if log_text else ("latest" if latest_text else "none"),
-            text_check=check, norm_refs=list(log.get("norm_refs") or latest.get("norm_refs") or []),
-            page=log.get("page") if log.get("page") not in (None, "") else latest.get("page"),
-            severity=str(log.get("severity") or lend.get("severity") or ""),
-            category=str(log.get("category") or lend.get("category") or ""),
-            recommendation=str(lend.get("recommendation") or ""),
-            section=str(log.get("section") or section_of.get((folder, code)) or ""),
-        ))
+            pairs = [(log, review, resolution, relation)]
+        for one_log, one_review, one_resolution, one_relation in pairs:
+            row = decision_row(where, one_log, one_review, one_resolution, one_relation)
+            if row is None:
+                stats["no_verdict"] += 1
+            else:
+                rows.append(row)
     return rows, stats
 
 
@@ -399,6 +490,7 @@ def summarise(versions: list[VersionRow], decisions: list[DecisionRow], stats: c
             "by_version_resolution": dict(count(d.version_resolution for d in decisions)),
             "by_text_source": dict(count(d.text_source for d in decisions)),
             "by_text_check": dict(count(d.text_check for d in decisions)),
+            "by_relation": dict(count(d.relation for d in decisions)),
             "reviewers": dict(count(d.reviewer or "(нет)" for d in decisions).most_common()),
             "by_month": dict(sorted(count(d.decided_at[:7] or "(нет)" for d in decisions).items())),
             "skipped": dict(stats),

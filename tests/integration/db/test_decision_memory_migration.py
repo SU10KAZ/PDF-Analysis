@@ -44,8 +44,14 @@ SEAL_CONTENT_TABLES = {"decision_memory_comment", "decision_memory_block_evidenc
                        "decision_memory_pattern", "decision_memory_pattern_status_event",
                        # `0072_decision_memory_imported` (`FORK-L9B`): the provenance of an imported case (its own test is
                        # `test_decision_memory_imported_migration.py`).
-                       "decision_memory_legacy_origin"}
+                       "decision_memory_legacy_origin",
+                       # `0074_legacy_redecisions` (`FORK-L9D`): the provenance of a decision appended to an imported case (its own test is
+                       # `test_legacy_redecisions_migration.py`).
+                       "decision_memory_legacy_decision"}
 SEAL_PRODUCT_TABLES = {"decision_memory_probe", "decision_memory_precedent_run", "decision_memory_precedent_advice"}
+#: `0074_legacy_redecisions` (`FORK-L9D`): the digest of an imported case's legacy key. Neither content nor product: an append-only identity
+#: row beside the case, which a forget leaves in place.
+LEGACY_KEY_TABLES = {"decision_memory_legacy_key"}
 SEAL_TRIGGERS = {
     ("decision_memory_comment", "trg_decision_memory_comment_forget_guard", "am_guard_decision_memory_forget", 27),
     ("decision_memory_comment", "trg_decision_memory_comment_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
@@ -69,6 +75,9 @@ SEAL_TRIGGERS = {
     ("decision_memory_pattern_status_event", "trg_decision_memory_pattern_status_event_transition", "am_guard_decision_memory_pattern_status", 7),
     ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forget_guard", "am_guard_decision_memory_forget", 27),
     ("decision_memory_legacy_origin", "trg_decision_memory_legacy_origin_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
+    ("decision_memory_legacy_decision", "trg_decision_memory_legacy_decision_forget_guard", "am_guard_decision_memory_forget", 27),
+    ("decision_memory_legacy_decision", "trg_decision_memory_legacy_decision_forgotten_insert", "am_guard_decision_memory_forgotten_insert", 7),
+    ("decision_memory_legacy_key", "trg_decision_memory_legacy_key_immutable", "am_immutable_row", 27),
 }
 PREVIOUS = "0058_finding_decision_origin"
 TABLES = (
@@ -181,7 +190,7 @@ def test_the_eight_tables_exist_at_head_and_are_append_only(at_head: tuple[Engin
         found = {
             name for (name,) in connection.execute(text("SELECT relname FROM pg_class WHERE starts_with(relname, 'decision_memory_') AND relkind = 'r'"))
         }
-        assert found - M2_TABLES - SEAL_CONTENT_TABLES - SEAL_PRODUCT_TABLES == set(TABLES)
+        assert found - M2_TABLES - SEAL_CONTENT_TABLES - SEAL_PRODUCT_TABLES - LEGACY_KEY_TABLES == set(TABLES)
         assert found >= SEAL_CONTENT_TABLES | SEAL_PRODUCT_TABLES
         triggers = {
             (table, name, function, mask) for table, name, function, mask in connection.execute(text(
@@ -232,12 +241,15 @@ def test_no_table_has_a_foreign_key_into_the_product(at_head: tuple[Engine, str]
     seal_keys = {(child, parent) for child, parent in references if child in SEAL_CONTENT_TABLES | SEAL_PRODUCT_TABLES}
     assert ("decision_memory_pattern_status_event", "app_user") in seal_keys and ("decision_memory_pattern_status_event", "command_record") in seal_keys
     # `0066`: a pattern's journal also points at its pattern, the reviewing account and the command that carried the review (the keys `0061` gave the case's status event).
+    # `0074`: the provenance of an appended decision also points at that decision, a KEEP row of the memory itself.
     assert {parent for child, parent in seal_keys if child in SEAL_CONTENT_TABLES} <= {
-        "decision_memory_case", "decision_memory_content", "decision_memory_pattern", "app_user", "command_record"}
+        "decision_memory_case", "decision_memory_content", "decision_memory_decision", "decision_memory_pattern", "app_user", "command_record"}
+    assert ("decision_memory_legacy_key", "decision_memory_case") in references
     assert seal_keys - {(c, p) for c, p in seal_keys if c in SEAL_CONTENT_TABLES} == {
         ("decision_memory_probe", "audit_run"), ("decision_memory_precedent_run", "audit_run"),
         ("decision_memory_precedent_advice", "audit_run"), ("decision_memory_precedent_advice", "finding")}
-    references = {(child, parent) for child, parent in references if child not in SEAL_CONTENT_TABLES | SEAL_PRODUCT_TABLES}
+    references = {(child, parent) for child, parent in references
+                  if child not in SEAL_CONTENT_TABLES | SEAL_PRODUCT_TABLES | LEGACY_KEY_TABLES}
     allowed_outside = {"blob", "command_record", "app_user"}
     outside = {(child, parent) for child, parent in references if parent not in TABLES}
     # `0061` gives the actor of a status event (and of a setting) its RESTRICT key to the account; still no key into a project, document,
