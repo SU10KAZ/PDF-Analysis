@@ -166,7 +166,15 @@ A repeat changes nothing, and every run ends with a reconciliation report.
 - **This was the second run.** The load itself happened earlier the same day:
   - the project's id `prj_01M8P3H8E7…` carries the time 14:30:38 MSK;
   - against the read-only check of 12:10, the bucket holds 48 more objects (16 versions of three files) and 196 MB more, and the dump is 1 MB larger, all before this run's load step;
-  - the earlier run's own output was not sent. Its report is under `infra/deploy/legacy-import/` on the server; the owner is asked for it (`l9-copy.sh report`).
+  - the earlier run's own output was not sent; its report was read afterwards (below).
+- **The first run's report** (`l9-copy.sh report`, sent by the owner at 18:41 MSK), `load-213_…-apply-20261130T113005Z.json`:
+  - the copy `20261130T112757Z` was attested at 11:30:04Z (the `real_data` marker carries this stamp), and the load ran from 11:30:05Z to 11:34:25Z, 260 s;
+  - `project_replayed: false`, `service_account_created: true`, the same project id as the repeat;
+  - 16 versions `loaded` into 16 documents and 55 skipped as `no_pdf`;
+  - 1,957 decisions `imported` (173 with a document, 1,784 without), 6 skipped as `no_text`, `refusals: []`, 299 zone-less times read as Moscow;
+  - **equal on every count** to the rehearsal report of 2026-11-27 (`…-apply-20261127T210140Z.json`) and to the inventory (16 + 55 = 71 versions; 1,957 + 6 = 1,963 decisions);
+  - `status` afterwards: the record `20261130T115837Z` is closed and attested, `import_lock: free`, the deployed tree is `a297e6141`.
 - **Consequence of the second run.** `copy-serve.sh` keeps only the latest copy, so the copy taken before the load was replaced by one taken after it. The dump-based way back to «before 213» no longer exists. What remains is the withdrawal of the batch (archive its documents, forget its cases, runbook section 21). The owner's helper did not guard against a repeat; it now names an earlier apply report of the same object and asks for the word «повтор» before it stops anything.
 - **From now on** a migrating release needs a fresh attested copy (`R-93`, `R-146t`): the marker exists.
-- **Not yet done:** the owner's look at object 213 in the interface, and the first run's report.
+- **Not yet done:** the owner's look at object 213 in the interface (16 documents in AR, SS, EOM and OV).
+- **For object 214, not measured:** the load runs inside the copy window, with `web`, `api` and `worker` stopped. 213 took 260 s for 16 documents (196 MB) and 1,957 decisions; 214 is 225 documents (2.82 GB) and about 22,289 decisions, 11 to 14 times as much. By proportion that is 50 to 65 minutes of downtime; it is an estimate until 214 is rehearsed on a throwaway stack.
