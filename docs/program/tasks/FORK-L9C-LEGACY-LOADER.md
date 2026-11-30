@@ -154,3 +154,19 @@ A repeat changes nothing, and every run ends with a reconciliation report.
   - a wrong login and a declined confirmation both stop before the site does;
   - a full `run`: `api` stopped, the fingerprint reproduced, the copy attested, 213 loaded (16 versions; on the second pass 16 `replayed` and 1,957 `already_present`), `api` started again, 4 min 23 s of downtime, and no volume left behind;
   - a failure after the stop starts the writers again by itself.
+
+## Object 213 on the real stack (2026-11-30)
+- **Release `a297e6141`** reached the server by the timer at 13:35 MSK; the fixed `restore-test.sh` was confirmed there.
+- **The run the owner sent (14:58–15:05 MSK, copy `20261130T115837Z`):**
+  - `dump-db` (385 MB), then `inventory-s3` (28,968 objects, 5.25 GB);
+  - `restore-test.sh` in the owner's terminal: «restored here and its fingerprint reproduced», 1 min 13 s. The fix of `a297e6141` holds on the real stack, and no anonymous volume was left behind;
+  - `attest … import`: the `real_data` marker is written;
+  - the load: `project_replayed: true`, 16 versions `replayed`, 1,957 decisions `already_present` (173 with a document, 1,784 without), 0 refusals;
+  - `resume`: `web`, `api` and `worker` started; 6 min 28 s of downtime.
+- **This was the second run.** The load itself happened earlier the same day:
+  - the project's id `prj_01M8P3H8E7…` carries the time 14:30:38 MSK;
+  - against the read-only check of 12:10, the bucket holds 48 more objects (16 versions of three files) and 196 MB more, and the dump is 1 MB larger, all before this run's load step;
+  - the earlier run's own output was not sent. Its report is under `infra/deploy/legacy-import/` on the server; the owner is asked for it (`l9-copy.sh report`).
+- **Consequence of the second run.** `copy-serve.sh` keeps only the latest copy, so the copy taken before the load was replaced by one taken after it. The dump-based way back to «before 213» no longer exists. What remains is the withdrawal of the batch (archive its documents, forget its cases, runbook section 21). The owner's helper did not guard against a repeat; it now names an earlier apply report of the same object and asks for the word «повтор» before it stops anything.
+- **From now on** a migrating release needs a fresh attested copy (`R-93`, `R-146t`): the marker exists.
+- **Not yet done:** the owner's look at object 213 in the interface, and the first run's report.
