@@ -8,7 +8,8 @@ A small synthetic tree in the old system's layout is used. The cases check:
 - a numbering drift between the log's text and the latest findings is reported as `different`;
 - nothing outside `--output` is written;
 - a key held by both sources is one event, a re-decision (the later record whole) or two decisions about two findings
-  (`FORK-L9D`, `R-159w`), and no row mixes two events.
+  (`FORK-L9D`, `R-159w`), and no row mixes two events;
+- a log entry without a version goes to the version that holds its text, and never takes the place of an entry that names one.
 """
 
 from __future__ import annotations
@@ -273,3 +274,61 @@ def test_relate_reads_a_zone_less_time_as_moscow() -> None:
     assert inventory.relate(review, log, {"text": "Совсем другой текст о другом"}) == "one_event"
     assert inventory.relate({**review, "timestamp": "2026-07-09T13:27:30"}, log, {"text": "Совсем другой текст о другом"}) == "split"
     assert inventory.relate({"decision": ""}, log, {"text": "Совсем другой текст о другом"}) == "one_event"
+
+
+def matched_tree(base: Path, *, also_named: bool = False) -> tuple[Path, Path]:
+    """`v001` holds a finding under `F-001`; `v002`, the current version, was analysed again and holds another one under that number.
+    The log's entry is the decision on the first and names no version."""
+    root = base / "objects"
+    obj = root / "214_Alia"
+    write(obj / "object.json", {"object_id": "o214", "display_name": "214. Alia"})
+    doc = obj / "disciplines/AR/documents/AR1"
+    write(doc / "document.json", {"document_code": "AR1", "discipline": "AR", "current_version": "v002"})
+    write(doc / "current_version.txt", "v002")
+    for version, number, problem, verdict, at in (
+        ("v001", 1, "Противоречие назначения помещения 1.МОП.7", "accepted", LOGGED),
+        ("v002", 2, "Противопожарные пояса показаны только на отдельных отметках", "rejected", REVIEWED),
+    ):
+        folder = doc / f"versions/{version}"
+        write(folder / f"01_input/AR1_{version}.pdf", f"%PDF-1.4 ar1 {version}".encode())
+        write(folder / "version.json", {"version_no": number, "label": version})
+        write(folder / "03_analysis/latest/03_findings.json", {"findings": [{"id": "F-001", "problem": problem, "solution": "Исправить"}]})
+        write(folder / "04_review/expert_review.json", {"reviewer": "Гривапш А. А.", "decisions": [
+            {"item_id": "F-001", "decision": verdict, "rejection_reason": None, "timestamp": at}]})
+    entries = [{"object_id": "o214", "source_project": "AR1", "current_version_id": None, "item_id": "F-001", "item_type": "finding",
+                "summary": "Противоречие назначения помещения 1.МОП.7", "expert_decision": "accepted", "expert_date": LOGGED,
+                "expert_reviewer": "Кулик А.С."}]
+    if also_named:
+        entries.append({**entries[0], "current_version_id": "v1", "expert_reviewer": "Другой эксперт"})
+    log = base / "decisions_log.json"
+    write(log, {"entries": entries})
+    return root, log
+
+
+def matched(tmp_path: Path, **options: bool) -> list[dict]:
+    root, log = matched_tree(tmp_path, **options)
+    out = tmp_path / "out"
+    assert inventory.main(["--objects-root", str(root), "--decisions-log", str(log), "--output", str(out)]) == 0
+    return [json.loads(line) for line in (out / "decisions.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_log_entry_without_a_version_belongs_to_the_version_that_holds_its_text(tmp_path: Path) -> None:
+    rows = matched(tmp_path)
+    by = {(row["version_id"], row["relation"]): row for row in rows}
+    assert set(by) == {("v001", "one_event"), ("v002", "single")}, "one decision per version, not a second copy on the current one"
+    first = by[("v001", "one_event")]
+    assert first["version_resolution"] == "matched_version" and first["sources"] == ["log", "review"]
+    assert (first["text"], first["verdict"], first["reviewer"], first["text_check"]) == (
+        "Противоречие назначения помещения 1.МОП.7", "accepted", "Кулик А.С.", "same")
+    current = by[("v002", "single")]
+    assert current["sources"] == ["review"] and current["verdict"] == "rejected"
+    assert current["text"].startswith("Противопожарные пояса") and current["version_resolution"] == "exact"
+
+
+def test_a_log_entry_without_a_version_never_takes_the_place_of_one_that_names_it(tmp_path: Path) -> None:
+    rows = matched(tmp_path, also_named=True)
+    by = {(row["version_id"], row["relation"]): row for row in rows}
+    assert by[("v001", "one_event")]["reviewer"] == "Другой эксперт" and by[("v001", "one_event")]["version_resolution"] == "exact"
+    # the entry without a version stays on the current version by assumption, and is a decision of its own there
+    assert by[("v002", "split_log")]["version_resolution"] == "assumed_current" and by[("v002", "split_log")]["reviewer"] == "Кулик А.С."
+    assert by[("v002", "split_review")]["verdict"] == "rejected"

@@ -11,20 +11,21 @@ Status: **approved 2026-11-30 (`R-159v`, `R-159w`); built, not released.** Owner
 
 ## Facts that shape it (measured 2026-11-30, read-only)
 - **The decision log stopped on 2026-10-02 15:23** (28,413 entries). The review files (`04_review/expert_review.json`, 47,556 decisions) are written to this day. For a key both hold, the log is the state on or before 2 October and the review file is the live state.
-- **The merge of `inventory.py` took the verdict and the reason from the review item, and the text, the time and the reviewer from the log entry.** For keys held by both, by the rule now built (`inventory.relate`):
+- **The merge of `inventory.py` took the verdict and the reason from the review item, and the text, the time and the reviewer from the log entry.** For keys held by both, by the rule now built (`inventory.relate`, after a log entry without a version has found its version):
 
   | Relation of the two records | 213 | 214 | 256 | 297 | 314 |
   | --- | --- | --- | --- | --- | --- |
-  | One event: the same verdict, and the same finding or times within 2 minutes | 1,563 | 6,930 | 9,594 | 4,074 | 2,549 |
-  | Decided again: the same finding, another verdict; the review is the later one every time | 4 | 49 | 6 | 0 | 1 |
-  | **Two findings under one number:** different texts and different events | 0 | 1,154 | 36 | 0 | 0 |
-  | of these, the old rule gave the log's text a verdict the log did not hold | 0 | 175 | 7 | 0 | 0 |
+  | One event: the same verdict, and the same finding or times within 2 minutes | 1,563 | 8,269 | 9,594 | 4,074 | 2,549 |
+  | Decided again: the same finding, another verdict; the review is the later one every time | 4 | 50 | 6 | 0 | 1 |
+  | **Two findings under one number:** different texts and different events | 0 | 69 | 36 | 0 | 0 |
 
+  The old merge gave 175 decisions of 214 and 7 of 256 a verdict the log's text did not hold.
+- **5,518 log entries name no version**, and the inventory attached each to its document's current version. For 1,408 of them in 214 the current version holds another finding under that number, and an earlier (or, for 50, another) version holds the log's own text under it: the decision belongs to that version. Attached to the current one, 1,097 of them were a second copy of a decision the earlier version's review file already holds.
 - **A drifted row was a chimera.** Example, `13АВ-РД-АР1.1-К1` `F-004`: the log holds «Противоречие назначения помещения 1.МОП.7…», accepted on 2026-05-06, with no version named. The review of `v002` (2026-11-13, after the re-analysis of 2026-11-11) rejects its `F-004`, a finding about fire belts. The merged row was the May text with the November rejection and its reason. `R-159i` settled whose text such a row takes; the verdict and the reason were not asked about and were taken from the other record.
 - **A different text alone is not a different finding.** 213 has 2 keys whose texts differ by wording only: the log entry and the review item carry the same verdict, the same reason and the same time to the millisecond. They are one event and stay one row.
 - **Corrections of what was first reported to the owner on 2026-11-30:**
   - 213 holds 4 imprecise decisions, not 6. The 2 «merged» ones are the reworded pair above and are correct as loaded.
-  - 214 has 1,154 numbers that hold two findings, not 1,184, and 175 contradicted verdicts, not 205. The 30 are review items without a verdict yet, where the log decides alone.
+  - 214 was said to have 1,184 numbers that hold two findings and 205 contradicted verdicts. The contradicted verdicts are 175: the 30 are review items without a verdict yet, where the log decides alone. And the numbers that truly hold two findings on one version are 69: for the rest, the log's decision belongs to another version of the document (above).
 - **On the real stack (213):** 4 decisions have the later verdict and reason with the earlier time and reviewer (`su10_registry`, 2026-05-30, instead of Калинина А., 2026-10-27). No decision of 213 carries a verdict that contradicts its text.
 - **Changes in four days** (inventories of 2026-11-26 and 2026-11-30): 238 new decisions; in 214 the reason of 98, the verdict of 18 and the reviewer and time of 2 changed under an existing key.
 - **A forget did not hold against a repeat** (found while building, shown on a throwaway database). `0072` kept the legacy key only in the provenance row, which a forget removes; the next pass found no key and created the case again. The docstring of `import_legacy_case` said the opposite.
@@ -36,11 +37,12 @@ For a key held by both the log and a review file (`relate`):
 - **One event** (the same verdict, and the same finding or times within two minutes): as before. The log gives the text, time and reviewer; the review gives the reason when it has one.
 - **Decided again** (the same finding, another verdict): the later record whole: verdict, reason, reviewer and time. The text stays the log's (`R-159i`). The reason of the earlier, opposite decision is never lent. The earlier decision is counted `superseded_in_source` and not loaded.
 - **Two findings** (different texts and different events): two rows, each whole. `split_log` is the log's decision with the log's text. `split_review` is the review's decision with the text and attributes of the latest analysis under that number.
+- **A log entry that names no version** stays on the document's current version unless that version holds another finding under the number. Then it goes to the newest version that holds the log's own text under the number (`matched_version`), and relates to that version's review item as above. It never takes the place of a log entry that names that version. When no version holds its text it stays on the current one, as the first of two rows.
 - The latest analysis lends its norm references and page only where its text agrees with the log's (it lent them unconditionally before).
 - A zone-less time is Moscow time, as in the loader.
 - Every row carries its `relation`; the plan and the summary count them.
 
-Real data by the new rule: 50,669 decisions (49,479 before; the 1,190 more are the second halves of the split numbers). Against the old rule, the only rows of 213 that change are the 4 decided again.
+Real data by the rule: 49,299 decisions (49,479 by the old merge). The rows of 213, 256, 297 and 314 are byte for byte what they were before the version rule was added; against the old merge, the only rows of 213 that change are the 4 decided again. The plan of 214 is 22,131 decisions to import and 594 without a text.
 
 ### Part 2 — the memory takes a later decision of the same finding (migration `0074_legacy_redecisions`)
 `decision_memory.public.import_legacy_case`, under a key already loaded:
@@ -85,7 +87,8 @@ Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `at
 ## Rehearsal (2026-11-30, throwaway PostgreSQL and MinIO, the loader on the host with `--rehearsal`)
 - **213 as on the real stack, then the repeat.** Loaded with the code of `6419882f3` on a database at `0073` (214 s): 16 versions, 1,957 decisions, 173 with a document and 1,784 without, the numbers of the real load. The database was then moved to `0074` with the code of `eefc27d20` (every one of the 1,957 cases got its key) and the load repeated (211 s): 16 versions replayed, 1,953 decisions already present, **4 revised**, nothing refused. The four are `133_23-ГК-ОВ1.1` `F-006`, `F-017`, `REG-…-1` and `REG-…-4`: each now holds two decisions, and the current one is Калинина А.'s rejection of 2026-10-27 18:47 MSK; the first (`su10_registry`, 2026-05-30) stays.
 - **A third pass of 213** (209 s): 1,957 already present, nothing written.
-- **214 whole under the new rule, and a second pass:** recorded below when finished.
+- **214 whole, before the version rule** (code of `eefc27d20`): 2,437 s (40 min 37 s). 250 versions loaded and 11 refused by the product's ingest (below); 23,501 decisions imported, of them 1,154 as separate findings under «number~hash»; no decision refused. **The second pass** (2,408 s): 250 versions replayed, 23,501 decisions already present, the 1,154 found again under their keys, nothing written. In the database: 23,501 cases, decisions and keys.
+- **What that load showed.** `13АВ-РД-АР1.1-К1` `F-004` held the log's finding twice, on `v001` (from its review file) and on `v002` (the log's entry, attached to the current version). The version rule above is the answer, and it is what remains to be rehearsed on 214: its plan is now 22,131 decisions with 69 separate findings. The write path and the loader's apply are unchanged by it.
 
 ## Dress rehearsal of the release (2026-11-30, instance `l9rel`, the real `deploy.sh`, every owner command under a pty of 9 rows)
 The stand was brought to the server's state with the server's own steps, then released.
@@ -113,6 +116,7 @@ Between steps 1 and 2 the checkout holds the new loader and the `api` image the 
 ## Known limits
 - The earlier log decision of a finding decided again is not loaded (60 over all objects).
 - A finding reworded by a re-analysis under the same number, with a decision of another time, cannot be told from another finding: it becomes a separate case, and the earlier case stays with its decision.
+- A log entry without a version is matched to a version only when the current version refutes the assumption. Where the current version has no finding under the number at all, the entry stays on the current version, as on 213, whose loaded keys must not move.
 - A case's document link and other attributes are fixed at its first import. A decision loaded without a document does not gain one when its version is loaded later; the report counts it (`attributes_kept`).
 - A case forgotten before `0074` has no key. None exists on the real stack: 213 was loaded on 2026-11-30 and nothing was forgotten.
 - The estimate of the change rate rests on four days.

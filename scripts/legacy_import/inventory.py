@@ -25,6 +25,10 @@ Sources and how they are read:
   (:func:`relate`): the same event in both; the same finding decided again, where the later record
   is taken whole; or two decisions about two findings that met under one number, which become two
   rows. Nothing is mixed across two events.
+* A log entry that names no version is attached to the document's current version. When that
+  version holds another finding under the number, the entry belongs to the newest version that
+  holds the log's own text under it (``matched_version``); only when none does is it a second
+  decision on the current version.
 
 Usage::
 
@@ -97,7 +101,10 @@ class DecisionRow:
     reviewer: str
     decided_at: str
     sources: list[str]
-    version_resolution: str  # "exact", "assumed_current", "document_missing", "object_missing"
+    # "exact"; "assumed_current" (the log named no version: the document's current one); "matched_version" (the log named no
+    # version and the current one holds another finding under the number: the newest version that holds the log's text);
+    # "document_missing"; "object_missing"
+    version_resolution: str
     text: str
     text_source: str  # "log", "latest", "none"
     text_check: str  # "same", "different", "only_one", "none"
@@ -387,25 +394,57 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
             merged[key]["review"] = {**item, "_reviewer_file": review.get("reviewer") or "",
                                      "_reviewed_at": review.get("reviewed_at") or ""}
 
+    latest_cache: dict[tuple[str, str, str], dict[str, dict[str, Any]]] = {}
+
+    def latest_of(folder: str, code: str, version: str) -> dict[str, dict[str, Any]]:
+        """The latest analysis of one version of one document, by item id."""
+        cache_key = (folder, code, version)
+        if cache_key not in latest_cache:
+            doc_dirs = list(root.glob(f"{folder}/disciplines/*/documents/*/versions/{version}"))
+            match = [d for d in doc_dirs if (try_json(d.parent.parent / "document.json") or {}).get(
+                "document_code", d.parent.parent.name) == code]
+            latest_cache[cache_key] = latest_items(match[0]) if match else {}
+        return latest_cache[cache_key]
+
+    # The versions of a document, newest first: where a log entry that names no version is looked for.
+    versions_of: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
+    for row in sorted((r for r in versions if r.kind == "plain"), key=lambda r: (r.version_no or 0, r.version_id), reverse=True):
+        versions_of[(row.object_folder, row.document_code)].append(row.version_id)
+
     entries = (read_json(log_path) or {}).get("entries") or []
+    named: set[tuple[str, str, str | None, str]] = set()
+    for entry in entries:
+        folder = folder_by_id.get(str(entry.get("object_id") or "")) or f"?{entry.get('object_id')}"
+        named.add((folder, str(entry.get("source_project") or ""), version_key(entry.get("current_version_id")),
+                   str(entry.get("item_id") or "")))
     for entry in entries:
         folder = folder_by_id.get(str(entry.get("object_id") or ""))
         if folder is None:
             stats["log_object_unknown"] += 1
             folder = f"?{entry.get('object_id')}"
         code = str(entry.get("source_project") or "")
+        item_id = str(entry.get("item_id") or "")
         version = version_key(entry.get("current_version_id"))
         resolution = "exact"
         if version is None:
             current = plain.get((folder, code))
             version, resolution = (current.version_id, "assumed_current") if current else (None, "document_missing")
-        key = (folder, code, version, str(entry.get("item_id") or ""))
+            # The current version is an assumption. When its finding under this number is another finding, the entry belongs to the
+            # version that holds the log's own text under the number (the newest such), not to the current one (`FORK-L9D`).
+            log_text = str(entry.get("summary") or "")
+            here = str(latest_of(folder, code, version).get(item_id, {}).get("text") or "") if current else ""
+            if log_text and here and not same_text(log_text, here):
+                for other in versions_of[(folder, code)]:
+                    there = str(latest_of(folder, code, other).get(item_id, {}).get("text") or "")
+                    if other != version and there and same_text(log_text, there) and (folder, code, other, item_id) not in named:
+                        version, resolution = other, "matched_version"
+                        break
+        key = (folder, code, version, item_id)
         merged.setdefault(key, {"sources": []})
         merged[key]["sources"].append("log")
         merged[key]["log"] = entry
         merged[key]["resolution"] = resolution
 
-    latest_cache: dict[tuple[str, str, str], dict[str, dict[str, Any]]] = {}
     rows: list[DecisionRow] = []
     for (folder, code, version, item_id), found in merged.items():
         review, log = found.get("review") or {}, found.get("log") or {}
@@ -415,14 +454,8 @@ def inventory_decisions(root: Path, log_path: Path, versions: list[VersionRow],
         elif version is not None and (folder, code, version) not in plain_versions:
             resolution = "document_missing"
         latest: dict[str, Any] = {}
-        if resolution in ("exact", "assumed_current") and version is not None:
-            cache_key = (folder, code, version)
-            if cache_key not in latest_cache:
-                doc_dirs = list(root.glob(f"{folder}/disciplines/*/documents/*/versions/{version}"))
-                match = [d for d in doc_dirs if (try_json(d.parent.parent / "document.json") or {}).get(
-                    "document_code", d.parent.parent.name) == code]
-                latest_cache[cache_key] = latest_items(match[0]) if match else {}
-            latest = latest_cache[cache_key].get(item_id, {})
+        if resolution in ("exact", "assumed_current", "matched_version") and version is not None:
+            latest = latest_of(folder, code, version).get(item_id, {})
         where = {"folder": folder, "object_id": objects.get(folder, {}).get("object_id", folder.lstrip("?")), "code": code,
                  "version": version, "item_id": item_id, "section": section_of.get((folder, code)) or "", "latest": latest}
         relation = relate(review, log, latest) if review and log else "single"
