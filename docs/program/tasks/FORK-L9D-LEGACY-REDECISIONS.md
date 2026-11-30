@@ -84,10 +84,26 @@ Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `at
 
 ## Rehearsal (2026-11-30, throwaway PostgreSQL and MinIO, the loader on the host with `--rehearsal`)
 - **213 as on the real stack, then the repeat.** Loaded with the code of `6419882f3` on a database at `0073` (214 s): 16 versions, 1,957 decisions, 173 with a document and 1,784 without, the numbers of the real load. The database was then moved to `0074` with the code of `eefc27d20` (every one of the 1,957 cases got its key) and the load repeated (211 s): 16 versions replayed, 1,953 decisions already present, **4 revised**, nothing refused. The four are `133_23-ГК-ОВ1.1` `F-006`, `F-017`, `REG-…-1` and `REG-…-4`: each now holds two decisions, and the current one is Калинина А.'s rejection of 2026-10-27 18:47 MSK; the first (`su10_registry`, 2026-05-30) stays.
+- **A third pass of 213** (209 s): 1,957 already present, nothing written.
 - **214 whole under the new rule, and a second pass:** recorded below when finished.
+
+## Dress rehearsal of the release (2026-11-30, instance `l9rel`, the real `deploy.sh`, every owner command under a pty of 9 rows)
+The stand was brought to the server's state with the server's own steps, then released.
+1. **The server's state.** A worktree at `a297e6141`, an environment from `first_install_env.py create` (loopback port only), `deploy.sh` (148 s, ending `[default_credential]` as a fresh stack must), the administrator's password changed through `POST /auth/password`, `deploy.sh` again (exit 0) and `verify-deployed.sh` («the deployed stack IS this tree»). Then the owner's `l9-copy.sh run 213_…`: the copy, the restore test, `attest … import` (the `real_data` marker), the load of 213 by the wrapper (16 versions, 1,957 decisions), `resume`. Database at `0073_ird_section`.
+2. **What the timer does after the push.** `deploy.sh` at the candidate with no copy: exit 3, `[stand_copy_fresh] this deploy migrates the database (checkout 0074_legacy_redecisions, database 0073_ird_section) and the stand holds real data, and there is no fresh copy receipt … Nothing was built or started.` The same containers kept running, the site answered 200, the database stayed at `0073`. The checkout was left at the candidate, as `deploy-local.sh` leaves it.
+3. **The owner's release command** (`.local/handoff/l9-release.sh run`, the word «да»): `dump-db`, `inventory-s3`, `fetch`, the restore test («restored here and its fingerprint reproduced»), `attest <stamp> <dump> <report> publish <sha>`, then `deploy.sh`: «under the open copy …, attested for this commit», «migrating 0073_ird_section -> 0074_legacy_redecisions under the copy», the grants, `verify-deployed.sh` («the deployed stack IS this tree»), `resume`. Exit 0; 1 min 10 s with the writers stopped on this small stand.
+4. **The repeat pass of 213 on the released stand** (`l9-copy.sh run 213_…`, the words «повтор» and «да»), the loader in the one-off `api` container as the application role: 16 versions replayed, 1,953 decisions already present, 4 revised, nothing refused; 1,957 keys in `decision_memory_legacy_key`, written by the migration.
+
+Not rehearsed, and why it is covered: `deploy-local.sh` itself (the stand-in ran what its remote block runs after the fetch: the checkout, `deploy.sh`, `verify-deployed.sh`). It ran on the real server on 2026-11-30 (`9d2775d27`, by hand) and by the timer since; its `--sha` form and the guard `stand-copy-fresh` are held by `tests/unit/deploy/test_deploy_local.py` and `tests/integration/composition/test_stand_copy_fresh.py` (60 pass). The server's restore test takes 1 min 13 s and its build is longer than the stand's cached one, so the real window is longer than 1 min 10 s; it was not measured.
 
 ## Release
 It carries a migration, and the stand holds real data, so the deploy needs a fresh copy attested for `publish` and still open (`R-146t`, `deploy.sh` guard `stand-copy-fresh`): a window of several minutes with the site stopped. `l9-copy.sh` attests `import` and is not that receipt. Publishing to `origin/main` needs the owner's «да» for the SHA (`R-159t`).
+
+The order, as rehearsed:
+1. The push to `origin/main`. The timer's deploy is refused `[stand_copy_fresh]` before the build; the site keeps running the previous images, and the timer does not try that SHA again.
+2. The owner runs `sudo bash .local/handoff/l9-release.sh run`: the copy, the restore test, `attest … publish <the published SHA>`, `deploy-local.sh --deploy-path /srv/newauditmanager --sha <SHA>`, `resume`. On any failure after the stop it resumes the site itself.
+3. The owner runs `sudo bash .local/handoff/l9-copy.sh run 213_Mosfilmovskaya_31A_KingSons` (the word «повтор»): the repeat pass that corrects the 4 decisions.
+Between steps 1 and 2 the checkout holds the new loader and the `api` image the old code, so no load is run in that interval.
 
 ## Integration and rollback
 - The migration adds two tables and changes no existing row. Its downgrade is refused once a decision has been appended or an imported case forgotten.
