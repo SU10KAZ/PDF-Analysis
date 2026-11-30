@@ -128,7 +128,9 @@ NAME="stand-copy-restore-$STAMP-$$"
 STARTED=no
 cleanup() {
     if [ "$STARTED" = yes ]; then
-        docker rm --force "$NAME" > /dev/null 2>&1 || true
+        # `--volumes`: the image declares its data directory a volume, and `rm --force` of a `--rm` container leaves that anonymous
+        # volume behind: a whole copy of the client database on this disk. Measured on the fork server, 2026-11-30 (2.4 GB).
+        docker rm --force --volumes "$NAME" > /dev/null 2>&1 || true
     fi
 }
 trap cleanup EXIT
@@ -165,16 +167,19 @@ fi
 # <<< guard: dump-restored
 
 SQL="$(sed -n '/^-- >>> stand-fingerprint-v1$/,/^-- <<< stand-fingerprint-v1$/p' "$COPY_SERVE")"
+# NOT `LINES`: that name is bash's own. With `checkwinsize` (on by default since bash 5.0) a shell that has a terminal rewrites it
+# with the window's height after every external command. Run by hand on the fork server on 2026-11-30, this script compared the
+# stand's fingerprint with the SHA-256 of "9", the height of the operator's window, and refused a sound copy.
 # >>> guard: fingerprint-read
 if [ -z "$SQL" ] \
-    || ! LINES="$(printf '%s\n' "$SQL" | docker exec -i "$NAME" psql --quiet --no-align --tuples-only --no-psqlrc \
+    || ! FINGERPRINT_LINES="$(printf '%s\n' "$SQL" | docker exec -i "$NAME" psql --quiet --no-align --tuples-only --no-psqlrc \
             --set ON_ERROR_STOP=1 --username restore --dbname restore 2>&1)" \
-    || ! fc_fingerprint_lines_valid "$LINES"; then
-    fc_refuse fingerprint-read "the fingerprint query did not print one line per table." "$(printf '%s' "${LINES:-}" | head -n 3)"
+    || ! fc_fingerprint_lines_valid "$FINGERPRINT_LINES"; then
+    fc_refuse fingerprint-read "the fingerprint query did not print one line per table." "$(printf '%s' "${FINGERPRINT_LINES:-}" | head -n 3)"
 fi
 # <<< guard: fingerprint-read
 
-REPRODUCED="$(fc_fingerprint_json "$LINES")"
+REPRODUCED="$(fc_fingerprint_json "$FINGERPRINT_LINES")"
 # >>> guard: fingerprint-reproduced
 if [ "$REPRODUCED" != "$FINGERPRINT_RECORD" ]; then
     fc_refuse fingerprint-reproduced "the restored dump's fingerprint is not the stand's: the copy does not describe the database it was taken from." \
@@ -197,7 +202,7 @@ REPORT="$DIR/restore-report.txt"
     printf 'restore_image: %s\n' "$IMAGE"
     printf 'restore_image_id: %s\n' "$(docker image inspect --format '{{.Id}}' "$IMAGE" 2>/dev/null || echo unknown)"
     printf 'fingerprint_sha256: %s (reproduced)\n' "$(fc_json_member "$REPRODUCED" sha256)"
-    printf 'fingerprint_tables: %s\n' "$(printf '%s\n' "$LINES" | grep -c .)"
+    printf 'fingerprint_tables: %s\n' "$(printf '%s\n' "$FINGERPRINT_LINES" | grep -c .)"
     printf 'inventory_sha256: %s\n' "$INVENTORY_SHA"
     printf 'inventory_objects: %s\n' "$INVENTORY_COUNT"
     printf 'inventory_bytes: %s\n' "$INVENTORY_BYTES"

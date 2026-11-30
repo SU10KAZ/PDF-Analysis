@@ -132,3 +132,25 @@ A repeat changes nothing, and every run ends with a reconciliation report.
 - **`resume`:** the record closed. A further `load` was then refused («it is not open»).
 - **Not rehearsed:** stopping and starting `web`, `api` and `worker` (the throwaway stack ran none; that is `copy-serve.sh`'s own tested behaviour), and a database of the real stack's size.
 - **Release `8950f607b`** reached the server by the timer at 12:05 MSK; the new files came out 0755/0644, so the umask fix of `9d2775d27` holds on a real deploy.
+
+## The first attempt on the real stack (2026-11-30, 12:15 MSK): refused, nothing loaded
+- **What happened.** The owner ran `copy`, `load` and `resume` in one paste.
+  - `dump-db` (384 MB) and `inventory-s3` (28,920 objects) completed.
+  - `restore-test.sh` refused `[fingerprint-reproduced]` and named every table as differing.
+  - `legacy-import.sh --apply` then refused, because the record was not attested. Nothing was loaded and no marker was written.
+  - `resume` started `web`, `api` and `worker` and closed the record.
+- **Cause: a defect of `restore-test.sh`, not of the copy.** It kept the fingerprint query's output in `LINES`. That name is bash's own: with `checkwinsize` (on by default since bash 5.0) a shell whose standard error is a terminal rewrites it with the window's height after every external command.
+  - The value printed as «here» is the SHA-256 of `9`, the height of the owner's window: `2e6d31a5…6b8a`.
+  - Every earlier run had no terminal (tests, the rehearsal of this session), so the defect never showed.
+- **Second defect found with it.** The script removed its `--rm` container with `docker rm --force`, which leaves the image's anonymous data volume behind: 2.4 GB, a whole copy of the stand's database. That volume and the rehearsal's (75 MB) were verified as PostgreSQL data directories used by no container, and removed by id.
+- **Fix:** the variable is `FINGERPRINT_LINES`, and the removal names `--volumes`.
+- **Tests:**
+  - `test_the_restore_test_reproduces_the_fingerprint_when_an_operator_runs_it_in_a_terminal` runs the script with a nine-line terminal on standard error. A copy of the script with the old name is refused there with the same `2e6d31a5…` value, and passes without a terminal.
+  - `test_the_restore_test_removes_its_container_with_the_volume_the_image_declares`.
+  - `tests/contract/test_shell_reserved_names.py`: no shell script under `infra`, `scripts` or `tools` assigns `LINES` or `COLUMNS`.
+  - `test_stand_copy_refusals.py`, `test_stand_copy_fresh.py` and the new contract test: 204 passed, 2 skipped.
+- **Rehearsed again on a throwaway stack under a nine-line terminal** (`script`, `stty rows 9`), with `api` running. The owner's helper now has one command, `run <object>`:
+  - it asks for the administrator's login and checks that the account exists, then asks for the word «да», all before anything stops;
+  - a wrong login and a declined confirmation both stop before the site does;
+  - a full `run`: `api` stopped, the fingerprint reproduced, the copy attested, 213 loaded (16 versions; on the second pass 16 `replayed` and 1,957 `already_present`), `api` started again, 4 min 23 s of downtime, and no volume left behind;
+  - a failure after the stop starts the writers again by itself.

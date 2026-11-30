@@ -278,6 +278,7 @@ if argv[:1] == ["exec"]:
     sys.exit(0)
 if argv[:1] == ["rm"]:
     state["removed"] = argv[-1]
+    state["removed_with_volumes"] = "--volumes" in argv or "-v" in argv
     save()
     sys.exit(0)
 sys.exit(0)
@@ -541,6 +542,52 @@ def _here(stand: Stand, script: str, *args: str, env: dict[str, str | None] | No
         ["bash", str(path), *args], capture_output=True, text=True,
         env=_environment(stand, env), cwd=stand.root, timeout=120, stdin=subprocess.DEVNULL,
     ))
+
+
+def _here_on_a_terminal(stand: Stand, script: str, *args: str, rows: int = 9) -> Ran:
+    """`_here`, but as an operator runs it by hand inside `$(...)`: standard input and standard error are a terminal `rows` lines
+    high (the session's controlling one) and standard output is a pipe. bash (`checkwinsize`, on by default since 5.0) asks the
+    terminal on standard error for its size after every external command and rewrites its own `LINES` and `COLUMNS`."""
+    import pty
+    import struct
+    import termios
+    import threading
+
+    path = {"restore-test.sh": stand.here / "scripts/stand-copy/restore-test.sh"}[script]
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, 80, 0, 0))
+
+    def take_the_terminal() -> None:
+        os.setsid()
+        fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+    process = subprocess.Popen(
+        ["bash", str(path), *args], stdin=slave, stdout=subprocess.PIPE, stderr=slave, text=True, pass_fds=(slave,),
+        env=_environment(stand, None), cwd=stand.root, preexec_fn=take_the_terminal,
+    )
+    os.close(slave)
+    shown: list[bytes] = []
+
+    def read_the_terminal() -> None:
+        while True:
+            try:
+                chunk = os.read(master, 65536)
+            except OSError:      # EIO: every writer of the terminal has gone
+                return
+            if not chunk:
+                return
+            shown.append(chunk)
+
+    reader = threading.Thread(target=read_the_terminal, daemon=True)
+    reader.start()
+    try:
+        out, _ = process.communicate(timeout=120)
+    finally:
+        process.kill()
+        reader.join(timeout=10)
+        os.close(master)
+    err = b"".join(shown).decode("utf-8", "replace").replace("\r\n", "\n")
+    return Ran(subprocess.CompletedProcess(process.args, process.returncode, out, err))
 
 
 @contextmanager
@@ -1205,6 +1252,43 @@ def test_the_whole_copy_binds_both_digests_and_deploy_follows_the_record(tmp_pat
     assert resumed.code == 0, resumed.err
     assert sorted(stand.state()["running"]) == ["api", "web", "worker"]
     assert _deploy_word(_deploy(stand, clone)) == "passed", "a closed record changes nothing"
+
+
+def test_the_restore_test_reproduces_the_fingerprint_when_an_operator_runs_it_in_a_terminal(tmp_path: Path) -> None:
+    """Run by hand on the fork server (2026-11-30), `restore-test.sh` refused a sound copy: it kept the query's output in `LINES`,
+    bash rewrote that with the window's height, and the copy was compared with the SHA-256 of "9". The same nine-line terminal
+    here: the copy reproduces. A copy of the script that keeps the output in `LINES` again shows the terminal is what this holds."""
+    stand = _stage(tmp_path)
+    pulled = _pulled(stand, _inventoried(stand))
+    script = stand.here / "scripts/stand-copy/restore-test.sh"
+    fixed = script.read_text()
+
+    restored = _here_on_a_terminal(stand, "restore-test.sh", str(pulled))
+    assert restored.code == 0, (restored.out, restored.err)
+    assert "restored here and its fingerprint reproduced" in restored.out
+
+    script.write_text(re.sub(r"\bFINGERPRINT_LINES\b", "LINES", fixed))
+    (pulled / "restore-report.txt").unlink()
+    clobbered = _here_on_a_terminal(stand, "restore-test.sh", str(pulled))
+    nine = hashlib.sha256(b"9\n").hexdigest()
+    assert clobbered.refused("fingerprint-reproduced") and f"here:  {nine}" in clobbered.err, (clobbered.out, clobbered.err)
+
+    # Without a terminal the old name went unnoticed, which is how every earlier run of this script passed.
+    assert _here(stand, "restore-test.sh", str(pulled)).code == 0
+
+
+def test_the_restore_test_removes_its_container_with_the_volume_the_image_declares(tmp_path: Path) -> None:
+    """`docker rm --force` of a `--rm` container leaves the image's anonymous data volume behind: a whole copy of the client database
+    (2.4 GB on the fork server, 2026-11-30). The removal names `--volumes`, on success and on a refusal."""
+    stand = _stage(tmp_path)
+    pulled = _pulled(stand, _inventoried(stand))
+    assert _here(stand, "restore-test.sh", str(pulled)).code == 0
+    assert stand.state()["removed"].startswith("stand-copy-restore-") and stand.state()["removed_with_volumes"] is True
+
+    stand.set_state(restored_fingerprint=OTHER_FINGERPRINT, removed="", removed_with_volumes=False)
+    (pulled / "restore-report.txt").unlink()
+    assert _here(stand, "restore-test.sh", str(pulled)).refused("fingerprint-reproduced")
+    assert stand.state()["removed"].startswith("stand-copy-restore-") and stand.state()["removed_with_volumes"] is True
 
 
 def test_an_import_record_and_a_waiver_both_stop_deploy(tmp_path: Path) -> None:
