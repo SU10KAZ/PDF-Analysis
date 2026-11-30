@@ -91,7 +91,8 @@ def test_the_four_classes_partition_the_tables_schema_coverage_declares() -> Non
     # `0065_norm_crop_render` (`CRIT-SEAL-52`) adds one (165): the PNG render of a norm page.
     # `0066_run_deletion` (`RUN-DELETE-01`) adds one (166): the tombstone of a deleted run; `0067_precedents_wave5` (`CRIT-SEAL-53`) adds four (170):
     # a pattern with its journal, the parameter facts and the cross evidence. `0069_account_last_project` (`UIP-G-05`) adds one (171): the object an account chose last. `0072_decision_memory_imported` (`FORK-L9B`) adds one (172): the provenance of an imported case.
-    assert len(coverage.TABLES) == 172
+    # `0074_legacy_redecisions` (`FORK-L9D`) adds two (174): the digest of an imported case's legacy key and the provenance of an appended decision.
+    assert len(coverage.TABLES) == 174
 
 
 def test_every_table_has_its_privileges_from_its_class() -> None:

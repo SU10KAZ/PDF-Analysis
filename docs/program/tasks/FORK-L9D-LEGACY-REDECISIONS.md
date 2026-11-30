@@ -77,9 +77,14 @@ Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `at
 - `tests/integration/legacy_import/test_loader.py` (2): pass. The second loads, changes the old data and repeats twice.
 - `tests/integration/db/` memory, shape and lifecycle suites: the same 5 failures before and after the change, all of them pins of this fork older than this task (4 expect the head `0067`; 1 is the identity-format sweep with 3 older columns).
 - Constraint and index counts of `schema_coverage.py` were measured at `0074`: c 1621, f 422, p 173, t 9, u 145; 552 indexes.
+- `tests/integration/recovery/test_memory_forget.py` (46): pass. The new case runs the operator's tool on an imported case that holds an appended decision: the provenance, the texts and the content go; the case, its two decisions and the key's digest stay; a repeat of `import_legacy_case` writes nothing.
+- `tests/integration/db/test_schema_invariant_inventory.py`, resealed from a fresh database at `0074`: columns 1956 → 1965, relations 186 → 188, constraints 2357 → 2370, indexes 547 → 552, triggers 306 → 309; every other family is unchanged.
+- `tests/integration/db/test_application_role_grants.py` and `tests/integration/recovery/test_grant_classification.py` (with `psql` on `PATH`): 139 pass. The application role inserts into and reads both new tables and can neither update nor delete in them. The 2 failures are the dump-and-restore shapes, which fail the same way before the change.
+- `tests/integration/recovery/test_product_purge.py`, `test_schema_coverage.py`: the same 2 failures before and after (`test_every_event_type_and_command_type…`, `test_a_dry_run_prints…`).
 
-## Rehearsal
-Recorded below when run: 213 loaded under the old rule and repeated under the new one (expected: 4 revised, the rest already present, nothing refused), then 214 whole and a second pass that changes nothing.
+## Rehearsal (2026-11-30, throwaway PostgreSQL and MinIO, the loader on the host with `--rehearsal`)
+- **213 as on the real stack, then the repeat.** Loaded with the code of `6419882f3` on a database at `0073` (214 s): 16 versions, 1,957 decisions, 173 with a document and 1,784 without, the numbers of the real load. The database was then moved to `0074` with the code of `eefc27d20` (every one of the 1,957 cases got its key) and the load repeated (211 s): 16 versions replayed, 1,953 decisions already present, **4 revised**, nothing refused. The four are `133_23-ГК-ОВ1.1` `F-006`, `F-017`, `REG-…-1` and `REG-…-4`: each now holds two decisions, and the current one is Калинина А.'s rejection of 2026-10-27 18:47 MSK; the first (`su10_registry`, 2026-05-30) stays.
+- **214 whole under the new rule, and a second pass:** recorded below when finished.
 
 ## Release
 It carries a migration, and the stand holds real data, so the deploy needs a fresh copy attested for `publish` and still open (`R-146t`, `deploy.sh` guard `stand-copy-fresh`): a window of several minutes with the site stopped. `l9-copy.sh` attests `import` and is not that receipt. Publishing to `origin/main` needs the owner's «да» for the SHA (`R-159t`).
