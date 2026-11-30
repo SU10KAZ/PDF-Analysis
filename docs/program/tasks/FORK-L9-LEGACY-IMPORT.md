@@ -86,3 +86,16 @@ The fork's data lane.
 - **Host repair by the owner (sudo):** `git ls-files -z | xargs -0 chmod go+rX` and the two new directories, then a manual `deploy-local.sh`.
 - **Result (2026-11-30 10:33 MSK):** `DEPLOY OK 9d2775d27`. `verify-deployed.sh` says the deployed stack is this tree; every service is healthy, the database is at head, and the schema conforms. No tracked file is left unreadable, and `alpha.env`/`provider.env` stay 0600.
 - **Next (stages 2–3):** the one-off copy of `R-88`/`R-110`, then the real load of object 213.
+
+## The old system is still in use (measured 2026-11-30, read-only)
+Found while preparing the rehearsal of 214: its plan held 56 more decisions than the plan of 2026-11-27.
+- **A fresh inventory against the one of 2026-11-26** (four days): 49,241 → 49,479 decisions.
+  - 238 new: 178 in 214 and 60 in 314. None disappeared.
+  - Already-decided ones changed, all in 214: the reason of 98, the verdict of 18 (14 `rejected → accepted`, 4 the reverse), the reviewer and time of 2. The files are `expert_review.json` of five versions, written on 2026-11-27 and 2026-11-30 (the latest at 17:02 MSK).
+  - The text of no decision changed. 2 of the 56 are the spelling fix of `0823b8f02`, not new work.
+- **Files changed since 2026-11-23:** 214 (1,423, the latest today), 314 (3,467, today), 256 (3,056, the latest 2026-11-26), Stories (805, 2026-11-23). Untouched: 213 since 2026-11-02, 297 since 2026-11-20, 313 since 2026-11-02, 272 since 2026-09-05.
+- **What a load before the freeze does** (`load.py`, `import_legacy_case`):
+  - a decision made later comes over on the next pass, and so does a later version of a document;
+  - a decision **changed** after its load does not. Its key is the object, document, version and item; its digest covers the verdict, reason, reviewer and time. The next pass refuses it as a `conflict` and the imported case keeps the earlier value («never overwritten»). No tool replaces an imported case: a forget leaves its rows, so a repeat returns the same case.
+- **So stage 3's order is not free.** An object under work in PDF-proverka is loaded after work on it there has stopped (its own freeze, or day X), or the last pass needs a replace rule for imported cases, which is a product change that does not exist. Objects nobody touches (297, 272, 313) carry no such risk. The owner chooses (asked 2026-11-30).
+- The earlier wording «the next object is 214» was written without this check.
