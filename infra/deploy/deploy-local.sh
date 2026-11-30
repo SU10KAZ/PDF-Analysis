@@ -71,6 +71,11 @@ done
 # The remote script of `.github/workflows/deploy-auto.yml`, unchanged (the test compares the two byte for byte after the YAML's
 # indentation is removed). It reads its three arguments the way the workflow passes them: the commit, the checkout, the repository.
 run_workflow_script() { # run_workflow_script SHA CHECKOUT REPOSITORY
+    # `umask 022` for the checkout and the build, as `first-install.sh` clones under it. This script's own `umask 077` is for its
+    # log and state; under it `git checkout` wrote every file a release added or changed as 0600 (a directory 0700), and the images'
+    # non-root users could not read them: the first timer deploy of the fork, 6e4f52ceb on 2026-11-29, failed at `migrate` with
+    # `PermissionError` on the new migration. This function runs as the left side of a pipeline, so the mask stays in it.
+    umask 022
     bash -s -- "$1" "$2" "$3" 200>&- 201>&- <<'REMOTE'
 set -euo pipefail
 

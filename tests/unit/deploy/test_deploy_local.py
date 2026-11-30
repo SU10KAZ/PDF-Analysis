@@ -139,6 +139,32 @@ def test_the_tip_of_main_is_deployed_detached_and_logged(rig: Rig) -> None:
     assert git("status", "--porcelain", "--untracked-files=all", cwd=rig.deploy) == ""
 
 
+def test_what_a_release_adds_or_changes_is_readable_by_the_images_but_the_state_stays_private(rig: Rig) -> None:
+    """The checkout runs under umask 022, not the script's own 077: the fork's first timer deploy (6e4f52ceb, 2026-11-29) wrote
+    every changed file 0600 and every new directory 0700, and `migrate`, a non-root user in the image, could not read the
+    new migration."""
+    git("checkout", "-q", "main", cwd=rig.work)
+    (rig.work / "README").write_text("changed\n")
+    (rig.work / "db" / "versions").mkdir(parents=True)
+    (rig.work / "db" / "versions" / "0072_new.py").write_text("revision = '0072'\n")
+    tool = rig.work / "tool.sh"
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    git("add", "-A", cwd=rig.work)
+    git("commit", "-q", "-m", "release", cwd=rig.work)
+    git("push", "-q", "origin", "main", cwd=rig.work)
+    done = rig.deploy_local()
+    assert done.returncode == 0, done.stdout + done.stderr
+    mode = lambda path: path.stat().st_mode & 0o777  # noqa: E731
+    assert mode(rig.deploy / "README") == 0o644
+    assert mode(rig.deploy / "db" / "versions" / "0072_new.py") == 0o644
+    assert mode(rig.deploy / "db" / "versions") == 0o755 and mode(rig.deploy / "db") == 0o755
+    assert mode(rig.deploy / "tool.sh") == 0o755
+    assert mode(rig.state) == 0o700
+    assert mode(rig.log) & 0o077 == 0
+    assert git("status", "--porcelain", "--untracked-files=all", cwd=rig.deploy) == ""
+
+
 def test_a_named_commit_is_deployed_when_it_is_on_main(rig: Rig) -> None:
     rig.push("two")
     done = rig.deploy_local("--sha", rig.first)
