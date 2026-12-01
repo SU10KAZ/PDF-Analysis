@@ -1,6 +1,6 @@
 # FORK-L9D-LEGACY-REDECISIONS — a repeat pass brings over what PDF-proverka changed
 
-Status: **approved 2026-11-30 (`R-159v`, `R-159w`); built, not released.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
+Status: **approved 2026-11-30 (`R-159v`, `R-159w`); built; `a4b360795` published to `origin/main` on 2026-12-01 12:47 MSK with the owner's «да»; its deploy waits for the owner's `l9-release.sh run`.** Owner: the fork's single integrator. Follows `FORK-L9C-LEGACY-LOADER`; precedes the loads of objects that are still under work in PDF-proverka (`FORK-L9-LEGACY-IMPORT`, section «The old system is still in use»).
 
 ## Outcome
 - A decision of PDF-proverka is one event from one record. The inventory no longer builds a decision out of two.
@@ -89,6 +89,8 @@ Report counts: `imported`, `already_present`, `revised`, `separate_finding`, `at
 - **A third pass of 213** (209 s): 1,957 already present, nothing written.
 - **214 whole, before the version rule** (code of `eefc27d20`): 2,437 s (40 min 37 s). 250 versions loaded and 11 refused by the product's ingest (below); 23,501 decisions imported, of them 1,154 as separate findings under «number~hash»; no decision refused. **The second pass** (2,408 s): 250 versions replayed, 23,501 decisions already present, the 1,154 found again under their keys, nothing written. In the database: 23,501 cases, decisions and keys.
 - **What that load showed.** `13АВ-РД-АР1.1-К1` `F-004` held the log's finding twice, on `v001` (from its review file) and on `v002` (the log's entry, attached to the current version). The version rule above is the answer, and it is what remains to be rehearsed on 214: its plan is now 22,131 decisions with 69 separate findings. The write path and the loader's apply are unchanged by it.
+- **214 whole under the final rule** (code of `a4b360795`, with the version match): 2,483 s (41 min 23 s). 251 versions loaded and 10 refused by the product's ingest; 22,131 decisions imported, the plan's number, of them 69 as separate findings; no decision refused. **The second pass** (2,406 s): 251 versions replayed, 22,131 decisions already present, the 69 found again, nothing written. In the database: 22,131 cases, decisions and keys.
+- **The ingest's refusals move with the host's load.** The first rehearsals refused 11 versions (10 by the reader's limits), this one 10 (9): one document near the 120-second limit was read this time. A version refused in one pass and read in a later one leaves its decisions without a document link (below, known limits).
 
 ## Dress rehearsal of the release (2026-11-30, instance `l9rel`, the real `deploy.sh`, every owner command under a pty of 9 rows)
 The stand was brought to the server's state with the server's own steps, then released.
@@ -98,6 +100,12 @@ The stand was brought to the server's state with the server's own steps, then re
 4. **The repeat pass of 213 on the released stand** (`l9-copy.sh run 213_…`, the words «повтор» and «да»), the loader in the one-off `api` container as the application role: 16 versions replayed, 1,953 decisions already present, 4 revised, nothing refused; 1,957 keys in `decision_memory_legacy_key`, written by the migration.
 
 Not rehearsed, and why it is covered: `deploy-local.sh` itself (the stand-in ran what its remote block runs after the fetch: the checkout, `deploy.sh`, `verify-deployed.sh`). It ran on the real server on 2026-11-30 (`9d2775d27`, by hand) and by the timer since; its `--sha` form and the guard `stand-copy-fresh` are held by `tests/unit/deploy/test_deploy_local.py` and `tests/integration/composition/test_stand_copy_fresh.py` (60 pass). The server's restore test takes 1 min 13 s and its build is longer than the stand's cached one, so the real window is longer than 1 min 10 s; it was not measured.
+
+## Publication (2026-12-01)
+- The owner's answer to the poll «Отправлять a4b360795 в main?»: «Да, отправляй (Рекомендую)» (`R-159t`).
+- Before the push: the candidate tree clean, `origin/main` and the remote `main` both `a297e6141`, an ancestor of the candidate. Pushed `a297e6141..a4b360795` at 12:47 MSK, a fast-forward. The release record is `.local/handoff/release-candidate-a4b360795.md`.
+- Eight minutes later the seven `newauditmanager-*` containers were the same ones, all healthy; the timer's service had last exited with status 0. The deploy log and the server's checkout are readable by root only, so the refusal itself was not read from here; the owner's command shows the checkout and the database head before it stops anything.
+- Nothing else is pushed to `main` until the owner has run the release command: it deploys the tip of `main`, and the approval names this SHA.
 
 ## Release
 It carries a migration, and the stand holds real data, so the deploy needs a fresh copy attested for `publish` and still open (`R-146t`, `deploy.sh` guard `stand-copy-fresh`): a window of several minutes with the site stopped. `l9-copy.sh` attests `import` and is not that receipt. Publishing to `origin/main` needs the owner's «да» for the SHA (`R-159t`).
