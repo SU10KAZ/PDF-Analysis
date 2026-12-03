@@ -52,6 +52,12 @@ The two programs the envelope starts, run as it starts them over each refused PD
 - The plan is larger than on 2026-11-30 (261 versions, 225 documents, 2.82 GB, 22,131 decisions; now 276, 236, 3.04 GB, 22,257) because PDF-proverka is in use: 15 versions with a PDF appeared in those three days (`13АВ-РД-АР2-К3` `v001`, `13АВ-РД-АР2-К4-К5` `v002`, `13АВ-РД-АР2-К6` `v001`, `СТ26_01-14_АР6-РД` `v001`, `СТ26_01-14-СОФ1-РД` … `СОФ7-РД` `v001`, `13АВ-РД-ЭМ-К4` `v003`, `13АВ-РД-КК-К3-6` `v003`, `13АВ-РД-КК-К4-5` `v004`, `13АВ-РД-АПН-НС` `v002`). The loader's code is the same as then; the two plans were compared.
 - The two containers were removed by their ids afterwards.
 
+## Dress rehearsal on the stand (2026-12-03, instance `l9rel`, the real `deploy.sh`, the owner's command under a pty of 9 rows)
+1. **The release, commit `043cf9076`:** `deploy.sh` then `verify-deployed.sh`: «the deployed stack IS this tree (043cf9076)»; no migration, so no copy was asked for; `api`, `worker` and `web` healthy; the note loader's one-off run wrote `appended=1 unchanged=89` (revision 2 of `0.34.0`), the service's own run after it `unchanged=90`. A first try was refused `[stand_dir_unsearchable]` before any build: the call had not named the stand's own copy directory. Nothing was started by it.
+2. **The owner's load of 214** (`l9-copy.sh run 214_Alia_ASTERUS`, the login, «да» typed as `lf`), the loader in the stack's one-off `api` container as the application role: exit 0, the stand stopped for **14 min 6 s**, of which the load 13 min 50 s. 275 versions loaded, 1 refused (`13АВ-РД-НВ` `v002`), 235 documents, 22,257 decisions (9,106 with a document, 13,151 without), 69 separate findings: every count equal to the host rehearsal's.
+- So the reader's limits hold in the stack's container as on the host, which the note of 2026-11-30 left unmeasured.
+- The real server's window is longer by its copy: its dump and restore test took about 2 minutes on 2026-12-03 against seconds here. Expected: 16 to 18 minutes with the site stopped, not the 45 named before.
+
 ## Known limits
 - What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
 - `13АВ-РД-НВ` `v002` and any other version with a page without a text layer stay refused.
