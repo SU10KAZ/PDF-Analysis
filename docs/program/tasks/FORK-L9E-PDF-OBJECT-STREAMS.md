@@ -58,6 +58,12 @@ The two programs the envelope starts, run as it starts them over each refused PD
 - So the reader's limits hold in the stack's container as on the host, which the note of 2026-11-30 left unmeasured.
 - The real server's window is longer by its copy: its dump and restore test took about 2 minutes on 2026-12-03 against seconds here. Expected: 16 to 18 minutes with the site stopped, not the 45 named before.
 
+## Published and deployed (2026-12-04)
+- The owner's answer to the poll «Отправлять 2d7b4328a в main?»: «Да, отправляй (Рекомендую)» (`R-159t`). Before the push: the tree clean at `2d7b4328a`, the remote `main` at `a4b360795`, an ancestor. Pushed `a4b360795..2d7b4328a` at 01:31 MSK, a fast-forward.
+- The timer deployed it: `api` and `worker` created at 01:35:18 MSK from an image built that minute, both healthy; `migrate` and `release-notes` exited 0. Read from the image: `keep_object_streams` in the three files, `release-notes/0.34.0.json` at revision 2, the head still `0074`. The site answers.
+- Not read from here: the timer's log and `verify-deployed.sh` (root only). The note service's own run logs `unchanged=90`, as on the stand after its one-off run had appended.
+- Next: the owner's `l9-copy.sh run 214_Alia_ASTERUS`.
+
 ## Known limits
 - What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
 - `13АВ-РД-НВ` `v002` and any other version with a page without a text layer stay refused.
