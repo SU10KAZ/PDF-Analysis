@@ -36,7 +36,8 @@ def main() -> int:
     import pdfplumber
 
     from auditmanager.analysis.stages.extraction import (
-        _document_heap, _extract_page, _release, lay_out_text_only, probe_envelope,
+        _document_heap, _extract_page, _release, keep_object_streams, lay_out_text_only,
+        probe_envelope,
     )
     from auditmanager.shared.errors import DomainError
 
@@ -53,6 +54,7 @@ def main() -> int:
         characters = 0
         with _document_heap(), pdfplumber.open(source) as pdf:
             pdf.doc.caching = False
+            keep_object_streams(pdf.doc)
             if len(pdf.pages) != count:
                 _emit("failed", reason="page_count_disagreement")
                 return 1

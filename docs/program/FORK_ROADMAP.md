@@ -37,7 +37,8 @@ This file is the work queue of a **fork** of this repository: the product on its
 - LS3, L5 and L8 run in parallel. L8 owns the migration head during its wave.
 - L3 comes after L8 because both touch `src/auditmanager/precedents/vectors/intents.py`.
 - L9 brings PDF-proverka's data, the first client data. It therefore starts only after L6, with the one-off copy of `R-88`/`R-110`. It needs a migration only for a provenance table, and it takes the migration head only after L8's wave.
-- `FORK-L9D-LEGACY-REDECISIONS` (`R-159v`, `R-159w`, approved 2026-11-30) lets an object be loaded while PDF-proverka still works on it: a repeat pass appends a changed decision instead of refusing it. It takes the migration head (`0074`).
+- `FORK-L9D-LEGACY-REDECISIONS` (`R-159v`, `R-159w`, approved 2026-11-30) lets an object be loaded while PDF-proverka still works on it: a repeat pass appends a changed decision instead of refusing it. It takes the migration head (`0074`). Deployed on 2026-12-03 (`a4b360795`).
+- `FORK-L9E-PDF-OBJECT-STREAMS` (`R-159x`…`R-159z`, approved 2026-12-03) comes before the load of 214: nine of its versions were refused `pdf_reader_limits` because the readers parsed an object stream again for every lookup. Each is now parsed once; the reading limit is unchanged. No migration.
 
 ## Memory budget (a thesis; FORK-L0-MEASURE replaces it with measured figures)
 

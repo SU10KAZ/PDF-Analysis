@@ -87,11 +87,35 @@ def _pypdf_pages(descriptor: int) -> int | str:
         return "unparseable"
 
 
+def _keep_object_streams(document: Any) -> None:
+    """Parse each object stream of ``document`` once, with pdfminer's cache off (`FORK-L9E`).
+
+    The twin of ``analysis.stages.extraction.keep_object_streams``, whose docstring has the
+    reason and the measurements: with the cache off pdfminer parses a whole object stream again
+    for every object looked up in it, which made this program's read of an ordinary drawing set
+    last minutes (137 to 708 s for nine of them, against the envelope's 120 s) instead of
+    seconds. An object stream holds no stream, so no page's content is kept.
+    """
+    parse = document._get_objects
+    kept: dict[int, Any] = {}
+
+    def parse_once(stream: Any) -> Any:
+        key = stream.objid
+        if key is None:
+            return parse(stream)
+        if key not in kept:
+            kept[key] = parse(stream)
+        return kept[key]
+
+    document._get_objects = parse_once
+
+
 def _pdfplumber_pages(descriptor: int) -> int | None:
     """``pdfplumber``'s page count after every page's content streams decode, or ``None``.
 
-    Opened as ``extract_document`` opens it (pdfminer's object cache off), page by page, each
-    page released before the next is read. The decoded bytes are dropped at once.
+    Opened as ``extract_document`` opens it (pdfminer's object cache off, each object stream
+    parsed once), page by page, each page released before the next is read. The decoded bytes
+    are dropped at once.
     """
     import pdfplumber
     from pdfminer.pdftypes import stream_value
@@ -99,6 +123,7 @@ def _pdfplumber_pages(descriptor: int) -> int | None:
     try:
         with _stream(descriptor) as stream, pdfplumber.open(stream) as pdf:
             pdf.doc.caching = False
+            _keep_object_streams(pdf.doc)
             pages = pdf.pages
             count = len(pages)
             for page in pages:
@@ -138,6 +163,11 @@ def main(argv: list[str]) -> int:
     _limit(settings)
     import pdfplumber  # noqa: F401 - loaded before "ready", so a failure here is the server's
     import pypdf  # noqa: F401
+    from pdfminer.pdfdocument import PDFDocument
+
+    # What :func:`_keep_object_streams` wraps. A library without it stops here, before "ready":
+    # the server's fault, and not every document's ``text_unreadable``.
+    _ = PDFDocument._get_objects
 
     _say(READY)
     try:

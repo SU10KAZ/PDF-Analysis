@@ -1,0 +1,56 @@
+# FORK-L9E-PDF-OBJECT-STREAMS — a PDF kept in object streams is read in seconds
+
+**Authority:** `R-159x` (the versions of 214 the ingest refuses are read first), `R-159y` (this plan), `R-159z` (`13АВ-РД-НВ` `v002` stays out; its decisions load without a document). Owner's poll answers of 2026-12-03, `docs/program/OWNER_RULINGS_2026-09-17.md` section 3.77.
+
+## Outcome
+The nine versions of object 214 that the upload refused with `pdf_reader_limits` are accepted by the same envelope with the same limits (2 GiB, 120 s a read), and a run reads them in seconds a page instead of minutes. The reading limit is not raised.
+
+## What was measured (2026-12-03, read-only, a one-off container of the stand image, no network)
+The two programs the envelope starts, run as it starts them over each refused PDF, with ceilings far above the product's (12 GiB, 1,800 s):
+
+| Version | PDF | Pages | PDFium read | Stage read before | Stage read's pdfplumber part after |
+| --- | --- | --- | --- | --- | --- |
+| `13АВ-РД-АР4.1-К5` `v004` | 8.5 MB | 68 | 2.2 s | 182.6 s | 1.8 s |
+| `13АВ-РД-ОСПД-К3-К6.ПА` `v001` | 10.1 MB | 75 | 2.4 s | 206.9 s | 1.3 s |
+| `13АВ-РД-АК1-ПА_(Книга_1)` `v001` | 9.4 MB | 82 | 2.4 s | 147.0 s | 1.4 s |
+| `13АВ-РД-АК1-ПА_(Книга_1)` `v002` | 15.2 MB | 81 | 4.2 s | 137.1 s | 1.4 s |
+| `13АВ-РД-АК2-ПА` `v001` | 10.2 MB | 105 | 2.8 s | 358.8 s | 2.1 s |
+| `13АВ-РД-АПЗ.АПС-К2` `v001` | 20.3 MB | 133 | 4.6 s | 171.8 s | 1.3 s |
+| `13АВ-РД-АСКУВТ_(Книга_3)` `v002` | 21.0 MB | 83 | 6.4 s | 141.1 s | 1.7 s |
+| `13АВ-РД-АСКУЭ` `v001` | 32.5 MB | 109 | 9.8 s | 288.9 s | 2.6 s |
+| `13АВ-РД-АСКУЭ` `v002` | 26.8 MB | 150 | 8.2 s | 708.0 s | 4.7 s |
+
+- Memory was never the limit: the largest address space was 513 MiB (PDFium, `АК1-ПА` `v002`) and 329 MiB for the stage read.
+- Every one of the nine was readable; each was stopped by the stage reader's 120 s.
+- The cause, from a profile of the first: `pdfplumber` building its page list took 93 s (1.6 s with pdfminer's cache on), all of it in `PDFDocument._get_objects`, called 91 times. With `caching = False` (`W55B-FIX` X-2) pdfminer forgets a parsed object stream as well as the objects it resolved, and parses the whole stream again for every object it looks up in it. These documents keep their dictionaries in two to four object streams.
+- The run reads the same way: `extract_document` gave 34 of 68 pages of the first document in 392 s, and all 68 in 38 s (peak resident 257 MiB) once each object stream is parsed once.
+- Raising the limit instead would have needed more than 708 s a read, over nginx's 300 s for the API's answer, and would have left a run of such a document at tens of minutes.
+- `13АВ-РД-НВ` `v002` is another matter: 87 of its 156 pages have no text layer (pages 5, 15–26, 28–30, 35–98, 111–114, 149, 152, 153), and the envelope requires text on every page (`every_page_has_extractable_text`). `R-159z`: it stays out, and its 76 decisions load without a document. The poll put the count at 91; 87 is the count of the list.
+
+## What was built
+- `analysis.stages.extraction.keep_object_streams(document)`: the parser's result for each object stream is kept for the life of the document; `caching` stays off. An object stream holds no stream object (ISO 32000-1, 7.5.7), so no page's content is among what is kept. Called by `extract_document` and by the run's precheck child (`pdf_precheck_child.py`).
+- `ingest.stage_reader._keep_object_streams`: the same function, copied, because that program imports nothing of the product; a test holds the two bodies equal. The program checks that pdfminer still has `_get_objects` before it says `ready`, so a library without it is the server's fault and not every document's `text_unreadable`.
+- No limit, contract, migration, dependency or screen changes. `PDFDocument._get_objects` is private to pdfminer.six, which `pyproject.toml` pins.
+- Release note: `release-notes/0.34.0.json` revision 2, one `fixed` item on the object screen's upload.
+
+## Paths
+`src/auditmanager/analysis/stages/{extraction,pdf_precheck_child}.py`, `src/auditmanager/ingest/stage_reader.py`, `tests/support/object_stream_pdf.py`, `tests/unit/analysis/test_object_streams.py`, `tests/integration/ingest/test_object_streams_within_limits.py`, `release-notes/0.34.0.json`, `tests/contract/release_notes/test_release_notes_form.py` (the revision map), this file, `docs/program/FORK_ROADMAP.md`, `docs/program/OWNER_RULINGS_2026-09-17.md`.
+
+## Checks run (2026-12-03)
+- **The count of parses** (`tests/unit/analysis/test_object_streams.py`, 8 pass): the fixture is shown by pypdf, PDFium and pdfminer to keep its dictionaries in two object streams; with the cache off the library alone parses more often than there are pages; `extract_document` and the upload reader's `_pdfplumber_pages` parse each stream once; nothing kept is a stream; the extracted document is equal with and without the function; the two copies of the function are word for word the same; a document without `_get_objects` raises `AttributeError`, which the stage does not turn into `source_unreadable`.
+- **The two programs under a CPU ceiling** (`tests/integration/ingest/test_object_streams_within_limits.py`, 2 pass in 3.5 s): 40 pages sharing an object stream with 200,000 unread numbers, a ceiling of 10 s; `inspect_pdf` accepts it and the run's precheck returns its 40 pages. **Shown able to fail:** with the call taken out of `stage_reader.py` and of `pdf_precheck_child.py` both fail on the ceiling (20.6 s for the pair); the calls were put back.
+- **The nine real PDFs through `inspect_pdf` with the product's own limits** (the stand image, the tree's `src` mounted over it): all nine accepted, 6.4 to 22.4 s each for both reads; `13АВ-РД-НВ` `v002` refused `every_page_has_extractable_text`, as before.
+- **The same result on a real document:** `extract_document` over `13АВ-РД-АР4.1-К5` `v004` with the function and with it turned off gives equal documents (68 pages, 287,663 characters, the same SHA-256 of the whole result) in 38.6 s and 555.6 s.
+- **Around the change**, the tree and the commit before it side by side (`tests/unit/analysis`, `tests/unit/ingest`, the reader-bound, readers-agree, envelope-differential, page-release and collection-scope suites): 76 failed and 1,441 passed before, 76 failed and 1,451 passed after; the two failure lists are equal (the prompt-token guard and the finding-block scenarios, older than this work), and the ten more passes are the new tests. The page-release suite (`test_extraction_releases_each_page.py`), which holds what `W55B-FIX` X-2 bounded, passes on both.
+- **The release note:** `tests/contract/release_notes` (30 pass) with the revision map at `"0.34.0": 2`.
+- Not run: `make gate` (the owner's direct order is needed), the web suites (no web file changed), a browser journey (no screen changed). The project has no Python linter or type checker configured.
+
+## Known limits
+- What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
+- `13АВ-РД-НВ` `v002` and any other version with a page without a text layer stay refused.
+- Other legacy objects were not put through the ingest yet; only 213 and 214 were rehearsed.
+
+## Integration and rollback
+- No migration and no contract change: the release is deployed by the host timer after the push to `main`, which needs the owner's «да» for the SHA (`R-159t`). The site is not stopped for a copy.
+- Rollback is the revert of the commit: nothing is stored differently.
+- After the release: the rehearsal of 214 recorded below is the expectation for its real load (`l9-copy.sh run 214_Alia_ASTERUS`).

@@ -251,6 +251,7 @@ def extract_document(source: PdfSource, *, progress: PageProgress | None = None)
             # what this and the per-page release cost and save, and :func:`_document_heap`
             # for why the collection it runs does not scan the process's heap.
             pdf.doc.caching = False
+            keep_object_streams(pdf.doc)
             if len(pdf.pages) != declared_pages:
                 raise DomainError(
                     ErrorCode.ANALYSIS_INPUT_INVALID,
@@ -337,6 +338,49 @@ def _document_heap() -> Iterator[None]:
             if _heap_readers == 0 and _heap_freeze_is_ours:
                 gc.unfreeze()
                 _heap_freeze_is_ours = False
+
+
+def keep_object_streams(document: Any) -> None:
+    """Parse each object stream of ``document`` once, with pdfminer's cache off (`FORK-L9E`).
+
+    ``caching = False`` (:func:`extract_document`) makes pdfminer forget every object it
+    resolves, which is what keeps a page's decoded content streams from outliving the page. It
+    also makes it forget a *parsed object stream*: every lookup of an object kept in one -- a
+    page-tree node, a resource dictionary, a font -- then reads, inflates and parses that whole
+    stream again. A writer of PDF 1.5 keeps nearly every dictionary of a document in a few such
+    streams, so the page list alone cost one parse of a stream for every node of the page tree,
+    and each page as many again as it has resources.
+
+    Measured on nine drawing sets of the legacy object 214 (68 to 150 pages, 9 to 33 MB, two to
+    four object streams each; ``docs/program/tasks/FORK-L9E-PDF-OBJECT-STREAMS.md``): the upload's
+    stage reader took 137 to 708 s and takes 1.3 to 4.7 s; this function read 34 of 68 pages of
+    one in 392 s and reads the 68 in 38 s. The text is the same: the parse is the library's own,
+    asked once instead of every time.
+
+    What is kept, for the life of the document, is the parser's result for each object stream.
+    An object stream holds no stream (ISO 32000-1, 7.5.7), so no page's content is ever among
+    it -- dictionaries, arrays, names and numbers only -- and what `W55B-FIX` X-2 bounded stays
+    bounded (``tests/integration/analysis/test_extraction_releases_each_page.py``). pdfminer
+    with its cache on keeps the same and every other object besides.
+
+    ``_get_objects`` is pdfminer's own parse of one object stream: private to the library, which
+    ``pyproject.toml`` pins. A version without it fails here, on the first document and as the
+    server's fault, not by reading slowly (``tests/unit/analysis/test_object_streams.py``).
+    :mod:`auditmanager.ingest.stage_reader`, a program that imports nothing of the product, has
+    this function's twin.
+    """
+    parse = document._get_objects
+    kept: dict[int, Any] = {}
+
+    def parse_once(stream: Any) -> Any:
+        key = stream.objid
+        if key is None:
+            return parse(stream)
+        if key not in kept:
+            kept[key] = parse(stream)
+        return kept[key]
+
+    document._get_objects = parse_once
 
 
 def _release(page: Any) -> None:

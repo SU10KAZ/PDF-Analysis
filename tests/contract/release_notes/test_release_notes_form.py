@@ -181,7 +181,7 @@ def test_authored_shape_and_form() -> None:
     # 0.32.0 is at revision 2 (AGENTS §6.1): the real-screen walk after the interface change added four fixes (the phone header,
     # the review list row, the calendars' day-off figures, the badge qualifier) to the note that had reached main at revision 1.
     assert {entry["version"]: entry["revision"] for _, entry in entries} == {
-        "0.34.0": 1,
+        "0.34.0": 2,
         "0.33.0": 1,
         "0.32.0": 2,
         "0.31.1": 2,
