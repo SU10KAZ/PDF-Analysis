@@ -107,6 +107,18 @@ Not rehearsed, and why it is covered: `deploy-local.sh` itself (the stand-in ran
 - Eight minutes later the seven `newauditmanager-*` containers were the same ones, all healthy; the timer's service had last exited with status 0. The deploy log and the server's checkout are readable by root only, so the refusal itself was not read from here; the owner's command shows the checkout and the database head before it stops anything.
 - Nothing else is pushed to `main` until the owner has run the release command: it deploys the tip of `main`, and the approval names this SHA.
 
+## Deployed (2026-12-03)
+The owner ran both commands on 2026-12-03. The first tries of the release command (2026-12-01 and 2026-12-03) stopped at its confirmation and changed nothing: the word «да» arrived as `lf`, typed on the Latin layout. Both helpers take `lf` and `gjdnjh` since.
+
+Read from here (the container list, the `migrate` log, the image; no secret, nothing changed):
+- The image `newauditmanager-api:latest` (`sha256:d2ead559…`) was built at 12:09:49 MSK and holds `20261130_0074_legacy_redecisions.py` and the import code that reads the key table (`legacy_key_digest`). `api`, `worker`, `migrate` and `release-notes` were created from it at 12:09:56; `api`, `worker` and `web` are healthy.
+- `newauditmanager-migrate-1` runs `alembic upgrade head` from that image. It ran at 12:09:58, 12:10:48 and 12:21:40 MSK and its last run exited 0, so the database is at the image's head, `0074_legacy_redecisions`. Its log carries no «Running upgrade» line, as on the stand `l9rel`: `deploy.sh` migrates in a one-off `compose run --rm migrate`, and the service's own run finds nothing to do.
+- The repeat pass of 213 (`l9-copy.sh run 213_…`): the copy `20261203T091510Z` closed, the site stopped for 6 min 35 s, the last line «ГОТОВО: объект … загружен», which the helper prints only when the loader exits 0.
+
+Not read from here, and owed by the owner's two read-only commands (`l9-release.sh check`, `l9-copy.sh report`): the release command's own output and its `verify-deployed.sh` line, the server checkout's `HEAD`, `alembic_version` itself, and the counts of the repeat pass (expected: 1,953 already present, 4 revised, nothing refused). Until the report is read the 4 corrections are expected, not shown.
+
+A launch of `l9-copy.sh run 213_…` from 2026-11-30 14:25 MSK is still in the process list (PIDs 307743, 307992, 307993): stopped (`T`), no children, its terminal gone. It holds nothing and cannot take input.
+
 ## Release
 It carries a migration, and the stand holds real data, so the deploy needs a fresh copy attested for `publish` and still open (`R-146t`, `deploy.sh` guard `stand-copy-fresh`): a window of several minutes with the site stopped. `l9-copy.sh` attests `import` and is not that receipt. Publishing to `origin/main` needs the owner's «да» for the SHA (`R-159t`).
 
@@ -131,3 +143,5 @@ Between steps 1 and 2 the checkout holds the new loader and the `api` image the 
 
 ## Found on the way, not part of this task
 The rehearsal of 214 under the old rule (2026-11-30, 40 min 50 s, 250 of 261 versions loaded, 22,347 decisions) met 11 versions the product's own ingest refuses: 10 with `pdf_reader_limits` («Reading the document needed more memory or time than the accepted envelope allows») and 1 with a page that has no text layer (`13АВ-РД-НВ` `v002`). Their decisions load without a document. Whether the limits are the same in the stack's `api` container is not measured.
+
+Under the final rule (2026-11-30, both passes) the refused set was the same 10 versions, 9 by `pdf_reader_limits` and `13АВ-РД-НВ` `v002` by the page without a text layer; their PDFs are 9 to 46 MB. Counted from the inventory on 2026-12-03: 464 decisions of 214 name five of them (`13АВ-РД-АР4.1-К5` `v004` 125, `13АВ-РД-АК2-ПА` `v001` 121, `13АВ-РД-АСКУЭ` `v001` 82, `13АВ-РД-НВ` `v002` 76, `13АВ-РД-ОСПД-К3-К6.ПА` `v001` 60); the other five (`13АВ-РД-АК1-ПА_(Книга_1)` `v001` and `v002`, `13АВ-РД-АПЗ.АПС-К2` `v001`, `13АВ-РД-АСКУВТ_(Книга_3)` `v002`, `13АВ-РД-АСКУЭ` `v002`) carry none. Of the 22,131 decisions loaded, 13,491 have no document by the owner's earlier rulings (versions without a PDF, the old format); these 464 are among them. A refused version is tried again on every pass, so its document enters on a later pass once the ingest takes it; the link of a decision already loaded does not follow (see «Known limits»). What to do with the ten is the owner's choice before 214 is loaded.
