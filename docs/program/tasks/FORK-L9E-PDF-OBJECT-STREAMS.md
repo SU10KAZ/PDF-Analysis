@@ -45,6 +45,13 @@ The two programs the envelope starts, run as it starts them over each refused PD
 - **The release note:** `tests/contract/release_notes` (30 pass) with the revision map at `"0.34.0": 2`.
 - Not run: `make gate` (the owner's direct order is needed), the web suites (no web file changed), a browser journey (no screen changed). The project has no Python linter or type checker configured.
 
+## Rehearsal of 214 (2026-12-03, throwaway PostgreSQL 17.11 and MinIO, the loader on the host with `--rehearsal`, commit `02c79b0c3`)
+- One pass, exit 0, **624 s** (the pass of 2026-11-30 took about 41 minutes: the documents it accepted were read slowly too).
+- Versions: 275 loaded, **1 refused** (`13АВ-РД-НВ` `v002`, the page without a text layer), 104 old format, 193 without a PDF; 235 documents.
+- Decisions: 22,257 imported, 9,106 with a document and 13,151 without, 69 separate findings, 529 skipped for no text; 22,257 keys.
+- The plan is larger than on 2026-11-30 (261 versions, 225 documents, 2.82 GB, 22,131 decisions; now 276, 236, 3.04 GB, 22,257) because PDF-proverka is in use: 15 versions with a PDF appeared in those three days (`13АВ-РД-АР2-К3` `v001`, `13АВ-РД-АР2-К4-К5` `v002`, `13АВ-РД-АР2-К6` `v001`, `СТ26_01-14_АР6-РД` `v001`, `СТ26_01-14-СОФ1-РД` … `СОФ7-РД` `v001`, `13АВ-РД-ЭМ-К4` `v003`, `13АВ-РД-КК-К3-6` `v003`, `13АВ-РД-КК-К4-5` `v004`, `13АВ-РД-АПН-НС` `v002`). The loader's code is the same as then; the two plans were compared.
+- The two containers were removed by their ids afterwards.
+
 ## Known limits
 - What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
 - `13АВ-РД-НВ` `v002` and any other version with a page without a text layer stay refused.
