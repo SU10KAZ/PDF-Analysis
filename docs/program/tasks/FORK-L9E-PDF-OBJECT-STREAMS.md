@@ -64,10 +64,28 @@ The two programs the envelope starts, run as it starts them over each refused PD
 - Not read from here: the timer's log and `verify-deployed.sh` (root only). The note service's own run logs `unchanged=90`, as on the stand after its one-off run had appended.
 - Next: the owner's `l9-copy.sh run 214_Alia_ASTERUS`.
 
+## Rehearsal of the other six objects (2026-12-04, throwaway PostgreSQL and MinIO, the loader on the host with `--rehearsal`, commit `f4cc9a007`)
+One database for the six, 59 minutes in all, every pass exit 0. No version was refused `pdf_reader_limits`.
+
+| Object | Loaded | Refused | Other | Decisions | Time |
+| --- | --- | --- | --- | --- | --- |
+| `297_Sobytie_6_2_Donstroy` | 141 | 3 | 42 without a PDF | 7,318 (4,963 with a document) | 690 s |
+| `313_LOT_31_LSR` | 103 | 3 | 6 duplicate PDFs | none (comparison sources) | 311 s |
+| `272_Sadovnicheskaya_76_Balchug_Esteyt` | 50 | 2 | 46 duplicate PDFs | none | 100 s |
+| `256_Primavera_K14_Spartak` | 450 | 14 | 36 duplicate PDFs, 31 without a PDF | 12,865 (8,616 with a document), 36 separate findings | 1,941 s |
+| `314_Sobytie_6_1_Donstroy` | 117 | 3 | 17 without a PDF | 5,403 (4,363 with a document) | 364 s |
+| `Stories` | 108 | 2 | 16 duplicate PDFs | none | 163 s |
+
+The 27 refusals are of two rules, neither of them the reader's limits:
+- **A page without a text layer** (`every_page_has_extractable_text`), 22 versions, 824 decisions by the inventory of 2026-11-30: 14 of 256 (`77_2025-Р-ЛГ2.1_Часть_1_V1` … `Часть_7_V1`, `СТ2601-14-ИТП.АТМ-РД_V1`, `СТ26_01-14-НСС-РД_V1`, `СТ26_01-14-ТМ-РД_V1` `v002`, `СТ26_01-14-УУТЭ1-РД_V1` `v002` and `v003`, `СТ26_01-14-УУТЭ2-РД_V1` `v002`, `СТ26_01-14-ЭОМ.ИТП-РД_V1`; 777 decisions), 2 of 297 (`ПД-ОО542664-ВК0-1`, 47 decisions; `СТУ_ПБ_Изм.№2`), 1 of 314 (the `СТУ_Изм.№2…` text), 3 of 313 and 2 of 272 (comparison sources, no decisions).
+- **More than 500 pages** (`MAX_PAGES`, a quota the relaxed intake mode lifts), 5 versions, 205 decisions: `ПД-00542664-АОВ` of 297 (770 pages, 98 decisions), `ПД-00580716-СР0` (719 pages, 18) and `ПД-00580716-ЭОМ_0-3` (865 pages, 89) of 314, `005-01._МР-1586-00-П-ПЗ4` (545 pages) and `035._MP-1586-00-П-ООС1` (776 pages) of Stories.
+
+`R-159z` speaks of one version of 214. What to do with these 27 is the owner's choice before those objects are loaded; it does not hold 214. The two containers were removed by their ids.
+
 ## Known limits
 - What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
 - `13АВ-РД-НВ` `v002` and any other version with a page without a text layer stay refused.
-- Other legacy objects were not put through the ingest yet; only 213 and 214 were rehearsed.
+- The other six objects were rehearsed on the host only (see above), not in the stack's container.
 
 ## Integration and rollback
 - No migration and no contract change: the release is deployed by the host timer after the push to `main`, which needs the owner's «да» for the SHA (`R-159t`). The site is not stopped for a copy.
