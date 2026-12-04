@@ -118,3 +118,11 @@ The W13 record `20-uploadDocument.refusal.page_count` is not edited; the suite p
 
 ## Integration and rollback
 A fast-forward of `main` after the owner's «да» for the exact SHA; no migration, so the host timer deploys it with no copy and no stop for one. Then the owner loads 297 and 314 with `l9-copy.sh run <object>`. Rollback is a revert of the commit: a version of more than 500 pages stored meanwhile stays stored and readable (the database has no upper bound), is refused by a reverted run's precheck (`pdf_precheck_limits`) and by a reverted estimate, and nothing else depends on it.
+
+## Published and deployed (2026-12-04)
+- The owner's «Да, отправляй (Рекомендую)» for `fa5689dce938e71c96767cd053289a459bae3058` (`R-160e`). Rechecked before the push: clean tree, remote `main` = `2d7b4328a`, fast-forward. Pushed at 10:49 MSK. No dress rehearsal on a stand and no local web build (the owner's load limit; named in the poll).
+- The host timer deployed it by 10:52 MSK: the `api` and `web` images were built at 10:50, `api`, `worker` and `web` were recreated and are healthy, `migrate` and `release-notes` exited 0, the site answers (`/login` 200).
+- Read from the new `api` image in a one-off container without network: upload 1 000, precheck 1 000, section 1 000, comparison 500, `page_framing_reserve(1000)` 12 000; `release-notes/0.34.0.json` revision 3. The service run of the note loader printed `inserted=0 appended=0 unchanged=90 older=0`: the database already held what the image carries, after the owner-role run that `deploy.sh` makes before `up`.
+- Not read: the timer's log, the owner-role run's own output and `verify-deployed.sh` (root-only; the owner's `l9-release.sh check`).
+- `R-160f`: the block ceilings of a portal bundle are a separate measured task.
+- Open: the owner's load of 297 and 314 (`l9-copy.sh run 297_Sobytie_6_2_Donstroy`, `l9-copy.sh run 314_Sobytie_6_1_Donstroy`).

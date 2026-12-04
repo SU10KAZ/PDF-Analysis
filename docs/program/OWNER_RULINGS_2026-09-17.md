@@ -2324,3 +2324,16 @@ Asked after the measurement `R-160c` ordered (`docs/program/tasks/FORK-L9F-PAGE-
 | R-160d | «1000: загрузка и анализ (Рекомендую)» | The page quota is 1 000 for the upload envelope, the run's precheck, the analysis with its cost estimate and the Excel export. Comparison of versions stays at 500 pages, as a bound of its own: a longer version or comparison upload is refused there by name, until comparison is measured on long pairs separately. The model stages of a run were not measured on such documents; the owner sees the estimate before a run starts. `FORK-L9F`, a product change with its own release note. |
 
 A fact the measurement added to `R-160c`: of the five versions over 500 pages only three become acceptable (`ПД-00542664-АОВ` of 297, `ПД-00580716-СР0` and `ПД-00580716-ЭОМ_0-3` of 314). The two of Stories (`005-01._МР-1586-00-П-ПЗ4`, 545 pages; `035._MP-1586-00-П-ООС1`, 776 pages) have pages without a text layer (543 to 545; 5 and 6) and are refused by the text rule once the page rule lets them through, so they stay out under `R-160a` (Stories has no decisions to load without a document). Stories therefore does not wait for this change; 297 and 314 do.
+
+## 3.81 — R-160e, the candidate of `FORK-L9F` goes to `main`; R-160f, the block ceilings of a portal bundle are a separate measured step (owner's poll answers, 2026-12-04)
+
+Two polls in one message, after the report on the candidate `fa5689dce`.
+
+The first: «Выпуск «1000 страниц» готов: коммит fa5689dce, без изменений базы, сайт для копии не останавливается (перезапуск на минуту-две). Тесты вокруг изменения проходят; сборка сайта на стенде и платный анализ длинного документа не проверялись. Отправлять fa5689dce в main (это выкладка на рабочий сайт)?» The options: «Да, отправляй (Рекомендую)», «Сначала стенд», «Пока не отправлять».
+
+The second: «Архив с портала, загружаемый через сайт, ограничен ещё и числом блоков: 3000 всего и 1000 картинок. При плотности вашей выгрузки это примерно 640–700 страниц, дальше будет отказ «слишком много блоков», хотя страниц меньше 1000. Что делать с этим пределом?» The options: «Отдельно, после замера (Рекомендую)», «Оставить как есть», «Поднять в этом же выпуске».
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-160e | «Да, отправляй (Рекомендую)» | `fa5689dce938e71c96767cd053289a459bae3058` is pushed to `main` as a fast-forward of `2d7b4328a` (2026-12-04, 10:49 MSK) without a dress rehearsal on a stand; the host timer deploys it. |
+| R-160f | «Отдельно, после замера (Рекомендую)» | `bundle_envelope.MAX_BLOCKS` (3 000) and `MAX_IMAGE_BLOCKS` (1 000) do not move in `FORK-L9F`. Raising them is a task of its own: first a measurement of how a run crops and stores the images of 1 500 to 2 000 IMAGE blocks (`D-171`, `D-175`), then a release of its own. Until then a portal bundle of the owner's export density is accepted up to about 640 to 700 pages and refused `blocks_count` past that. |
