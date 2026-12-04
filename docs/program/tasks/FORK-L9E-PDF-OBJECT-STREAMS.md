@@ -80,7 +80,7 @@ The 27 refusals are of two rules, neither of them the reader's limits:
 - **A page without a text layer** (`every_page_has_extractable_text`), 22 versions, 824 decisions by the inventory of 2026-11-30: 14 of 256 (`77_2025-Р-ЛГ2.1_Часть_1_V1` … `Часть_7_V1`, `СТ2601-14-ИТП.АТМ-РД_V1`, `СТ26_01-14-НСС-РД_V1`, `СТ26_01-14-ТМ-РД_V1` `v002`, `СТ26_01-14-УУТЭ1-РД_V1` `v002` and `v003`, `СТ26_01-14-УУТЭ2-РД_V1` `v002`, `СТ26_01-14-ЭОМ.ИТП-РД_V1`; 777 decisions), 2 of 297 (`ПД-ОО542664-ВК0-1`, 47 decisions; `СТУ_ПБ_Изм.№2`), 1 of 314 (the `СТУ_Изм.№2…` text), 3 of 313 and 2 of 272 (comparison sources, no decisions).
 - **More than 500 pages** (`MAX_PAGES`, a quota the relaxed intake mode lifts), 5 versions, 205 decisions: `ПД-00542664-АОВ` of 297 (770 pages, 98 decisions), `ПД-00580716-СР0` (719 pages, 18) and `ПД-00580716-ЭОМ_0-3` (865 pages, 89) of 314, `005-01._МР-1586-00-П-ПЗ4` (545 pages) and `035._MP-1586-00-П-ООС1` (776 pages) of Stories.
 
-`R-159z` speaks of one version of 214. What to do with these 27 is the owner's choice before those objects are loaded; it does not hold 214. The two containers were removed by their ids.
+`R-160a` and `R-160b` (owner's poll answers, 2026-12-04): all 27 stay out, and their decisions load without a document, as `R-159z` ruled for the one version of 214. So the six objects can be loaded with the loader as it is. The two containers were removed by their ids.
 
 ## Known limits
 - What is kept grows with the number of object streams a document has. A document built to hold many large ones is stopped by the readers' address space, as before; with the library's cache on it would hold the same and more.
