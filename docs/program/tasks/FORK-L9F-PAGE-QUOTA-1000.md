@@ -68,7 +68,7 @@ Run one process at a time on four cores at low priority (the owner's limit for t
 | Integration: `qa_w55b/test_p1_upload_to_version`, `p02_journey/test_explicit_failures` | 27 passed |
 | `tests/characterization/w13_baseline` | record 20 and the new projection test pass; 83 passed and 16 failed, the same 16 as on the base (below) |
 | `tests/e2e/test_pc01_journey_conformance.py` | passed |
-| `tests/contract/test_alpha_acceptance_command.py` | 1 failed on the uncommitted tree only: the command refuses a checkout with uncommitted changes; rerun on the commit (handoff) |
+| `tests/contract/test_alpha_acceptance_command.py` | passed on the commit `b7bd58772` (84 passed together with the release-note form and `test_page_quota.py`); on the uncommitted tree one test failed because the command refuses a checkout with uncommitted changes |
 | `tests/contract/release_notes`, `tests/contract/program`, `test_doc_prose_facts`, `test_object_streams` | 113 passed, 2 failed, both red on the base too (below) |
 | `tools/fixtures/build_portal_bundles.py --check`, `build_ar_corpus.py --check`, `build_journey_inputs.py --check` | OK |
 | Web: `upload-envelope`, `upload-failure`, `widgets`, `version-upload-screen`, `envelope-encoding-and-delivery`, the rendered-language guard; `tsc`, `eslint` | 143 passed; no output from either tool |
