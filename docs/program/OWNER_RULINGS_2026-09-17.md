@@ -2306,3 +2306,11 @@ The occasion: the rehearsal of the six objects not yet loaded (297, 313, 272, 25
 | R-160b | Poll «Ещё 5 документов система не приняла, потому что в них больше 500 страниц (от 545 до 865)… к ним относятся 205 решений… Как поступить с этими пятью документами?»: «Решения без документа (Рекомендую)». The other options were «Поднять предел страниц» and «Придержать их решения». | The five PDFs do not enter and their 205 decisions load without a document. The quota of 500 pages is unchanged. |
 
 A refused version is tried again on every pass, so its document enters on a later pass if the rule that refused it changes; the link of a decision already loaded does not follow.
+
+## 3.79 — R-160c, the page quota is measured and raised; R-160b is withdrawn (owner's message, 2026-12-04)
+
+The owner's message, after answering `R-160b`: «я передумал давай Поднять предел страниц. Сначала измерить, как система читает и анализирует документы на 700–900 страниц, затем поднять предел для всех загрузок. Это изменение продукта со своим выпуском; объекты 297, 314 и Stories его ждут (213, 214, 256, 272, 313 не затронуты).»
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-160c | The second option of the poll of `R-160b`, chosen in place of the first. | `R-160b` is withdrawn: the five versions over 500 pages are to enter as documents. First a measurement of how the product reads and analyses documents of 700 to 900 pages, then the quota of 500 pages is raised for every upload: a product change with its own release. Objects 297, 314 and Stories are not loaded before it; 213, 214, 256, 272 and 313 do not wait. `R-160a` stands. |
