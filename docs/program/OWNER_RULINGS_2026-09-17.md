@@ -2314,3 +2314,13 @@ The owner's message, after answering `R-160b`: «я передумал дава�
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
 | R-160c | The second option of the poll of `R-160b`, chosen in place of the first. | `R-160b` is withdrawn: the five versions over 500 pages are to enter as documents. First a measurement of how the product reads and analyses documents of 700 to 900 pages, then the quota of 500 pages is raised for every upload: a product change with its own release. Objects 297, 314 and Stories are not loaded before it; 213, 214, 256, 272 and 313 do not wait. `R-160a` stands. |
+
+## 3.80 — R-160d, the page quota is 1 000 for an upload and its analysis; comparison keeps 500 (owner's poll answer, 2026-12-04)
+
+Asked after the measurement `R-160c` ordered (`docs/program/tasks/FORK-L9F-PAGE-QUOTA-1000.md`). The poll, as the owner read it: «Замер: документы на 719–865 страниц система принимает за 2–11 с (предел 120 с), шаги анализа без нейросети идут 1–7 минут, память до 289 МБ. Анализ нейросетью не запускался (платный), сравнение версий на таких документах не измерялось. Число 500 стоит примерно в 15 местах кода, на сайте и в 40 тестах. Какой объём изменения утверждаете?» The options: «1000: загрузка и анализ (Рекомендую)», «1000 везде, со сравнением», «Только приём и хранение».
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-160d | «1000: загрузка и анализ (Рекомендую)» | The page quota is 1 000 for the upload envelope, the run's precheck, the analysis with its cost estimate and the Excel export. Comparison of versions stays at 500 pages, as a bound of its own: a longer version or comparison upload is refused there by name, until comparison is measured on long pairs separately. The model stages of a run were not measured on such documents; the owner sees the estimate before a run starts. `FORK-L9F`, a product change with its own release note. |
+
+A fact the measurement added to `R-160c`: of the five versions over 500 pages only three become acceptable (`ПД-00542664-АОВ` of 297, `ПД-00580716-СР0` and `ПД-00580716-ЭОМ_0-3` of 314). The two of Stories (`005-01._МР-1586-00-П-ПЗ4`, 545 pages; `035._MP-1586-00-П-ООС1`, 776 pages) have pages without a text layer (543 to 545; 5 and 6) and are refused by the text rule once the page rule lets them through, so they stay out under `R-160a` (Stories has no decisions to load without a document). Stories therefore does not wait for this change; 297 and 314 do.

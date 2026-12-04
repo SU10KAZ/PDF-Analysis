@@ -701,12 +701,12 @@ not the walk, which was never going to do it.
 `W55B-INGEST-01`. The upload takes a portal bundle, a ZIP, and refuses a bare PDF, so the six
 drives of `refusals.mjs` are now: a bare PDF (`ar_baseline.pdf`), a text file (`not_a_pdf.txt`)
 and a sparse file past 250 MiB, each refused by the **browser** before a byte is sent; and
-`encrypted.zip`, `image_only.zip` and a 501-page bundle, each refused by the **server** with a
+`encrypted.zip`, `image_only.zip` and a 1001-page bundle, each refused by the **server** with a
 constraint the screen states in Russian. The bare PDF is refused by the browser here, so the
 server's own refusal of one (`portal_bundle_required`) is covered by
 `tests/integration/api/test_multipart_rules.py` through the HTTP route, not by this screen.
 
-Two of the six files are never committed: 250 MiB is too large and 501 pages exist only to sit
+Two of the six files are never committed: 250 MiB is too large and 1001 pages exist only to sit
 one past the limit. The drive builds them into a temporary directory with
 `tools/fixtures/build_journey_inputs.py` (Python, standard library; `E2E_PC01_PYTHON` names the
 interpreter, default `python3`) and deletes the directory afterwards. The oversize file is

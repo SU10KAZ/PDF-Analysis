@@ -4,7 +4,7 @@
  * The envelope is a product rule, not a UI preference: one ZIP archive holding a portal
  * bundle — the PDF the recognition portal exported with its block list (`_blocks.json`)
  * and its recognised text (`_results.md`), plus an optional HTML rendering and stamp
- * audit — at most 250 MiB and at most 500 pages, every page carrying an embedded text
+ * audit — at most 250 MiB and at most 1000 pages, every page carrying an embedded text
  * layer or at least one portal block. A bare PDF is refused. The contract states it on
  * `uploadDocument`, and the server is its authority.
  *
@@ -40,11 +40,17 @@ export const PC01_UPLOAD_ENVELOPE = {
   maxBytesLabel: '250 MiB',
   /**
    * The browser cannot count pages; it states the limit. The server counts them in the bundle's PDF member and
-   * refuses a document over it with `page_count`. 500 is the default deployment's bound (`MAX_PAGES` in
-   * `ingest/envelope.py`); a deployment that sets `AUDITMANAGER_INTAKE_RELAXED=1` lifts it, and the browser, which
-   * enforces nothing about pages, then states a stricter rule than the server holds.
+   * refuses a document over it with `page_count`. 1000 is the default deployment's bound (`MAX_PAGES` in
+   * `ingest/envelope.py`; 500 until the owner's ruling R-160d); a deployment that sets
+   * `AUDITMANAGER_INTAKE_RELAXED=1` lifts it, and the browser, which enforces nothing about pages, then states a
+   * stricter rule than the server holds.
    */
-  maxPages: 500,
+  maxPages: 1000,
+  /**
+   * A comparison upload («Сравнение версий») keeps a bound of its own, 500 pages (`MAX_COMPARISON_PAGES` in
+   * `ingest/comparison_pdf/envelope.py`, R-160d): the server names it in the refusal of a longer file.
+   */
+  comparisonMaxPages: 500,
 } as const;
 
 /**
@@ -195,6 +201,7 @@ const UPLOAD_CONSTRAINT_SENTENCES: Readonly<Record<string, string>> = {
  * this client states: it would print a limit the product no longer has.
  */
 const PAGE_COUNT_CONSTRAINT = `1 <= page_count <= ${PC01_UPLOAD_ENVELOPE.maxPages}`;
+const COMPARISON_PAGE_COUNT_CONSTRAINT = `1 <= page_count <= ${PC01_UPLOAD_ENVELOPE.comparisonMaxPages}`;
 const BYTE_SIZE_CONSTRAINT = `byte_size <= ${PC01_UPLOAD_ENVELOPE.maxBytes}`;
 
 /**
@@ -205,6 +212,9 @@ export function uploadConstraintSentence(constraint: unknown): string | null {
   if (typeof constraint !== 'string') return null;
   if (constraint === PAGE_COUNT_CONSTRAINT) {
     return `Число страниц PDF вне допустимых границ: от 1 до ${PC01_UPLOAD_ENVELOPE.maxPages}.`;
+  }
+  if (constraint === COMPARISON_PAGE_COUNT_CONSTRAINT) {
+    return `Число страниц PDF вне допустимых границ для сравнения версий: от 1 до ${PC01_UPLOAD_ENVELOPE.comparisonMaxPages}.`;
   }
   if (constraint === BYTE_SIZE_CONSTRAINT) {
     return `Размер больше допустимого: не более ${PC01_UPLOAD_ENVELOPE.maxBytesLabel}.`;

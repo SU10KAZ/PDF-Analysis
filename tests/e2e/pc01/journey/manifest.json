@@ -10767,7 +10767,7 @@
       "tool": "tools/fixtures/build_journey_inputs.py",
       "files": [
         "oversize_bundle.zip",
-        "bundle_501_pages.zip"
+        "bundle_1001_pages.zip"
       ]
     },
     "api": {
@@ -10885,13 +10885,13 @@
         ]
       },
       {
-        "fixture": "bundle_501_pages.zip",
+        "fixture": "bundle_1001_pages.zip",
         "generated": true,
         "rule": "ENV-PAGES",
         "refused_by": "server",
         "expect_status": 422,
         "error_code": "validation_failed",
-        "constraint": "1 <= page_count <= 500",
+        "constraint": "1 <= page_count <= 1000",
         "failure_kind": "unsupported_input",
         "expects_rendered": [
           "выходит за допустимые ограничения",
@@ -10900,7 +10900,7 @@
         "expects_rendered_from_envelope": [
           "page_count"
         ],
-        "$why_it_is_generated": "501 pages is the smallest document past the limit; it exists to sit one past it and is built into a temporary directory when the drive starts (tools/fixtures/build_journey_inputs.py)."
+        "$why_it_is_generated": "1001 pages is the smallest document past the limit (1000 pages since R-160d); it exists to sit one past it and is built into a temporary directory when the drive starts (tools/fixtures/build_journey_inputs.py)."
       }
     ]
   }

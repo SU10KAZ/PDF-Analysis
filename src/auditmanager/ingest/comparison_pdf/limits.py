@@ -33,10 +33,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import Final
 
-from auditmanager.ingest.envelope import MAX_BYTES, MAX_PAGES
+from auditmanager.ingest.envelope import MAX_BYTES
 from auditmanager.ingest.intake_mode import quota
 from auditmanager.shared.errors import DomainError, ErrorCode
 
+from .envelope import MAX_COMPARISON_PAGES
 from .names import group_key, name_hint
 
 __all__ = [
@@ -68,7 +69,7 @@ ACTIVE_UPLOADS_PER_INSTALLATION: Final[int] = 2
 PART_BYTES: Final[int] = 16 * 1024 * 1024
 #: ``comparison_upload_part.part_number`` is ``1..10000`` (S3's own bound); 250 MiB needs 16 at 16 MiB.
 _MAX_PART_NUMBER: Final[int] = 10_000
-assert MAX_PAGES == quota(500, 2**31 - 1)  # the declaration's own bound (``ComparisonUploadFileDeclaration.page_count``)
+assert MAX_COMPARISON_PAGES == quota(500, 2**31 - 1)  # the declaration's own bound (``ComparisonUploadFileDeclaration.page_count``)
 
 
 class DeclaredFile:

@@ -10,13 +10,14 @@ their consumers.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 from ar_corpus import document, pdfwrite
 from ar_corpus.pdfwrite import Name
 
 from . import portal_format as fmt
-from .bundle import PortalFiles, build_bundle, make_files, text_blocks
+from .bundle import GENERATOR_LIMITS, PortalFiles, build_bundle, make_files, text_blocks
 from .pdffacts import read_pages
 
 OVERSIZE_MAGIC = b"PK\x03\x04"           # the part still sniffs as a ZIP
@@ -143,17 +144,21 @@ def files_with_block(stem: str = "page_without_text_with_block", *, page_count: 
     return make_files(pdf, stem, blocks=blocks)
 
 
-def bundle_with_pages(count: int) -> bytes:
-    """A bundle around `pdf_with_n_pages(count)`: accepted up to 500 pages, refused past it.
+def bundle_with_pages(count: int, *, max_pages: int = fmt.MAX_PAGES) -> bytes:
+    """A bundle around `pdf_with_n_pages(count)`: accepted up to `max_pages` pages, refused past it.
 
-    The block list is capped at 500 pages because the pinned schema allows no more, so a
-    501-page bundle breaks the page-count rule and nothing else.
+    The block list is capped at `max_pages` pages, so a bundle of one page more breaks the
+    page-count rule and nothing else; the generator's own validation runs under the same bound.
+    `max_pages` defaults to the corpus' freeze value (500,
+    `fmt.MAX_PAGES`); a test of the product's envelope passes the product's own quota, which is
+    1 000 pages since `R-160d` (`FORK-L9F`).
     """
     pdf = pdf_with_n_pages(count)
     pages = read_pages(pdf)
-    files = make_files(pdf, f"pages_{count}", pages=pages[:fmt.MAX_PAGES])
-    expect = None if count <= fmt.MAX_PAGES else "page_count"
-    return build_bundle(files, expect=expect).data
+    files = make_files(pdf, f"pages_{count}", pages=pages[:max_pages])
+    expect = None if count <= max_pages else "page_count"
+    limits = dataclasses.replace(GENERATOR_LIMITS, max_pages=max_pages)
+    return build_bundle(files, expect=expect, limits=limits).data
 
 
 def bundle_without_block_on_textless_page() -> bytes:

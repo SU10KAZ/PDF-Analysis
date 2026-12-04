@@ -25,10 +25,11 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _BLOCK_ID = re.compile(r"blk_[0-9a-f]{32}\Z")
 _MAX_BLOCKS_BYTES = 4 * 1024 * 1024  # W55b admitted member ceiling
 _MAX_BLOCKS = 3000  # W55b admitted block ceiling
-#: ``ck_document_version_page_count`` since ``0021_portal_bundles`` (1..500). The reader
-#: first carried the pre-0021 bound of 30 and refused every longer admitted version as an
-#: unbound source (`W57B-NORMS-CATALOGUE-XLSX-01`).
-_MAX_PAGES = 500
+#: The upload envelope's page quota (``ingest.envelope.MAX_PAGES``: 1..1 000 since `R-160d`, 1..500 since
+#: ``0021_portal_bundles``), stated here and not imported: an export does not reach into the intake. The
+#: reader first carried the pre-0021 bound of 30 and refused every longer admitted version as an unbound
+#: source (`W57B-NORMS-CATALOGUE-XLSX-01`); ``tests/unit/ingest/test_page_quota.py`` holds the two equal.
+_MAX_PAGES = 1000
 _SOURCE = text("""
     SELECT v.version_uid, v.page_count,
            m.version_uid AS manifest_version_uid, m.role AS manifest_role,

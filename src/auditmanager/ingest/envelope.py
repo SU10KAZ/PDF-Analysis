@@ -162,10 +162,13 @@ PDF_MEMBER_BYTES: Final[int] = 250 * 1024 * 1024
 #: almost all of a bundle, and the browser pre-check, the API's body cap and the proxy's are
 #: set around it (``tests/e2e/test_upload_limit_headroom.py``) and stay finite in both modes.
 MAX_BYTES: Final[int] = quota(PDF_MEMBER_BYTES, 2**63 - 1)
-#: The schema agrees: ``ck_document_version_page_count CHECK (page_count BETWEEN 1 AND 500)``
-#: (migration 0044 widened it to the ``integer`` the relaxed mode needs).
+#: 1 to 1 000 pages (`R-160d`, `FORK-L9F`; 500 until then, R-116). The schema holds no upper bound of its
+#: own: ``ck_document_version_page_count`` is ``page_count >= 1`` since migration 0044. Measured before the
+#: quota moved: documents of 719 to 865 pages pass both readers in 2 to 11 s of their 120
+#: (``docs/program/tasks/FORK-L9F-PAGE-QUOTA-1000.md``). Comparison keeps 500 pages of its own
+#: (``comparison.version_reader.MAX_VERSION_PAGES``, ``comparison_pdf.envelope.MAX_COMPARISON_PAGES``).
 MIN_PAGES: Final[int] = 1
-MAX_PAGES: Final[int] = quota(500, 2**31 - 1)
+MAX_PAGES: Final[int] = quota(1000, 2**31 - 1)
 #: A page with fewer pypdfium2 characters than this is counted as text-less (the
 #: ``textless_pages`` of a version; ``W55B-FREEZE-01``). It is a count of what pypdfium2
 #: reads, line breaks included -- not a statement that the page has no text layer.
@@ -650,10 +653,11 @@ def page_text_refusal() -> DomainError:
     )
 
 
-def _page_count_refusal() -> DomainError:
+def _page_count_refusal(minimum: int = MIN_PAGES, maximum: int = MAX_PAGES) -> DomainError:
+    """The page-count refusal; the comparison envelope states its own bounds in it (`FORK-L9F`)."""
     return _refuse(
         "page_count",
-        f"{MIN_PAGES} <= page_count <= {MAX_PAGES}",
+        f"{minimum} <= page_count <= {maximum}",
         "The document carries more pages than the accepted envelope allows, or carries "
         "none at all.",
     )

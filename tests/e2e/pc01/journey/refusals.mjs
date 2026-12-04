@@ -146,7 +146,7 @@ const FIXTURE_DIR = REFUSALS?.fixture_dir ?? 'fixtures/synthetic/ar/negative';
 
 /**
  * The two inputs that are never committed, `W55B-INGEST-01`: a sparse file past 250 MiB and a
- * 501-page bundle. The generators are Python (`tools/fixtures/portal_bundle/generated.py`) and
+ * 1001-page bundle. The generators are Python (`tools/fixtures/portal_bundle/generated.py`) and
  * this drive is Node, so the tool named in `manifest.json` writes them into a temporary
  * directory that exists for the length of the drive. Nothing is written to the repository and
  * the sparse file is never allocated on disk (the tool refuses to build it otherwise).

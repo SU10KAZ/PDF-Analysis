@@ -25,9 +25,12 @@ MAX_ITEMS = 40
 #: The section-run bounds of a v3 plan (`SPRINT-SECTION-RUNTIME-1030`): sources, durable windows
 #: and text pages. A run that asked for ``relaxed_limits`` lifts them to the integer ceiling
 #: (`SECTION-STATS-UNCAPPED-1030`); no other run does (`REVIEW-FIX-BOUNDS-1102`).
+#: The text pages are the upload envelope's page quota (``ingest.envelope.MAX_PAGES``, 1 000 since `R-160d`):
+#: 1 000 pages are 63 windows of 16, so the three bounds still agree, and a PDF without portal blocks gives
+#: one source a page, 1 000 at most.
 SECTION_MAX_SOURCES = 1000
 SECTION_MAX_WINDOWS = 63
-SECTION_MAX_TEXT_PAGES = 500
+SECTION_MAX_TEXT_PAGES = 1000
 LIFTED_SECTION_BOUND = 2**31 - 1
 
 

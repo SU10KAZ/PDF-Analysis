@@ -10,9 +10,11 @@ pack carries bundles:
 - `fixtures/synthetic/ar/bundles/image_only.zip` — a bundle whose two pages have neither a text layer nor a block;
 - `fixtures/synthetic/ar/ar_baseline.pdf` — a bare PDF, which the application no longer accepts;
 - `fixtures/synthetic/ar/negative/not_a_pdf.txt` — a text file;
-- `generated/bundle_501_pages.zip` — a bundle around a 501-page PDF, one page past the limit. It is
-  **generated** by `tools/fixtures/build_journey_inputs.py` when the pack is built, so its bytes depend on the
-  compressor that built it and its digest is not pinned.
+- `generated/bundle_501_pages.zip` — a bundle around a 501-page PDF, one page past the limit of 500 pages the
+  pack was built under. It is **generated** by `tools/fixtures/build_journey_inputs.py` when the pack is built, so
+  its bytes depend on the compressor that built it and its digest is not pinned. Since `R-160d` (`FORK-L9F`,
+  2026-12-04) the limit is 1 000 pages and this file is **accepted**; the refusal input is `bundle_1001_pages.zip`,
+  which the tool writes from a checkout. The pack itself was not rebuilt.
 
 The file over the 250 MiB limit is not in the pack (it would be 251 MiB of nothing). Make a sparse stand-in
 with `truncate -s 251M oversize_bundle.zip`: it costs a few kilobytes of disk, and the browser refuses it before

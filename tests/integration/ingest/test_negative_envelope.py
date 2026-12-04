@@ -7,7 +7,7 @@ would pass against a probe that rejected everything for the wrong reason.
 `W55B-INGEST-01`: the upload is a portal bundle, so each case is a bundle whose PDF member
 (or whose archive) is the document the case is about -- the committed bundles
 (``encrypted.zip``, ``image_only.zip``), the committed text file and ZIP of other files, and
-the two stand-ins generated when the test runs (a sparse file past 250 MiB and a 501-page PDF).
+the two stand-ins generated when the test runs (a sparse file past 250 MiB and a PDF of one page past the quota).
 The bare-PDF path these cases used to take is gone (the last step of the lane): the PDF
 rules are exercised at the envelope itself by ``test_envelope_differential.py``, and a bare
 PDF is refused with ``portal_bundle_required`` by ``test_bundle_publication.py``.
@@ -29,7 +29,7 @@ from tests.integration.ingest.bundle_support import bundle_around, committed
 #:
 #: ``oversize.pdf`` and ``too_many_pages.pdf`` are no longer committed (`W55B-INGEST-01`): the
 #: limits are 250 MiB and 500 pages, and a file that size is generated when the test runs --
-#: a ZIP-headed sparse file one byte past the bound, and a 501-page PDF in a bundle. The case
+#: a ZIP-headed sparse file one byte past the bound, and a PDF of one page past the quota in a bundle. The case
 #: names are kept so the rule each one breaks reads the same as it always did.
 NEGATIVE_CASES = [
     ("not_a_pdf.txt", "content", "pdf_magic_bytes"),
@@ -61,7 +61,7 @@ def counts(engine) -> dict[str, int]:
 
 @pytest.mark.parametrize(("fixture", "field", "constraint"), NEGATIVE_CASES)
 def test_negative_fixture_is_refused_by_its_own_rule_and_publishes_nothing(
-    service, project, negative_pdf, sparse_upload, pdf_with_501_pages, key, engine, bucket_keys,
+    service, project, negative_pdf, sparse_upload, pdf_over_the_page_quota, key, engine, bucket_keys,
     fixture, field, constraint
 ) -> None:
     before_keys = set(bucket_keys())
@@ -73,7 +73,7 @@ def test_negative_fixture_is_refused_by_its_own_rule_and_publishes_nothing(
         opened = sparse_upload(MAX_BYTES + 1, head=b"PK\x03\x04").open("rb")
         content: object = opened
     elif fixture == "too_many_pages.pdf":
-        content = bundle_around(pdf_with_501_pages)
+        content = bundle_around(pdf_over_the_page_quota)
     elif fixture == "encrypted.pdf":
         content = committed("encrypted.zip")
     elif fixture == "image_only.pdf":

@@ -50,9 +50,9 @@ describe('the upload panel states the envelope before the file picker (U-09)', (
   it('prints the two limits of the bundle and none of the old ones', () => {
     const markup = panel();
     expect(markup).toContain('Не более 250 MiB на архив.');
-    expect(markup).toContain('Не более 500 страниц.');
+    expect(markup).toContain('Не более 1000 страниц.');
     expect(markup).toContain('Ограничения: 250 MiB');
-    expect(markup).toContain('и 500 страниц.');
+    expect(markup).toContain('и 1000 страниц.');
     expect(markup).not.toContain('25 MiB');
     expect(markup).not.toContain('30 страниц');
   });
@@ -80,7 +80,7 @@ describe('the upload panel states the envelope before the file picker (U-09)', (
   it('names both numeric limits, which is what a later validation_failed refers back to', () => {
     const markup = panel();
     expect(markup).toMatch(/\b250\s*MiB/);
-    expect(markup).toMatch(/\b500\s*страниц/);
+    expect(markup).toMatch(/\b1000\s*страниц/);
   });
 
   it('offers no run control at all: the run is started from the version address (D-16)', () => {

@@ -28,7 +28,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, Mapping, Protocol, Sequence
 
 from auditmanager.analysis.text.adapter import ModelRequest, ModelResponse, build_request
-from auditmanager.analysis.text.budget import MAX_ANALYSIS_WINDOWS, input_budget_characters
+from auditmanager.analysis.text.budget import MAX_ANALYSIS_WINDOWS, input_budget_characters, page_framing_reserve
 from auditmanager.analysis.text.chunk_preflight import (
     ChunkPreflightError,
     TextChunk,
@@ -130,6 +130,7 @@ def text_window_policy(
     relaxed_limits: bool = False,
     approved_window_characters: int | None = None,
     native_page_pieces: bool = False,
+    page_count: int | None = None,
 ) -> WindowPolicy | None:
     """The policy for a run, or ``None`` when the run is analysed in one call exactly as before.
 
@@ -150,6 +151,12 @@ def text_window_policy(
     In temporary raised-limit mode the monetary ceiling no longer chooses a window size. The fixed V1
     sizing baseline above and the normal output reserve keep the partition stable across worker restarts;
     the actual request uses the Run's distinct 64k bundle. The 12-window watchdog bound still applies.
+
+    ``page_count`` (`FORK-L9F`, `R-160d`) is the number of pages the text layer has. The per-call figure allows
+    for the framing of 500 pages; a longer document's figure -- whichever of the three above it is -- gives up
+    :func:`~auditmanager.analysis.text.budget.page_framing_reserve` characters, so a call that carries every
+    page still fits what the figure was computed for. ``None`` (the default) and at most 500 pages change
+    nothing.
     """
     if text_character_count is None:
         return None
@@ -169,6 +176,7 @@ def text_window_policy(
         call_budget = relaxed_window_characters(model_id, bundle, lock=lock)
     else:
         call_budget = input_budget_characters(model_id, ceiling_usd, lock=lock, bundle=bundle)
+    call_budget = max(0, call_budget - page_framing_reserve(page_count))
     if text_character_count + recognised_characters <= call_budget or max_windows == 1:
         return None
     return WindowPolicy(window_characters=call_budget, max_windows=max_windows, native_page_pieces=native_page_pieces)

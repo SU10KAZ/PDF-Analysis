@@ -25,10 +25,12 @@ from auditmanager.analysis.stages.extraction import extract_document
 from auditmanager.analysis.stages.source_preparation import _build_text_layer
 from auditmanager.analysis.text.budget import (
     CHARACTERS_PER_TOKEN,
+    FRAMED_PAGES,
     PAGE_FRAMING_ALLOWANCE_CHARACTERS,
     REFERENCE_DOCUMENT_CHARACTERS,
     _fixed_prompt_characters,
     input_budget_characters,
+    page_framing_reserve,
 )
 from auditmanager.analysis.text.lock import provider_lock
 from auditmanager.analysis.text.prompt import AR_TEXT_PROMPT_BUNDLE, render_document
@@ -178,10 +180,13 @@ class TestPypdfium2CountsTheTextThePromptIsBuiltFrom:
 
 
 class TestThePageFramingAllowanceCoversTheLargestDocumentTheEnvelopeAdmits:
-    def test_the_framing_of_a_maximum_page_document_fits_the_allowance(self) -> None:
+    """The allowance covers 500 pages; a longer document gives up a reserve for the rest (`FORK-L9F`, `R-160d`)."""
+
+    @staticmethod
+    def _framing(page_count: int) -> int:
         pages = [
             {"page_number": number, "char_start": 0, "char_end": 0, "text": ""}
-            for number in range(1, MAX_PAGES + 1)
+            for number in range(1, page_count + 1)
         ]
         layer = load_text_layer(
             {
@@ -192,13 +197,23 @@ class TestThePageFramingAllowanceCoversTheLargestDocumentTheEnvelopeAdmits:
                 "version_uid": "ver_01M2FRWKW5Z4JK0M0K6PXGHDBT",
             }
         )
-        framing = len(render_document(layer))
-        assert framing <= PAGE_FRAMING_ALLOWANCE_CHARACTERS, (
-            f"{MAX_PAGES} pages frame to {framing} characters; the allowance is "
-            f"{PAGE_FRAMING_ALLOWANCE_CHARACTERS}"
+        return len(render_document(layer))
+
+    def test_the_framing_of_a_maximum_page_document_fits_the_allowance_and_its_reserve(self) -> None:
+        framing = self._framing(MAX_PAGES)
+        room = PAGE_FRAMING_ALLOWANCE_CHARACTERS + page_framing_reserve(MAX_PAGES)
+        assert framing <= room, (
+            f"{MAX_PAGES} pages frame to {framing} characters; the allowance and the reserve are {room}"
         )
-        # Not generously more than the need either: an allowance twice the framing would be
+        # Not generously more than the need either: room twice the framing would be
         # budget thrown away on pages that do not exist.
+        assert framing >= 0.8 * room
+
+    def test_the_allowance_alone_is_the_framing_of_500_pages(self) -> None:
+        """What every document of at most 500 pages is budgeted with: the figure the reserve leaves untouched."""
+        assert FRAMED_PAGES <= MAX_PAGES and page_framing_reserve(FRAMED_PAGES) == 0
+        framing = self._framing(FRAMED_PAGES)
+        assert framing <= PAGE_FRAMING_ALLOWANCE_CHARACTERS
         assert framing >= 0.8 * PAGE_FRAMING_ALLOWANCE_CHARACTERS
 
 

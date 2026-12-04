@@ -33,7 +33,10 @@ def _refused_upload(name: str) -> bytes:
             sys.path.insert(0, tools)
         from portal_bundle import generated
 
-        return generated.bundle_with_pages(501)
+        # One page past the product's quota: 1 001 since `R-160d` (`FORK-L9F`), 501 before it.
+        from auditmanager.ingest.envelope import MAX_PAGES
+
+        return generated.bundle_with_pages(MAX_PAGES + 1, max_pages=MAX_PAGES)
     if name in {"encrypted.pdf", "image_only.pdf"}:
         return (BUNDLES / name.replace(".pdf", ".zip")).read_bytes()
     return (NEGATIVE / name).read_bytes()

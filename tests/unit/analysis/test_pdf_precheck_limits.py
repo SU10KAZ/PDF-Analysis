@@ -24,7 +24,8 @@ def test_the_child_sandbox_is_the_reported_one() -> None:
 def test_the_counts_are_the_envelope_quotas_of_a_strict_deployment() -> None:
     # PDF-READER-ROOM-01: the upload counts no characters, so neither does the precheck.
     limits = PdfPrecheckLimits()
-    assert (limits.max_pages, limits.max_page_characters, limits.max_document_characters) == (500, 2**31 - 1, 2**31 - 1)
+    # `R-160d` (`FORK-L9F`): the page quota is the upload envelope's 1 000.
+    assert (limits.max_pages, limits.max_page_characters, limits.max_document_characters) == (1000, 2**31 - 1, 2**31 - 1)
 
 
 #: `PDF-READER-ROOM-01`: the two counts that mirror the upload, which no longer counts characters.

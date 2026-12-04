@@ -212,8 +212,8 @@ describe('a refused bundle states the rule it broke, in Russian, beside the cons
     expect(failure.detail).toContain('constraint: portal_bundle_required');
   });
 
-  it('states the 500-page and 250 MiB bounds in the page and size refusals', () => {
-    expect(refuse('1 <= page_count <= 500').detail).toContain('от 1 до 500');
+  it('states the 1000-page and 250 MiB bounds in the page and size refusals', () => {
+    expect(refuse('1 <= page_count <= 1000').detail).toContain('от 1 до 1000');
     expect(refuse('byte_size <= 262144000').detail).toContain('не более 250 MiB');
   });
 

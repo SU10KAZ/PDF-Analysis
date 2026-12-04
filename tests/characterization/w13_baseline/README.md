@@ -8,6 +8,22 @@ four-times-certified surface. This directory is what that rewrite has to be *wro
 
 **After the rewrite, the FastAPI implementation must reproduce these bytes exactly.**
 
+## Amended 2026-12-04 by `FORK-L9F` (`R-160d`): the page quota is 1 000
+
+**No record edited, none added.** The owner's ruling `R-160d` took the upload envelope's page quota from 500 to 1 000, so the
+request record `20-uploadDocument.refusal.page_count` was captured with (a 501-page bundle) is now accepted, and the refusal the
+record pins names another bound. The record stays as it was captured, byte for byte, and with it the digest of the twenty
+historical records (`_COMPAT_RECORDS_SHA256`) and the pre-seal digest of its body.
+
+- **The journey** sends the smallest bundle past the quota of today, `pages_1001.zip`
+  (`portal_generated.bundle_with_pages(1001, max_pages=1000)`), and asserts the constraint `1 <= page_count <= 1000`.
+- **The comparison** projects the record in memory, as it does for the contract version: `_schema_compat_expected` replaces
+  `"constraint": "1 <= page_count <= 500"` by `"constraint": "1 <= page_count <= 1000"` in record 20 and nowhere else, and the
+  body length follows (one character). `test_the_page_quota_of_record_20_moved_by_its_bound_and_nothing_else` holds the
+  projection to exactly that.
+- The record's `purpose`, `body_length` and `body_note` describe the request of its day (501 pages, 842 090 bytes). The
+  comparison reads a record's response only.
+
 ## Amended 2026-11-06 by `LANE-W13-COST-01`, contract 1.33.0 (`D-322`)
 
 **Thirty-nine records: two added, none edited.** The cost path the journey had only asserted since `EXEC2-FIX-BETA-STUBS` is

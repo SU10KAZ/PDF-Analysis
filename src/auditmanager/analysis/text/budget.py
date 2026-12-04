@@ -22,7 +22,10 @@ The arithmetic
     input_tokens    = (ceiling - output_usd) / input rate
     budget          = floor(input_tokens * CHARACTERS_PER_TOKEN)
                       - len(system prompt) - len(response schema)   (sent with every call)
-                      - PAGE_FRAMING_ALLOWANCE_CHARACTERS           (the banners, see below)
+                      - PAGE_FRAMING_ALLOWANCE_CHARACTERS           (the banners of 500 pages, see below;
+                                                                     a longer document gives up
+                                                                     ``page_framing_reserve`` more where its
+                                                                     windows are planned)
                       - reserved_characters                         (W57's norms context)
 
 clamped at zero. Both rates come from ``docs/program/P02_LOCK.json`` through :mod:`.lock`;
@@ -82,14 +85,40 @@ from auditmanager.analysis.text.prompt import (
 #: ``Fraction`` so the arithmetic below is exact and the budget monotone.
 CHARACTERS_PER_TOKEN: Final[Fraction] = Fraction(7, 5)
 
-#: What the prompt adds around a document's text, for the largest document the upload
-#: envelope admits (500 pages, ``ingest.MAX_PAGES``).
+#: What the prompt adds around a document's text, for a document of :data:`FRAMED_PAGES` pages: the
+#: largest the upload envelope admitted until `R-160d` (500 pages).
 #:
 #: ``prompt.render_document`` prefixes a preamble and puts ``=== Страница N ===`` and a
 #: blank line around every page: 11 472 characters for 500 empty pages, measured by
 #: ``tests/integration/analysis_text/test_input_budget_calibration.py``, which fails if the
-#: envelope's page limit or the rendering outgrows this allowance. Rounded up to 12 000.
+#: envelope's page limit or the rendering outgrows this allowance and the reserve below. Rounded up to 12 000.
 PAGE_FRAMING_ALLOWANCE_CHARACTERS: Final[int] = 12_000
+
+#: The pages whose framing the allowance above covers.
+FRAMED_PAGES: Final[int] = 500
+
+#: What one more page adds to the framing: its banner and the blank line, 23 characters for a three-digit
+#: page number and 24 for a four-digit one (the same test measures 22 974 characters for 1 000 empty pages).
+PAGE_FRAME_CHARACTERS: Final[int] = 24
+
+
+def page_framing_reserve(page_count: int | None) -> int:
+    """What the framing of a document longer than :data:`FRAMED_PAGES` pages adds beyond the allowance.
+
+    `FORK-L9F` (`R-160d`): the upload envelope admits 1 000 pages and the allowance was sized for 500. The
+    allowance is left as it is, so the budget of every document of at most 500 pages -- and with it every
+    window of every such run -- is the figure it was. A longer document's call budget gives up
+    :data:`PAGE_FRAME_CHARACTERS` for each page past the 500th (:func:`~auditmanager.analysis.text.windows.
+    text_window_policy`): 12 000 characters at 1 000 pages, which with the allowance covers the 22 974 the
+    framing of 1 000 pages takes even when one call carries all of them.
+
+    Zero for ``None`` (a caller that does not know the page count) and for at most 500 pages.
+    """
+    if page_count is None:
+        return 0
+    if type(page_count) is not int or page_count < 0:
+        raise ValueError("page_count must be a non-negative whole number or None")
+    return max(0, page_count - FRAMED_PAGES) * PAGE_FRAME_CHARACTERS
 
 #: The real 30-page АР set, in pypdfium2 characters: 93 690 (``W55B-INGEST-01`` section
 #: 2.1, counts only; the file itself is never read by the repository's tests). A
@@ -180,7 +209,9 @@ def input_budget_characters(
 #: refuses a plan that comes out above ``N`` windows (page packing can need more than the character
 #: count suggests).
 #:
-#: Why twelve. The upload envelope admits 500 pages and the one real set is 3 123 characters a page
+#: Why twelve. The upload envelope admitted 500 pages on that day (1 000 since `R-160d`: a volume of more than twelve
+#: windows' worth of text is refused at the start as it was, whatever its page count; the three documents of 719 to 865
+#: pages the quota was raised for are 0.37 to 1.67 million characters) and the one real set is 3 123 characters a page
 #: (:data:`REFERENCE_DOCUMENT_CHARACTERS` / 30), about 1.56 million characters: 10.2 windows of the primary
 #: model's 152 361, so twelve covers the envelope with slack. Twelve windows are also three Attempts of four
 #: windows at the proxy's 200 second per-call ceiling inside the 900 second watchdog
@@ -210,9 +241,12 @@ def windowed_budget_characters(
 
 __all__ = [
     "CHARACTERS_PER_TOKEN",
+    "FRAMED_PAGES",
     "MAX_ANALYSIS_WINDOWS",
+    "PAGE_FRAME_CHARACTERS",
     "PAGE_FRAMING_ALLOWANCE_CHARACTERS",
     "REFERENCE_DOCUMENT_CHARACTERS",
     "input_budget_characters",
+    "page_framing_reserve",
     "windowed_budget_characters",
 ]

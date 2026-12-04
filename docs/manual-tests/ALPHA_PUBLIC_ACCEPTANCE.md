@@ -48,14 +48,16 @@ is `artifacts/manual-alpha/alpha-test-files.tar.gz` (see `artifacts/manual-alpha
 | `ar_baseline.zip` | valid bundle: an eight-page AR document with its blocks | 92 161 B | `14df5af5ef45cbb6a4846cba45cb6cab12c1dda9869137d5da2557c42d12db92` | version created |
 | `encrypted.zip` | bundle whose PDF is password-protected | 43 352 B | `a55a46b111ee7b78de1c7e8751bce02d6696aa2c29400097e16bcafb53567947` | 422, `not_encrypted` |
 | `image_only.zip` | bundle whose two pages have no text layer and no block | 247 400 B | `bc0c611469d7b168bebf63139896a7d2acd80f8bd92cd8526abfa71540557b4a` | 422, `every_page_has_extractable_text` |
-| `bundle_501_pages.zip` | generated: a bundle around a 501-page PDF | about 0.8 MiB | not pinned | 422, `1 <= page_count <= 500` |
+| `bundle_1001_pages.zip` | generated: a bundle around a 1001-page PDF (one past the quota of 1 000 pages, `R-160d`) | about 1.6 MiB | not pinned | 422, `1 <= page_count <= 1000` |
 | `ar_baseline.pdf` | a bare PDF (no longer accepted) | 58 978 B | `6d53674f688f9eecd9c7cf3a0eaa391ca2baa751008eeec23c65121ac94bd31f` | client refusal (not a ZIP); no request sent |
 | `not_a_pdf.txt` | a text file | 489 B | `ef968094226cd1559df9e2169eac549a8160ded5787fac492900fa899da5187d` | client refusal (not a ZIP); no request sent |
 | `oversize_bundle.zip` | generated: a sparse 251 MiB file (`truncate -s 251M`) | 251 MiB | not pinned | client refusal `too_large`; no request sent |
 
-The two generated files come from the archive (`generated/bundle_501_pages.zip`) and
-`truncate -s 251M oversize_bundle.zip`, or from a checkout with
-`python3 tools/fixtures/build_journey_inputs.py <empty-dir>`.
+The two generated files come from a checkout with
+`python3 tools/fixtures/build_journey_inputs.py <empty-dir>` (or `truncate -s 251M oversize_bundle.zip`
+for the second). The archive's `generated/bundle_501_pages.zip` was built before `R-160d` raised the page
+quota to 1 000: 501 pages are an ordinary document now and that file is accepted, so it is no longer the
+refusal input.
 
 The password for the PDF inside `encrypted.zip` (`synthetic-user-pw`) is only for an independent
 check that the PDF is encrypted. Do not enter it in the application: the bundle must be rejected.

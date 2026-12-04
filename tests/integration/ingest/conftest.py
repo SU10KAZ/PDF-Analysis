@@ -382,15 +382,18 @@ def negative_pdf():
 
 
 @pytest.fixture(scope="session")
-def pdf_with_501_pages() -> bytes:
-    """The smallest document past the ceiling (`W55B-INGEST-01`): built once, a few hundred KiB.
+def pdf_over_the_page_quota() -> bytes:
+    """The smallest document past the ceiling: 1 001 pages (`R-160d`, `FORK-L9F`; 501 since
+    `W55B-INGEST-01` until then), built once, under a MiB.
 
     It replaces the committed ``too_many_pages.pdf`` (31 pages), which is a valid document
-    under the 500-page ceiling and lives on as ``bundles/pages_31.zip``.
+    under the ceiling and lives on as ``bundles/pages_31.zip``.
     """
     from portal_bundle import generated
 
-    return generated.pdf_with_n_pages(501)
+    from auditmanager.ingest.envelope import MAX_PAGES
+
+    return generated.pdf_with_n_pages(MAX_PAGES + 1)
 
 
 @pytest.fixture

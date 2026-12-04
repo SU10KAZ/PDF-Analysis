@@ -84,7 +84,8 @@ def read_run_cost_policy(session, *, run_id: str, default_ceiling_usd: float,
         uncapped_stats = consent.get("uncapped_stats", False)
         # The section-run bounds hold unless the run asked for relaxed_limits (`REVIEW-FIX-BOUNDS-1102`).
         lifted = outcome.get("relaxed_limits", False) is True
-        section_sources, section_pages = (2**31 - 1, 2**31 - 1) if lifted else (1000, 500)
+        # ``analysis.extended.core``'s ``SECTION_MAX_SOURCES`` and ``SECTION_MAX_TEXT_PAGES`` (1 000 pages since `R-160d`).
+        section_sources, section_pages = (2**31 - 1, 2**31 - 1) if lifted else (1000, 1000)
         window, maximum = consent.get("window_characters"), consent.get("max_windows")
         model, rates = consent["model_id"], consent["rate_sha256"]
         revision = consent.get("connection_revision_id")

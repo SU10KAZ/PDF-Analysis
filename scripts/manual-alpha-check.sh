@@ -267,7 +267,7 @@ check_fixture() {
 # `W55B-INGEST-01`: the upload takes a portal bundle (a ZIP) and refuses a bare PDF. The journey's
 # six refusals attach these files: two bundles the SERVER refuses, a bare PDF and a text file the
 # BROWSER refuses, and two inputs that are generated, never committed (a sparse file past 250 MiB
-# and a 501-page bundle). The positive upload is the committed baseline bundle.
+# and a 1001-page bundle). The positive upload is the committed baseline bundle.
 check_fixture "BUNDLE-positive" "fixtures/synthetic/ar/bundles/ar_baseline.zip" \
   "14df5af5ef45cbb6a4846cba45cb6cab12c1dda9869137d5da2557c42d12db92" "92161" "PK"
 check_fixture "BUNDLE-encrypted" "fixtures/synthetic/ar/bundles/encrypted.zip" \
@@ -280,7 +280,7 @@ check_fixture "TEXT-not-a-pdf" "fixtures/synthetic/ar/negative/not_a_pdf.txt" \
   "ef968094226cd1559df9e2169eac549a8160ded5787fac492900fa899da5187d" "489"
 
 # The two generated inputs: built into a temporary directory and judged (a ZIP's first bytes, past the
-# size limit, sparse, 501 pages), then deleted. The same tool fills them for the refusal drive.
+# size limit, sparse, 1001 pages), then deleted. The same tool fills them for the refusal drive.
 if journey_inputs="$(python3 -I "$REPO_ROOT/tools/fixtures/build_journey_inputs.py" --check 2>&1)"; then
   record_auto "BUNDLE-generated" "PASS" "tools/fixtures/build_journey_inputs.py --check: ${journey_inputs}"
 else
@@ -528,7 +528,7 @@ record_manual "A08" "сравнение" \
 record_manual "A09" "все экраны и 780px" \
   "Все маршруты из списка A09 в runbook открываются после cold reload; нет console error и горизонтального overflow."
 record_manual "A10" "отрицательные входы" \
-  "Шесть входов отклонены точными правилами: отдельный PDF, текстовый файл и файл больше 250 MiB не отправлены; encrypted.zip, image_only.zip и комплект на 501 страницу отклонены сервером с названным правилом; новых документов/версий нет."
+  "Шесть входов отклонены точными правилами: отдельный PDF, текстовый файл и файл больше 250 MiB не отправлены; encrypted.zip, image_only.zip и комплект на 1001 страницу отклонены сервером с названным правилом; новых документов/версий нет."
 record_manual "A11" "dashboard и сохранность" \
   "Четыре панели без fault; тестовые данные достижимы из списка после cold reload."
 record_manual "A12" "выход" \

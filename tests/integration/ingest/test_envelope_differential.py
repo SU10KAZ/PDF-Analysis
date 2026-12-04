@@ -10,8 +10,8 @@ both:
 
 * the committed negatives, the baseline document and every PDF in the committed bundles;
 * documents written by hand for this file, one rule each: a page with no text and a page
-  with only spaces, no pages at all, 501 and 31 and 30 and 1 pages (`W55B-INGEST-01` moved
-  the ceilings to 500 pages and 250 MiB; the boundary at exactly 250 MiB is asserted on a
+  with only spaces, no pages at all, 1 001 and 501 and 31 and 30 and 1 pages (`W55B-INGEST-01`
+  moved the ceilings to 500 pages and 250 MiB, `R-160d` the pages to 1 000; the boundary at exactly 250 MiB is asserted on a
   sparse file in its own test, because the oracle would have to read it);
 * encrypted documents -- one that needs a password and one that opens with an empty one;
 * truncated and byte-flipped copies of the baseline.
@@ -62,11 +62,11 @@ RECORDS = REPOSITORY_ROOT / "tests" / "characterization" / "w13_baseline" / "rec
 #: Written out, never imported from the module under test: the envelope's numbers. The
 #: oracle is the *previous implementation* (pypdf and pdfplumber), and the previous
 #: implementation is held to the ceilings the product has now -- `W55B-INGEST-01` raised them
-#: from 25 MiB and 30 pages to 250 MiB and 500 pages, and an oracle that kept the old numbers
-#: would refuse documents the envelope is meant to accept. What the comparison tests is the
+#: from 25 MiB and 30 pages to 250 MiB and 500 pages, `R-160d` (`FORK-L9F`) the pages to 1 000, and an
+#: oracle that kept the old numbers would refuse documents the envelope is meant to accept. What the comparison tests is the
 #: parser, not the number.
 OLD_MAX_BYTES = 250 * 1024 * 1024
-OLD_MAX_PAGES = 500
+OLD_MAX_PAGES = 1000
 OLD_MAGIC = b"%PDF-"
 
 
@@ -369,6 +369,7 @@ def _written() -> dict[str, bytes]:
         "hand/thirty pages": hand_pdf([f"Page {n}" for n in range(1, 31)]),
         "hand/thirty one pages": hand_pdf([f"Page {n}" for n in range(1, 32)]),
         "hand/five hundred and one pages": hand_pdf([f"Page {n}" for n in range(1, 502)]),
+        "hand/one thousand and one pages": hand_pdf([f"Page {n}" for n in range(1, 1002)]),
         "hand/no pages": hand_pdf([]),
         "hand/an empty page": hand_pdf(["Hello", None]),
         "hand/a page of spaces only": hand_pdf(["Hello", "     "]),
@@ -466,10 +467,20 @@ def test_leniency_is_only_ever_toward_accepting(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------------------
 
 
+#: `FORK-L9F` (`R-160d`): record 20 was captured when the quota was 500 pages and stays as captured; the W13 suite
+#: projects its bound to today's in memory (`_PAGE_QUOTA_BEFORE` and `_PAGE_QUOTA_AFTER` there), and so does this file.
+RECORDED_PAGE_BOUND = {"20": ("1 <= page_count <= 500", f"1 <= page_count <= {OLD_MAX_PAGES}")}
+
+
 def _recorded(record: str) -> tuple[str, dict[str, Any]]:
     path = next(RECORDS.glob(f"{record}-*.json"))
     body = json.loads(json.loads(path.read_text(encoding="utf-8"))["response"]["body"]["text"])
-    return body["message"], body["details"]
+    details = body["details"]
+    if record in RECORDED_PAGE_BOUND:
+        captured, today = RECORDED_PAGE_BOUND[record]
+        assert details == {"field": "page_count", "constraint": captured}, "record 20 is not the one captured"
+        details = {**details, "constraint": today}
+    return body["message"], details
 
 
 @pytest.mark.parametrize(
@@ -477,7 +488,7 @@ def _recorded(record: str) -> tuple[str, dict[str, Any]]:
     [
         ("17", "negative/not_a_pdf.txt"),
         ("19", "negative/encrypted.pdf"),
-        ("20", "hand/five hundred and one pages"),
+        ("20", "hand/one thousand and one pages"),
         ("21", "negative/image_only.pdf"),
     ],
 )
@@ -701,13 +712,13 @@ def test_a_failed_load_never_borrows_the_last_error_of_an_earlier_one() -> None:
     constraints = [entry[4]["constraint"] for entry in found]
     assert constraints == [
         "not_encrypted",
-        "1 <= page_count <= 500",
+        "1 <= page_count <= 1000",
         "every_page_has_extractable_text",
-        "1 <= page_count <= 500",
+        "1 <= page_count <= 1000",
         "parseable_pdf",
-        "1 <= page_count <= 500",
+        "1 <= page_count <= 1000",
         "not_encrypted",
-        "1 <= page_count <= 500",
+        "1 <= page_count <= 1000",
     ]
 
 

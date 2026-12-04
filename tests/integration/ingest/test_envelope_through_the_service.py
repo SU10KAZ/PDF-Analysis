@@ -178,12 +178,13 @@ def test_a_member_larger_than_the_s3_part_size_is_staged_whole_and_verified(
     [
         ("image only", lambda pdf, neg: committed("image_only.zip"), "every_page_has_extractable_text"),
         ("encrypted", lambda pdf, neg: committed("encrypted.zip"), "not_encrypted"),
-        # `W55B-INGEST-01`: the committed 31-page negative is valid now; 501 pages are the
-        # smallest document over the ceiling, built at test time by the fixtures' generator.
+        # `W55B-INGEST-01`: the committed 31-page negative is valid now. `R-160d` (`FORK-L9F`): so are
+        # 501 pages; 1 001 are the smallest document over the ceiling, built at test time by the
+        # fixtures' generator.
         (
-            "501 pages",
-            lambda pdf, neg: generated.bundle_with_pages(501),
-            "1 <= page_count <= 500",
+            "1001 pages",
+            lambda pdf, neg: generated.bundle_with_pages(1001, max_pages=1000),
+            "1 <= page_count <= 1000",
         ),
         ("not a pdf", lambda pdf, neg: bundle_around(neg("not_a_pdf.txt")), "pdf_magic_bytes"),
         ("truncated", lambda pdf, neg: bundle_around(pdf[:3000]), "parseable_pdf"),

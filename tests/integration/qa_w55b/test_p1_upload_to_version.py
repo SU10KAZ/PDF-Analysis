@@ -234,17 +234,17 @@ def test_the_committed_negative_bundles_are_refused_with_the_registered_codes(
     assert _documents_in(project, expert) == []
 
 
-def test_the_page_ceiling_is_500_and_501_is_refused_with_the_page_count_constraint(api, expert) -> None:
-    """Expected: a generated 500-page bundle is accepted (``201``, ``page_count: 500``); the same
-    generator at 501 pages is ``422 validation_failed`` with ``field: page_count`` and
-    ``constraint: 1 <= page_count <= 500``. ``pages_31.zip`` -- a negative under the old
-    30-page ceiling -- is accepted above."""
+def test_the_page_ceiling_is_1000_and_1001_is_refused_with_the_page_count_constraint(api, expert) -> None:
+    """Expected: a generated 1 000-page bundle is accepted (``201``, ``page_count: 1000``); the same
+    generator at 1 001 pages is ``422 validation_failed`` with ``field: page_count`` and
+    ``constraint: 1 <= page_count <= 1000`` (`R-160d`, `FORK-L9F`; 500 and 501 until then).
+    ``pages_31.zip`` -- a negative under the old 30-page ceiling -- is accepted above."""
     from portal_bundle import generated
 
     project = create_project(expert, "QA P1 page ceiling")
-    at = upload(project, generated.bundle_with_pages(500), expert)
+    at = upload(project, generated.bundle_with_pages(1000, max_pages=1000), expert)
     assert at.status == 201, at
-    assert at.json()["page_count"] == 500
-    over = upload(project, generated.bundle_with_pages(501), expert)
+    assert at.json()["page_count"] == 1000
+    over = upload(project, generated.bundle_with_pages(1001, max_pages=1000), expert)
     assert over.status == 422, over
-    assert over.json()["details"] == {"field": "page_count", "constraint": "1 <= page_count <= 500"}
+    assert over.json()["details"] == {"field": "page_count", "constraint": "1 <= page_count <= 1000"}

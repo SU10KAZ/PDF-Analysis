@@ -123,7 +123,8 @@ class TestThePolicy:
         assert (portal.PAGE_ELEMENTS_MAX, portal.DOCUMENT_ELEMENTS_MAX) == (2**63 - 1, 2**63 - 1)
         assert (portal.PAGE_CHARACTERS_MAX, portal.DOCUMENT_CHARACTERS_MAX) == (2**31 - 1, 2**31 - 1)
         assert portal.READER_ADDRESS_SPACE == 2048 * MiB and portal.READER_SECONDS == 120
-        assert portal.MAX_BYTES == 250 * MiB and (portal.MIN_PAGES, portal.MAX_PAGES) == (1, 500)
+        # `R-160d` (`FORK-L9F`): 1 000 pages for the portal; comparison keeps 500 of its own (below).
+        assert portal.MAX_BYTES == 250 * MiB and (portal.MIN_PAGES, portal.MAX_PAGES) == (1, 1000)
 
     def test_the_comparison_figures_are_the_recorded_ones(self) -> None:
         policy = COMPARISON_POLICY
@@ -177,14 +178,24 @@ class TestRefusalsKeepTheirWords:
             lambda: (NEGATIVE / "not_a_pdf.txt").read_bytes(),
             lambda: b"",
             lambda: _pdf(1, b"")[:200],
-            lambda: _pdf(501, _TEXT),
         ],
-        ids=["encrypted", "not-a-pdf", "empty", "truncated", "501-pages"],
+        ids=["encrypted", "not-a-pdf", "empty", "truncated"],
     )
     def test_the_same_field_constraint_and_message_as_the_portal(self, make: Any) -> None:
         data = make()
         expected = _refusal(lambda: portal.inspect_pdf(data, require_text=False))
         assert _refusal(lambda: inspect_comparison_pdf(data)) == expected
+
+    def test_too_many_pages_are_refused_in_the_portals_words_with_comparisons_own_bound(self) -> None:
+        """`R-160d` (`FORK-L9F`): the portal admits 1 000 pages and comparison 500, so the two refusals
+        share the field and the sentence and each names the bound of its own path."""
+        data = _pdf(501, _TEXT)
+        assert portal.inspect_pdf(data, require_text=False).page_count == 501
+        ours = _refusal(lambda: inspect_comparison_pdf(data))
+        theirs = _refusal(lambda: portal.inspect_pdf(_pdf(1001, _TEXT), require_text=False))
+        assert (ours["field"], ours["constraint"]) == ("page_count", "1 <= page_count <= 500")
+        assert (theirs["field"], theirs["constraint"]) == ("page_count", "1 <= page_count <= 1000")
+        assert ours["message"] == theirs["message"]
 
     def test_an_oversize_file_is_refused_before_a_parse(self, tmp_path: Path) -> None:
         path = tmp_path / "huge.pdf"

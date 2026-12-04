@@ -634,6 +634,8 @@ def _run_text_analysis_stage(
         approved_window_characters=provider_config.approved_window_characters,
         native_page_pieces=provider_config.approved_native_page_pieces is not None,
         max_windows=provider_config.approved_max_windows or MAX_ANALYSIS_WINDOWS,
+        # `FORK-L9F`: a document of more than 500 pages gives up the framing of the pages past the 500th.
+        page_count=len(text_layer_document.get("pages") or ()),
     )
 
     if force_durable_windows and window_policy is None and window_custody is not None:

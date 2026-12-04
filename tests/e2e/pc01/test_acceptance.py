@@ -1121,13 +1121,14 @@ def _refused_input(name: str) -> bytes:
     member's; what is not a bundle at all (a text file, a bare ZIP of other files) as it is.
 
     `W55B-INGEST-01`: ``too_many_pages.pdf`` and ``oversize.pdf`` are not committed any more;
-    the 501-page bundle is generated here and the oversize body in its own test.
+    the bundle one page past the quota (1 001 pages since `R-160d`) is generated here and the
+    oversize body in its own test.
     """
     if name == "too_many_pages":
         _fixture_tools()
         from portal_bundle import generated
 
-        return generated.bundle_with_pages(501)
+        return generated.bundle_with_pages(1001, max_pages=1000)
     if name in {"encrypted", "image_only"}:
         return (BUNDLES / f"{name}.zip").read_bytes()
     return (NEGATIVE / name).read_bytes()

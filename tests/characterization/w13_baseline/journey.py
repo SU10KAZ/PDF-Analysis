@@ -2031,11 +2031,13 @@ def run_journey(good: Any, refused: Any) -> list[Exchange]:
         ),
         (
             "20-uploadDocument.refusal.page_count",
-            "pages_501",
-            portal_generated.bundle_with_pages(501),
+            # `FORK-L9F` (`R-160d`): the page quota is 1 000, so the smallest bundle past it has 1 001 pages
+            # (501 and `1 <= page_count <= 500` until then; README, the amendment of 2026-12-04).
+            "pages_1001",
+            portal_generated.bundle_with_pages(1001, max_pages=1000),
             "pages",
-            "1 <= page_count <= 500",
-            "a bundle whose PDF member is outside the one-to-five-hundred page bound",
+            "1 <= page_count <= 1000",
+            "a bundle whose PDF member is outside the one-to-one-thousand page bound",
         ),
         (
             "21-uploadDocument.refusal.every_page_has_extractable_text",

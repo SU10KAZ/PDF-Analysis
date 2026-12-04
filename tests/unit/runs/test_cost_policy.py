@@ -95,7 +95,7 @@ def v3_frozen(blocks, pages, **extra):
             "review": True, "rules_sha256": "0" * 64, "section_code": "AR", **extra}
 
 
-@pytest.mark.parametrize("blocks, pages", [(1001, 16), (16, 501), (1001, 501)])
+@pytest.mark.parametrize("blocks, pages", [(1001, 16), (16, 1001), (1001, 1001)])
 def test_section_run_bounds_hold_unless_the_run_asked_for_relaxed_limits(monkeypatch, blocks, pages):
     data = consent() | {"extended_review": v3_frozen(blocks, pages)}
     with pytest.raises(DomainError):
@@ -106,7 +106,7 @@ def test_section_run_bounds_hold_unless_the_run_asked_for_relaxed_limits(monkeyp
 
 
 def test_the_bounds_themselves_are_accepted_for_every_run(monkeypatch):
-    frozen = v3_frozen(1000, 500)
+    frozen = v3_frozen(1000, 1000)  # `R-160d`: 1 000 text pages, 63 windows
     assert read(monkeypatch, {"cost_consent": consent() | {"extended_review": frozen}}).extended_review == frozen
 
 

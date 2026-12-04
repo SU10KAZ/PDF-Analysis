@@ -42,7 +42,9 @@ class PdfPrecheckLimits:
     wall_seconds: float = 1800
     startup_seconds: float = 45
     page_seconds: float = 180
-    max_pages: int = quota(500, 2**31 - 1)
+    # The upload envelope's page quota (``ingest.envelope.MAX_PAGES``, `R-160d`): 1 000 pages. The longest
+    # document measured, 865 pages, takes 199 s of ``wall_seconds`` and 28 s for its slowest page.
+    max_pages: int = quota(1000, 2**31 - 1)
     # `PDF-READER-ROOM-01`: the upload counts no characters, so neither does this child; the
     # ``integer`` they are stored in is the only bound left, and the sandbox above stops the rest.
     max_page_characters: int = 2**31 - 1

@@ -25,11 +25,13 @@ from auditmanager.shared.identity import (
 
 
 _SHA256: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}\Z")
-# W55B-SEAL-01 and migration 0021 admit 1..500 pages per published version. A relaxed intake
-# (``AUDITMANAGER_INTAKE_RELAXED=1``, read once at import through ``quota``) stores longer documents
-# (migration 0044) and migration 0045 lets every comparison table address their pages, so the bound
-# then rises to the database integer maximum. Under the default a longer version is refused up front as
-# ``version_page_count_invalid`` and never reaches a table.
+# Comparison reads versions of 1..500 pages: the figure W55B-SEAL-01 and migration 0021 admitted, and
+# comparison's own since `R-160d` (`FORK-L9F`), when the upload envelope went to 1 000 pages and the owner
+# left comparison where its timings were taken. A relaxed intake (``AUDITMANAGER_INTAKE_RELAXED=1``, read
+# once at import through ``quota``) stores longer documents still (migration 0044) and migration 0045 lets
+# every comparison table address their pages, so the bound then rises to the database integer maximum.
+# Under the default a longer version -- one of 501 to 1 000 pages is now an ordinary published version --
+# is refused up front as ``version_page_count_invalid`` and never reaches a table.
 MAX_VERSION_PAGES: Final[int] = quota(500, 2**31 - 1)
 _VERSIONS = text("""
     SELECT v.version_uid, v.document_uid AS version_document_uid,

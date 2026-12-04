@@ -87,8 +87,10 @@ describe('the envelope the user is shown is the envelope the contract declares',
     expect(PC01_UPLOAD_ENVELOPE.maxBytesLabel).toBe('250 MiB');
   });
 
-  it('states 500 pages and one ZIP archive', () => {
-    expect(PC01_UPLOAD_ENVELOPE.maxPages).toBe(500);
+  it('states 1000 pages, 500 for a comparison upload, and one ZIP archive', () => {
+    // `R-160d` (`FORK-L9F`): the upload envelope admits 1000 pages; comparison keeps 500 of its own.
+    expect(PC01_UPLOAD_ENVELOPE.maxPages).toBe(1000);
+    expect(PC01_UPLOAD_ENVELOPE.comparisonMaxPages).toBe(500);
     expect(PC01_UPLOAD_ENVELOPE.fileCount).toBe(1);
     expect(PC01_UPLOAD_ENVELOPE.mediaType).toBe('application/zip');
     expect(PC01_UPLOAD_ENVELOPE.mediaTypes).toEqual(['application/zip', 'application/x-zip-compressed']);
@@ -110,8 +112,8 @@ describe('the envelope the user is shown is the envelope the contract declares',
     // used to anchor the two figures on, "at most 500 pages, and the whole upload at most 250 MiB", was
     // replaced by hotfix `af581631` (SECTION-STATS-UNCAPPED-1030) with "the temporary statistics intake
     // removes application size and page-count ceilings". The web still states 250 MiB (the server's
-    // sandbox cap on the PDF member) and 500 pages (the default deployment's bound), as `b51aa02a`
-    // decided, so no sentence of the contract now backs those two figures. The test pins what the
+    // sandbox cap on the PDF member) and the default deployment's page bound (500 when `b51aa02a` decided it,
+    // 1000 since `R-160d`), so no sentence of the contract now backs those two figures. The test pins what the
     // contract does say -- and that the old sentence is gone, so a reseal that states the figures again
     // reddens it and sends the next session back to anchor them.
     expect(contract).toContain('the temporary statistics intake removes application size and page-count ceilings');
@@ -128,7 +130,8 @@ describe('the envelope the user is shown is the envelope the contract declares',
       expect(text).toContain(suffix);
     }
     expect(text).toContain('250 MiB');
-    expect(text).toContain('500 страниц');
+    expect(text).toContain('1000 страниц');
+    expect(text).not.toContain('500 страниц');
     expect(text).not.toContain('25 MiB');
     expect(text).not.toContain('30 страниц');
     expect(text.toLowerCase()).toContain('без пароля');
@@ -253,8 +256,12 @@ describe('every constraint a refused upload can carry has its own Russian senten
   });
 
   it('states the page and size rules in the envelope numbers, not in numbers typed twice', () => {
-    expect(uploadConstraintSentence('1 <= page_count <= 500')).toBe(
+    expect(uploadConstraintSentence('1 <= page_count <= 1000')).toBe(
       `Число страниц PDF вне допустимых границ: от 1 до ${PC01_UPLOAD_ENVELOPE.maxPages}.`,
+    );
+    // A comparison upload is refused with its own bound, and the sentence says whose it is (`R-160d`).
+    expect(uploadConstraintSentence('1 <= page_count <= 500')).toBe(
+      'Число страниц PDF вне допустимых границ для сравнения версий: от 1 до 500.',
     );
     expect(uploadConstraintSentence(`byte_size <= ${PC01_UPLOAD_ENVELOPE.maxBytes}`)).toBe(
       `Размер больше допустимого: не более ${PC01_UPLOAD_ENVELOPE.maxBytesLabel}.`,

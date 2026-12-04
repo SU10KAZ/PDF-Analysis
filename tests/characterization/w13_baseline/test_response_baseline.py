@@ -183,6 +183,13 @@ _COMPAT_CASES = _ERROR_VERSION_CASES | _PORTAL_KIND_CASES
 _TAGS_CASES = frozenset({"32-listDocuments.success", "33-listVersions.success"})
 _TAGS_BEFORE = '"revision": 1}}], "page": {"next_cursor": null}}'
 _TAGS_AFTER = '"revision": 1}, "tags": []}], "page": {"next_cursor": null}}'
+# `FORK-L9F` (owner ruling `R-160d`, 2026-12-04): the upload envelope's page quota is 1 000 pages, 500 until then. Record 20
+# stays as it was captured, with the bound of its day; the journey sends the smallest bundle past the quota of today
+# (1 001 pages) and the projection names today's bound in the one place the body states it. These literals are
+# deliberately independent of the envelope's constant: the suite's job is to notice the bound moving again.
+_PAGE_QUOTA_CASE = "20-uploadDocument.refusal.page_count"
+_PAGE_QUOTA_BEFORE = '"constraint": "1 <= page_count <= 500"'
+_PAGE_QUOTA_AFTER = '"constraint": "1 <= page_count <= 1000"'
 _COMPAT_RECORDS_SHA256 = "6518c1253e1d269585b71c7f68c398bc0f33812abad0ef974653336fe3b436fd"
 
 
@@ -231,6 +238,9 @@ def _schema_compat_expected(expected: dict[str, Any]) -> dict[str, Any]:
     if case in _TAGS_CASES:
         assert original.count(_TAGS_BEFORE) == 1 and '"tags"' not in original
         projected = projected.replace(_TAGS_BEFORE, _TAGS_AFTER, 1)
+    if case == _PAGE_QUOTA_CASE:
+        assert original.count(_PAGE_QUOTA_BEFORE) == 1 and _PAGE_QUOTA_AFTER not in original
+        projected = projected.replace(_PAGE_QUOTA_BEFORE, _PAGE_QUOTA_AFTER, 1)
     out = json.loads(json.dumps(expected))
     out["response"]["body"]["text"] = projected
     out["response"]["body"]["length"] += len(projected.encode("utf-8")) - len(original.encode("utf-8"))
@@ -1236,6 +1246,29 @@ def test_the_document_tags_of_records_32_and_33_are_none_because_the_journey_set
         assert text.replace(', "tags": []', "").replace(
             ', "upload_kind": "portal_bundle"', ""
         ) == _compat_source_bodies()[case], f"{case} moved by more than the portal kind and the tags"
+
+
+def test_the_page_quota_of_record_20_moved_by_its_bound_and_nothing_else() -> None:
+    """`FORK-L9F` (`R-160d`): the record says 500 pages, the projection 1 000, and the body grew by that one character.
+
+    Mutation: project another bound, or drop the projection from `_schema_compat_expected` -- the live comparison of
+    record 20 (`test_the_response_reproduces_the_record`) reddens, because the envelope answers 1 000.
+    """
+    assert _PAGE_QUOTA_CASE in _ERROR_VERSION_CASES
+    record = _historical(_PAGE_QUOTA_CASE)
+    original = _compat_source_bodies()[_PAGE_QUOTA_CASE]
+    assert json.loads(original)["details"] == {"field": "page_count", "constraint": "1 <= page_count <= 500"}
+    projected = _schema_compat_expected(record)["response"]["body"]
+    assert json.loads(projected["text"])["details"] == {"field": "page_count", "constraint": "1 <= page_count <= 1000"}
+    version = f'"contract_version": "{_current_contract_version()}"'
+    assert projected["text"].replace(_PAGE_QUOTA_AFTER, _PAGE_QUOTA_BEFORE).replace(
+        version, '"contract_version": "1.0.0"'
+    ) == original, "record 20 moved by more than the contract version and the page quota"
+    assert projected["length"] - record["response"]["body"]["length"] == 1 + len(version) - len(
+        '"contract_version": "1.0.0"'
+    )
+    for case in sorted(_ERROR_VERSION_CASES - {_PAGE_QUOTA_CASE}):
+        assert "page_count <=" not in _compat_source_bodies()[case], case
 
 
 @pytest.mark.parametrize("case", sorted(_TAGS_CASES))

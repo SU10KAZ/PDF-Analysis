@@ -336,14 +336,15 @@ def test_section_run_bounds_hold_unless_the_run_asks_for_relaxed_limits(registry
     monkeypatch.setenv("AUDITMANAGER_EXTENDED_ANALYSIS_PLAN", "v3")
     monkeypatch.setenv("AUDITMANAGER_EXTENDED_COVERAGE", "batched-v1")
     policy = service(registry)
-    within = json.loads(estimate(policy, version("AR", 300_000, 500)).authority_json)["extended_review"]
-    assert within["text_page_limit"] == 500 and "unbounded_stats" not in within
+    # `R-160d` (`FORK-L9F`): the bound is the upload envelope's 1 000 pages.
+    within = json.loads(estimate(policy, version("AR", 300_000, 1000)).authority_json)["extended_review"]
+    assert within["text_page_limit"] == 1000 and "unbounded_stats" not in within
     with pytest.raises(DomainError) as failure:
-        estimate(policy, version("AR", 300_000, 501))
+        estimate(policy, version("AR", 300_000, 1001))
     assert failure.value.detail_fields["reason"] == "cost_page_count_unavailable"
-    relaxed = json.loads(estimate(policy, version("AR", 300_000, 501), relaxed_limits=True).authority_json)
+    relaxed = json.loads(estimate(policy, version("AR", 300_000, 1001), relaxed_limits=True).authority_json)
     assert relaxed["extended_review"]["unbounded_stats"] is True
-    assert relaxed["extended_review"]["text_page_limit"] == 501
+    assert relaxed["extended_review"]["text_page_limit"] == 1001
 
 
 def test_only_the_batched_coverage_can_lift_the_section_run_bounds(registry, monkeypatch):
@@ -354,7 +355,7 @@ def test_only_the_batched_coverage_can_lift_the_section_run_bounds(registry, mon
     monkeypatch.setenv("AUDITMANAGER_EXTENDED_ANALYSIS_PLAN", "v3")
     monkeypatch.setenv("AUDITMANAGER_EXTENDED_COVERAGE", "legacy")
     with pytest.raises(DomainError) as failure:
-        estimate(service(registry), version("AR", 300_000, 501), relaxed_limits=True)
+        estimate(service(registry), version("AR", 300_000, 1001), relaxed_limits=True)
     assert failure.value.detail_fields["reason"] == "cost_page_count_unavailable"
 
 

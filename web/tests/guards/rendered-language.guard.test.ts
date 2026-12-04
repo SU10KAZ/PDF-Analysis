@@ -4934,6 +4934,7 @@ describe('the guard can tell an English label from a legitimate Latin string', (
     // `D-173`: the envelope's one table, which since `WEB-FOLLOWUPS-01` holds `W55B-FIX`'s six too.
     for (const constraint of [
       ...UPLOAD_CONSTRAINTS_STATED,
+      '1 <= page_count <= 1000',
       '1 <= page_count <= 500',
       'byte_size <= 262144000',
     ]) {

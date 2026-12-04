@@ -1271,7 +1271,7 @@ def test_control_a_missing_refusal_fixture_is_still_found(tmp_path: Path) -> Non
     ) is not None
 
 
-def test_the_journey_inputs_tool_writes_a_sparse_oversize_and_a_501_page_bundle(tmp_path: Path) -> None:
+def test_the_journey_inputs_tool_writes_a_sparse_oversize_and_a_1001_page_bundle(tmp_path: Path) -> None:
     """The tool, run: the oversize file is past the limit, begins as a ZIP and takes next to
     no disk; the other is a ZIP; nothing else is written."""
     done = subprocess.run(
@@ -1285,13 +1285,13 @@ def test_the_journey_inputs_tool_writes_a_sparse_oversize_and_a_501_page_bundle(
     assert stat.st_size > 250 * 1024 * 1024
     assert oversize.read_bytes()[:4] == b"PK\x03\x04"
     assert stat.st_blocks * 512 <= 1024 * 1024, "the stand-in was allocated, not sparse"
-    assert (tmp_path / "bundle_501_pages.zip").read_bytes()[:4] == b"PK\x03\x04"
-    # one page past the limit: not 500 (which the server accepts) and not 31 (the old one)
+    assert (tmp_path / "bundle_1001_pages.zip").read_bytes()[:4] == b"PK\x03\x04"
+    # one page past the limit: not 1000 (which the server accepts), and not 501 or 31 (the old ones)
     import zipfile
 
-    with zipfile.ZipFile(tmp_path / "bundle_501_pages.zip") as archive:
+    with zipfile.ZipFile(tmp_path / "bundle_1001_pages.zip") as archive:
         pdf = next(name for name in archive.namelist() if name.endswith(".pdf"))
-        assert re.findall(rb"/Count (\d+)", archive.read(pdf)) == [b"501"]
+        assert re.findall(rb"/Count (\d+)", archive.read(pdf)) == [b"1001"]
 
 
 def test_the_journey_inputs_tool_refuses_to_allocate_the_oversize_file(tmp_path: Path) -> None:

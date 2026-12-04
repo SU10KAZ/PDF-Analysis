@@ -15,7 +15,7 @@ count ceilings and widened its reader; the comparison figures below did not move
 limit                      portal       comparison   basis
 ========================== ============ ============ ==========================================================
 file bytes                 250 MiB      250 MiB      one bound for every PDF the product stores (R-116)
-pages                      1 to 500     1 to 500     ``ck_document_version_page_count``
+pages                      1 to 1 000   **1 to 500** comparison's own quota since `R-160d` (see below)
 page elements              none         **1 000 000** 1.86 times the measured maximum (536 426); the portal has no
                                                       count ceilings since the owner's ruling of 2026-11-11
 page characters            none         200 000      the real set's text pages are far below it
@@ -38,6 +38,12 @@ The program that does the work is the **same** :mod:`auditmanager.ingest.pdf_rea
 with these figures; a refusal keeps the field, constraint and message of the portal's own (``_refusal_for``), so
 a reviewer reads one wording for one fault.
 
+**Pages.** The portal envelope admits 1 000 pages since `R-160d` (`FORK-L9F`); the owner's ruling leaves
+comparison at 500, the figure its readers, its seal and its suggestions hold
+(``comparison.version_reader.MAX_VERSION_PAGES`` and the limits beside it) and the one its timings were taken
+at (ADR-0025). So the bound is this module's own, :data:`MAX_COMPARISON_PAGES`, and the refusal states it:
+``1 <= page_count <= 500``, in the portal's field and message.
+
 The size, page, element and character rows are intake quotas: ``AUDITMANAGER_INTAKE_RELAXED=1``
 (:mod:`auditmanager.ingest.intake_mode`) lifts them. The reader's address space and clock are a
 sandbox and stay finite in both modes (`REVIEW-FIX-BOUNDS-1102`).
@@ -56,6 +62,7 @@ from auditmanager.shared.errors import DomainError
 from .child import descriptor_of, run_child
 
 __all__ = [
+    "MAX_COMPARISON_PAGES",
     "COMPARISON_POLICY",
     "ComparisonEnvelopePolicy",
     "inspect_comparison_pdf",
@@ -77,11 +84,15 @@ class ComparisonEnvelopePolicy:
     seconds: int
 
 
+#: The most pages of one comparison upload: 500, comparison's own quota (`R-160d`), not the portal envelope's
+#: 1 000. A relaxed intake lifts it like every other quota.
+MAX_COMPARISON_PAGES: Final[int] = quota(500, 2**31 - 1)
+
 #: The served policy (see the module docstring for the basis of each figure).
 COMPARISON_POLICY: Final[ComparisonEnvelopePolicy] = ComparisonEnvelopePolicy(
     max_bytes=_portal.MAX_BYTES,
     min_pages=_portal.MIN_PAGES,
-    max_pages=_portal.MAX_PAGES,
+    max_pages=MAX_COMPARISON_PAGES,
     page_elements=quota(1_000_000, 2**63 - 1),
     page_characters=quota(200_000, 2**31 - 1),
     document_elements=quota(8_000_000, 2**63 - 1),
@@ -138,10 +149,10 @@ def inspect_comparison_pdf(
             wall_seconds=policy.seconds,
         )
     handle.seek(0)
-    return _facts_of(answer, size)
+    return _facts_of(answer, size, policy)
 
 
-def _facts_of(answer: dict[str, Any], size: int) -> PdfFacts:
+def _facts_of(answer: dict[str, Any], size: int, policy: ComparisonEnvelopePolicy) -> PdfFacts:
     if "pages" in answer:
         pages = answer["pages"]
         return PdfFacts(
@@ -154,8 +165,11 @@ def _facts_of(answer: dict[str, Any], size: int) -> PdfFacts:
     if answer.get("unreadable_handle"):
         # The handle itself failed -- the server's fault and not the caller's document.
         raise OSError("the upload handle could not be read")
-    raise _refusal(str(answer.get("refused")), answer)
+    raise _refusal(str(answer.get("refused")), answer, policy)
 
 
-def _refusal(rule: str, answer: dict[str, Any] | None = None) -> DomainError:
+def _refusal(rule: str, answer: dict[str, Any] | None, policy: ComparisonEnvelopePolicy) -> DomainError:
+    if rule == "page_count":
+        # The portal's refusal with this policy's bounds: its own would state the portal's 1 000 pages.
+        return _portal._page_count_refusal(policy.min_pages, policy.max_pages)  # noqa: SLF001
     return _portal._refusal_for(rule, answer)  # noqa: SLF001

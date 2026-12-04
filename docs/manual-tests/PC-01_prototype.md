@@ -199,7 +199,7 @@ across all fifteen domain tables are unchanged.
 | `negative/not_a_pdf.txt` (and a bare PDF) | not a ZIP: `portal_bundle_required`; a PDF alone is no longer an upload |
 | `bundles/encrypted.zip` | detected as encrypted, before any page is read |
 | `bundles/image_only.zip` | no extractable text on a page and no portal block for it; OCR is never substituted |
-| a 501-page bundle (`portal_bundle.generated.bundle_with_pages(501)`, made at test time) | 501 pages against the 500-page envelope |
+| a 1001-page bundle (`portal_bundle.generated.bundle_with_pages(1001, max_pages=1000)`, made at test time) | 1001 pages against the 1000-page envelope (`R-160d`) |
 | a ZIP-headed hole one byte past 250 MiB (`generated.oversize_sparse_file`, made at test time) | the 250 MiB size rule, `byte_size <= 262144000` |
 | provider unreachable | `dependency_unavailable`, **retryable**, with the run failing rather than publishing |
 
@@ -210,7 +210,7 @@ nothing about which rule refused. Measure `details.constraint` and check that ev
 its **own value**; rows sharing one constraint would satisfy the suite and would mean some of
 the rules were not exercised. All five file rows answer **HTTP 422 `validation_failed`**:
 `portal_bundle_required`, `not_encrypted`, `every_page_has_extractable_text`,
-`1 <= page_count <= 500` and `byte_size <= 262144000`. (Before `W55B-INGEST-01` the upload was a
+`1 <= page_count <= 1000` and `byte_size <= 262144000`. (Before `W55B-INGEST-01` the upload was a
 bare PDF and the table read `pdf_magic_bytes`, `1 <= page_count <= 30` and `max_bytes`; the
 bundle keeps `pdf_magic_bytes` and `max_bytes` for its PDF member and for the transport.)
 The unreachable provider fails the run at `terminal_reason dependency_unavailable` after

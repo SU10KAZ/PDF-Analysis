@@ -89,9 +89,10 @@ print(json.dumps({
 }))
 """
 
-#: ADR-0025 and the portal envelope (R-116): what applies unless the deployment is relaxed.
+#: ADR-0025 and the portal envelope (R-116; 1 000 pages since `R-160d`, comparison keeps 500 of its own): what
+#: applies unless the deployment is relaxed.
 ADR_QUOTAS = {
-    "envelope.MAX_BYTES": 250 * MiB, "envelope.MAX_PAGES": 500,
+    "envelope.MAX_BYTES": 250 * MiB, "envelope.MAX_PAGES": 1_000,
     "bundle.MAX_BLOCKS_PER_PAGE": 100, "bundle.MAX_BLOCKS": 3_000, "bundle.MAX_IMAGE_BLOCKS": 1_000,
     "comparison.page_elements": 1_000_000, "comparison.document_elements": 8_000_000,
     "comparison.page_characters": 200_000, "comparison.document_characters": 20_000_000,
@@ -101,7 +102,7 @@ ADR_QUOTAS = {
     "set.entries": 1_000,
     "zip_import.MAX_ARCHIVE_BYTES": 16 * MiB, "zip_import.MAX_PDFS": 100,
     "stage.RAW_BATCH_BYTES": 2 * GiB, "stage.MAX_FILES": 1_000,
-    "precheck.max_pages": 500,
+    "precheck.max_pages": 1_000,
 }
 
 #: What ``af581631`` set and the relaxed deployment restores.
@@ -247,11 +248,11 @@ print(json.dumps(answer))
 """
 
 
-def read_501_pages(tmp_path: Path, mode: str) -> dict[str, int | str]:
+def read_pages(tmp_path: Path, mode: str, pages: int) -> dict[str, int | str]:
     from tests.unit.ingest.comparison_pdf.test_reading import _TEXT, _pdf
 
     document = tmp_path / "long.pdf"
-    document.write_bytes(_pdf(501, _TEXT))
+    document.write_bytes(_pdf(pages, _TEXT))
     environment = {**os.environ, "PYTHONPATH": str(SOURCE), intake_mode.RELAXED_ENV: mode}
     finished = subprocess.run([sys.executable, "-c", _READ, str(document)], env=environment,
                               capture_output=True, text=True, check=False, timeout=300)
@@ -259,8 +260,13 @@ def read_501_pages(tmp_path: Path, mode: str) -> dict[str, int | str]:
     return json.loads(finished.stdout.strip().splitlines()[-1])
 
 
-def test_a_501_page_pdf_is_refused_by_default_and_read_when_relaxed(tmp_path: Path) -> None:
-    """The relaxed path still passes: the same bytes, the same readers, one flag."""
-    refused = "1 <= page_count <= 500"
-    assert read_501_pages(tmp_path, "0") == {"portal": refused, "comparison": refused}
-    assert read_501_pages(tmp_path, "1") == {"portal": 501, "comparison": 501}
+def test_a_pdf_over_each_quota_is_refused_by_default_and_read_when_relaxed(tmp_path: Path) -> None:
+    """The relaxed path still passes: the same bytes, the same readers, one flag.
+
+    `R-160d` (`FORK-L9F`): the portal's quota is 1 000 pages and comparison's is 500, so 501 pages are read
+    by the portal and refused by comparison, and 1 001 are refused by both, each with its own bound.
+    """
+    assert read_pages(tmp_path, "0", 501) == {"portal": 501, "comparison": "1 <= page_count <= 500"}
+    assert read_pages(tmp_path, "0", 1001) == {
+        "portal": "1 <= page_count <= 1000", "comparison": "1 <= page_count <= 500"}
+    assert read_pages(tmp_path, "1", 1001) == {"portal": 1001, "comparison": 1001}

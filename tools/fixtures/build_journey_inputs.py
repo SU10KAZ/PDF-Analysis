@@ -15,9 +15,10 @@ step past it:
                            ever sent. It is made with `truncate`, so it costs a few
                            kilobytes of disk; if the file system does not honour holes,
                            the build removes the file and fails rather than allocate 251 MiB.
-    bundle_501_pages.zip   a portal bundle around a 501-page text PDF: the smallest
-                           archive past the 500-page limit, refused by the server as
-                           `page_count`. It is a few hundred KiB.
+    bundle_1001_pages.zip  a portal bundle around a 1 001-page text PDF: the smallest
+                           archive past the 1 000-page limit (`R-160d`, `FORK-L9F`; 501
+                           and 500 until then), refused by the server as `page_count`.
+                           It is under a MiB.
 
 The journey is Node and the builders are Python (`portal_bundle/generated.py`), so the
 runner calls this once, into a temporary directory it deletes afterwards. Nothing is written
@@ -38,8 +39,13 @@ from pathlib import Path
 #: The generated files, by name. `manifest.json` (`refusals.generated.files`) declares the same
 #: names and `tests/e2e/test_pc01_journey_conformance.py` holds the two lists equal.
 OVERSIZE = "oversize_bundle.zip"
-PAGES_501 = "bundle_501_pages.zip"
-NAMES = (OVERSIZE, PAGES_501)
+PAGES_OVER = "bundle_1001_pages.zip"
+NAMES = (OVERSIZE, PAGES_OVER)
+
+#: The product's page quota (`auditmanager.ingest.envelope.MAX_PAGES`), restated because this tool is
+#: standard library only; `tests/unit/ingest/test_page_quota.py` holds the two equal. The corpus' own
+#: envelope (`ar_corpus.envelope`) keeps its freeze value and is not the bound this file sits past.
+PRODUCT_MAX_PAGES = 1000
 
 #: How far past the limit the stand-in goes, so it is over the bound by more than a byte.
 MARGIN_BYTES = 1024 * 1024
@@ -67,9 +73,9 @@ def build(directory: Path) -> dict[str, Path]:
             "that supports sparse files."
         )
 
-    pages = directory / PAGES_501
-    pages.write_bytes(generated.bundle_with_pages(envelope.MAX_PAGES + 1))
-    return {OVERSIZE: oversize, PAGES_501: pages}
+    pages = directory / PAGES_OVER
+    pages.write_bytes(generated.bundle_with_pages(PRODUCT_MAX_PAGES + 1, max_pages=PRODUCT_MAX_PAGES))
+    return {OVERSIZE: oversize, PAGES_OVER: pages}
 
 
 def check() -> None:
@@ -88,8 +94,8 @@ def check() -> None:
             raise SystemExit(f"{OVERSIZE} begins {head!r}, not a ZIP's first bytes")
         if built[OVERSIZE].stat().st_size <= envelope.MAX_BYTES:
             raise SystemExit(f"{OVERSIZE} is not past {envelope.MAX_BYTES} bytes")
-        if built[PAGES_501].read_bytes()[:4] != generated.OVERSIZE_MAGIC:
-            raise SystemExit(f"{PAGES_501} is not a ZIP")
+        if built[PAGES_OVER].read_bytes()[:4] != generated.OVERSIZE_MAGIC:
+            raise SystemExit(f"{PAGES_OVER} is not a ZIP")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 

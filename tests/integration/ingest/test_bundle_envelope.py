@@ -114,7 +114,7 @@ def _bare_refusal(pdf: bytes) -> tuple[str, str, str]:
 PDF_CASES = {
     "not a PDF": lambda: (CORPUS / "negative" / "not_a_pdf.txt").read_bytes(),
     "encrypted": lambda: (CORPUS / "negative" / "encrypted.pdf").read_bytes(),
-    "501 pages": lambda: generated.pdf_with_n_pages(MAX_PAGES + 1),
+    "1001 pages": lambda: generated.pdf_with_n_pages(MAX_PAGES + 1),
     "truncated": lambda: (CORPUS / "ar_baseline.pdf").read_bytes()[:3000],
 }
 
@@ -131,13 +131,20 @@ def test_a_pdf_member_is_refused_exactly_as_the_same_bytes_are_as_a_bare_pdf(cas
     assert bare[0] in {"content", "page_count"}, "a PDF rule is not answered under field `file`"
 
 
-def test_the_page_ceiling_is_five_hundred_pages_inclusive() -> None:
-    """500 pages are accepted and 501 are not (both through the bundle, 500 in a second)."""
-    five_hundred = generated.bundle_with_pages(500)
-    admission = admit(five_hundred)
-    assert admission.page_count == 500
+def test_the_page_ceiling_is_one_thousand_pages_inclusive() -> None:
+    """1 000 pages are accepted and 1 001 are not, both through the bundle (`R-160d`, `FORK-L9F`)."""
+    assert MAX_PAGES == 1000
+    at_the_ceiling = generated.bundle_with_pages(MAX_PAGES, max_pages=MAX_PAGES)
+    admission = admit(at_the_ceiling)
+    assert admission.page_count == 1000
     assert admission.text_character_count > 0 and admission.textless_pages == ()
-    assert judge(generated.bundle_with_pages(501))[:2] == ("page_count", "1 <= page_count <= 500")
+    over = generated.bundle_with_pages(MAX_PAGES + 1, max_pages=MAX_PAGES)
+    assert judge(over)[:2] == ("page_count", "1 <= page_count <= 1000")
+
+
+def test_five_hundred_and_one_pages_are_an_ordinary_document_now() -> None:
+    """The smallest document the old quota refused. Mutation: put 500 back in ``envelope.MAX_PAGES``."""
+    assert admit(generated.bundle_with_pages(501, max_pages=MAX_PAGES)).page_count == 501
 
 
 def test_a_pdf_defect_is_judged_before_the_block_list_is_read() -> None:

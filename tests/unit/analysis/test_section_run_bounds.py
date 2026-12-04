@@ -32,26 +32,27 @@ def policy(blocks: int, pages: int, *, windows: int | None = None, lifted: bool 
 
 
 def test_the_ruled_figures_are_the_constants() -> None:
-    assert (core.SECTION_MAX_SOURCES, core.SECTION_MAX_WINDOWS, core.SECTION_MAX_TEXT_PAGES) == (1000, 63, 500)
-    assert (estimate.MAX_VISUAL_SOURCES, estimate.MAX_TEXT_PAGES) == (1000, 500)
+    # `R-160d` (`FORK-L9F`): the text pages follow the upload envelope's quota to 1 000, which is 63 windows of 16.
+    assert (core.SECTION_MAX_SOURCES, core.SECTION_MAX_WINDOWS, core.SECTION_MAX_TEXT_PAGES) == (1000, 63, 1000)
+    assert (estimate.MAX_VISUAL_SOURCES, estimate.MAX_TEXT_PAGES) == (1000, 1000)
     assert (workflow.MAX_WORKFLOW_WINDOWS, workflow.MAX_V3_REQUEST_BYTES) == (63, 900_000)
 
 
 class TestTheAuthorityOfAFrozenPolicy:
     def test_the_bounds_themselves_are_enabled(self) -> None:
-        assert core.enabled(policy(1000, 500))
+        assert core.enabled(policy(1000, 1000))
         assert core.enabled(policy(1000, 1))
-        assert core.enabled(policy(16, 500))
+        assert core.enabled(policy(16, 1000))
 
-    @pytest.mark.parametrize("blocks, pages", [(1001, 16), (16, 501), (1001, 501)])
+    @pytest.mark.parametrize("blocks, pages", [(1001, 16), (16, 1001), (1001, 1001)])
     def test_one_past_a_bound_is_refused(self, blocks: int, pages: int) -> None:
         assert not core.enabled(policy(blocks, pages))
 
     def test_a_window_count_past_63_is_refused(self) -> None:
-        assert not core.enabled(policy(1000, 500, windows=64))
+        assert not core.enabled(policy(1000, 1000, windows=64))
 
     def test_a_relaxed_run_keeps_the_lift(self) -> None:
-        assert core.enabled(policy(1001, 501, lifted=True))
+        assert core.enabled(policy(1001, 1001, lifted=True))
         assert core.enabled(policy(50_000, 40_000, lifted=True))
         assert not core.enabled(policy(LIFTED + 1, 16, lifted=True))
 
@@ -68,13 +69,15 @@ class TestThePreflightScope:
     def scope(pages: int, **kwargs: object) -> dict:
         return estimate.estimate_visual_scope(version=NS(page_count=pages, manifest=()), **kwargs)
 
-    def test_500_pages_are_priced_and_501_are_refused(self) -> None:
+    def test_1000_pages_are_priced_and_1001_are_refused(self) -> None:
         assert self.scope(500)["text_page_limit"] == 500
+        priced = self.scope(1000)
+        assert (priced["text_page_limit"], priced["max_windows"]) == (1000, 63)
         with pytest.raises(DomainError) as refused:
-            self.scope(501)
+            self.scope(1001)
         assert refused.value.detail_fields["reason"] == "cost_page_count_unavailable"
 
-    def test_a_relaxed_run_is_priced_past_500_pages(self) -> None:
+    def test_a_relaxed_run_is_priced_past_1000_pages(self) -> None:
         scope = self.scope(5_000, relaxed_limits=True)
         assert scope["text_page_limit"] == 5_000 and scope["max_windows"] == 313
 
@@ -123,16 +126,21 @@ class TestNativePages:
             version_uid="ver", source_ref=NS(blob_id="not-a-blob", sha256="0" * 64, size_bytes=1),
             blob_store=None, **kwargs)
 
-    def test_501_pages_or_a_window_past_1000_are_refused(self) -> None:
+    def test_1001_pages_or_a_window_past_1000_are_refused(self) -> None:
+        # `R-160d` (`FORK-L9F`): the page ceiling is the upload envelope's 1 000.
         with pytest.raises(ValueError, match="native_page_limit_invalid"):
-            self.prepare(max_pages=501)
+            self.prepare(max_pages=1001)
+        try:
+            self.prepare(max_pages=1000)
+        except Exception as error:  # the unreadable blob id fails later, past the page check
+            assert not str(error).startswith("native_page_")
         with pytest.raises(ValueError, match="native_page_window_invalid"):
             self.prepare(max_pages=16, window_offset=1000, max_sources=2000)
         with pytest.raises(ValueError, match="native_page_window_invalid"):
             self.prepare(max_pages=16, window_offset=0, max_sources=1001)
 
     def test_a_relaxed_run_passes_those_checks(self) -> None:
-        for kwargs in ({"max_pages": 501}, {"max_pages": 16, "window_offset": 1000, "max_sources": 2000}):
+        for kwargs in ({"max_pages": 1001}, {"max_pages": 16, "window_offset": 1000, "max_sources": 2000}):
             try:
                 self.prepare(relaxed_limits=True, **kwargs)
             except Exception as error:  # the unreadable blob id fails later

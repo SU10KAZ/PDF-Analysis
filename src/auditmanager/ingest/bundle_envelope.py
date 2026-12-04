@@ -113,7 +113,7 @@ SCHEMA_REQUIRED_TOP: Final[tuple[str, ...]] = ("schema_version", "coordinate_spa
 SCHEMA_VERSION: Final[int] = 1
 COORDINATE_SPACE: Final[str] = "normalized_page_top_left"
 # The pinned schema's own page bound is the integer ceiling (``contracts/analysis`` is frozen);
-# the 500-page quota is the PDF member's rule (``envelope.MAX_PAGES``), which the block list's
+# the page quota is the PDF member's rule (``envelope.MAX_PAGES``), which the block list's
 # page count must equal (``blocks_page_count``).
 PAGES_MIN, PAGES_MAX = 1, 2**31 - 1
 PAGE_REQUIRED: Final[tuple[str, ...]] = ("page_index", "width_px", "height_px", "rotation")
