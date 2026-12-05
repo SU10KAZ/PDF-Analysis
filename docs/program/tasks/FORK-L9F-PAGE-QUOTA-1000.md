@@ -126,3 +126,15 @@ A fast-forward of `main` after the owner's «да» for the exact SHA; no migrat
 - Not read: the timer's log, the owner-role run's own output and `verify-deployed.sh` (root-only; the owner's `l9-release.sh check`).
 - `R-160f`: the block ceilings of a portal bundle are a separate measured task.
 - Open: the owner's load of 297 and 314 (`l9-copy.sh run 297_Sobytie_6_2_Donstroy`, `l9-copy.sh run 314_Sobytie_6_1_Donstroy`).
+
+## The owner's loads of 297 and 314 (2026-12-04 and 2026-12-05)
+From the owner's pasted output of `l9-copy.sh run`; the reports under `/srv/newauditmanager/infra/deploy/legacy-import` are root-only and were not read.
+
+| Object | Loaded | Planned | Versions loaded | Refused | Without a PDF | Decisions imported (with / without a document) | Load step | Site stopped |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `297_Sobytie_6_2_Donstroy` | 2026-12-04, copy `20261204T193907Z` | 144 | 142 | 2 | 42 | 7 318 (5 061 / 2 257) | 13 min 31 s | 15 min 44 s |
+| `314_Sobytie_6_1_Donstroy` | 2026-12-05, copy `20261205T161422Z` | 120 | 119 | 1 | 17 | 5 429 (4 496 / 933) | 7 min 57 s | 10 min 15 s |
+
+- Every planned version is loaded or refused by name, and the three refusals are the versions with a page without text (`ПД-ОО542664-ВК0-1` and `СТУ_ПБ_Изм.№2` of 297, `СТУ_Изм.№2_соглас.МЧС_Событие_6.1_Раменки_03.12.25` of 314; `R-160a`). So the three versions of 719 to 865 pages are loaded.
+- Against the rehearsal of 2026-12-04 (`FORK-L9E-PDF-OBJECT-STREAMS.md`): 297 has one more version loaded (141 to 142) and 98 more decisions with a document (4 963 to 5 061), the decisions of `ПД-00542664-АОВ`; 314 has two more versions (117 to 119) and 107 fewer decisions without a document (1 040 to 933), the 18 and 89 of `ПД-00580716-СР0` and `ПД-00580716-ЭОМ_0-3`. 314 has 26 more decisions than at the rehearsal (5 403 to 5 429): PDF-proverka is in use.
+- After the second load: `api`, `worker` and `web` healthy, `/login` 200 (read 2026-12-05, 21:54 MSK).
