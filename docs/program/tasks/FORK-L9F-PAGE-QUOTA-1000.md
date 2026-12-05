@@ -18,7 +18,7 @@ The five legacy versions over 500 pages, with the page bound lifted for the meas
 | `005-01._МР-1586-00-П-ПЗ4` `v001` | Stories | 545 | 43 | refused: pages 543 to 545 have no text | 2.6 s | 2.8 s | 1.2 s | 124 MiB |
 | `035._MP-1586-00-П-ООС1` `v001` | Stories | 776 | 72 | refused: pages 5 and 6 have no text | 0.2 s | 2.4 s | 1.2 s | 152 MiB |
 
-The two of Stories pass the page rule and then break the text rule (`every_page_has_extractable_text`), so they stay out under `R-160a`; Stories does not wait for this change.
+The two of Stories pass the page rule and then break the text rule (`every_page_has_extractable_text`), so they stay out under `R-160a`; Stories does not wait for this change. **Wrong for the loader's path, corrected 2026-12-06 (the section «Correction» below): both were loaded.**
 
 **A run's deterministic stages**, called as the executor calls them (`run_stage` with the worker's handlers, a throwaway S3):
 
@@ -86,7 +86,7 @@ Run one process at a time on four cores at low priority (the owner's limit for t
 
 ## Known limits
 - **The model stages of a run are not measured on such documents** (above). A volume of more than twelve windows' worth of text is refused at the start without a cost consent, as before, whatever its page count (`MAX_ANALYSIS_WINDOWS` did not move).
-- **A portal bundle is also bounded by its blocks.** `bundle_envelope.MAX_BLOCKS` (3 000) and `MAX_IMAGE_BLOCKS` (1 000) did not move. At the density of the owner's export (about 2 150 blocks and 783 IMAGE blocks at 500 pages, `W55B-JUDGE-X` X-12) a bundle passes them up to about 640 to 700 pages; a denser or longer one is refused `blocks_count`, by name. Raising them is a separate decision with its own measurement (the crops of a run: `D-171`, `D-175`). The three legacy versions are bare PDFs loaded by the legacy loader and are not affected.
+- **A portal bundle is also bounded by its blocks.** `bundle_envelope.MAX_BLOCKS` (3 000) and `MAX_IMAGE_BLOCKS` (1 000) did not move. At the density of the owner's export (about 2 150 blocks and 783 IMAGE blocks at 500 pages, `W55B-JUDGE-X` X-12) a bundle passes them up to about 640 to 700 pages; a denser or longer one is refused `blocks_count`, by name. Raising them is a separate decision with its own measurement (the crops of a run: `D-171`, `D-175`). ~~The three legacy versions are bare PDFs loaded by the legacy loader and are not affected.~~ Wrong, corrected 2026-12-06: the loader uploads every version as the portal bundle it is on disk, so the ceilings applied to the five long versions too, and all five were under them (the section «Correction» below).
 - **Comparison is at 500 pages** by the ruling, until it is measured on long pairs.
 - **A v3 run whose cost consent was taken before this release must be estimated again.** `analysis/extended/core.py` is one of the files `workflow.review_bundle_digest` hashes, so its `rules_sha256` moves with this change, as with any edit of that file; such a run is refused `extended_rules_changed_requires_consent` at its start, and a saved v3 workflow is not resumed (`extended_saved_workflow_source_changed`). Nothing stored is altered.
 - The column comment of `document_version.page_count` (migration 0021: «at most 500 pages») is stale since 0044 and is not rewritten here: no migration.
@@ -138,3 +138,35 @@ From the owner's pasted output of `l9-copy.sh run`; the reports under `/srv/newa
 - Every planned version is loaded or refused by name, and the three refusals are the versions with a page without text (`ПД-ОО542664-ВК0-1` and `СТУ_ПБ_Изм.№2` of 297, `СТУ_Изм.№2_соглас.МЧС_Событие_6.1_Раменки_03.12.25` of 314; `R-160a`). So the three versions of 719 to 865 pages are loaded.
 - Against the rehearsal of 2026-12-04 (`FORK-L9E-PDF-OBJECT-STREAMS.md`): 297 has one more version loaded (141 to 142) and 98 more decisions with a document (4 963 to 5 061), the decisions of `ПД-00542664-АОВ`; 314 has two more versions (117 to 119) and 107 fewer decisions without a document (1 040 to 933), the 18 and 89 of `ПД-00580716-СР0` and `ПД-00580716-ЭОМ_0-3`. 314 has 26 more decisions than at the rehearsal (5 403 to 5 429): PDF-proverka is in use.
 - After the second load: `api`, `worker` and `web` healthy, `/login` 200 (read 2026-12-05, 21:54 MSK).
+
+## Correction (2026-12-06): the two long documents of Stories were loadable, and the long versions are bundles
+The measurement above judged the five PDFs alone, with `inspect_pdf(require_text=True)`. The legacy loader does not upload a PDF alone: `scripts/legacy_import/load.py` uploads each version as its portal bundle (`upload_bundle`, `upload_next_version`), and the bundle envelope reads the PDF with `require_text=False` and accepts a page without text when a text block of the bundle covers it (`ingest/bundle_envelope.py`). Two statements made from that measurement were therefore wrong:
+
+- **«The two of Stories stay out under `R-160a`; Stories does not wait for this change».** `005-01._МР-1586-00-П-ПЗ4` (545 pages) and `035._MP-1586-00-П-ООС1` (776 pages) were loaded on 2026-12-06 with the rest of Stories: 110 of 110 planned versions, no refusal. At the rehearsal of 2026-12-04 they were the two refusals of Stories, for the page quota. Stories did wait for this release; it was loaded after it.
+- **«The three legacy versions are bare PDFs and are not affected by the block ceilings».** They are bundles and the ceilings applied. Their block lists, counted on 2026-12-06 from the old system's files:
+
+| Version | Pages | Blocks (ceiling 3 000) | IMAGE blocks (ceiling 1 000) |
+| --- | --- | --- | --- |
+| `ПД-00542664-АОВ` `v001` | 770 | 1 838 | 688 |
+| `ПД-00580716-СР0` `v001` | 719 | 722 | 0 |
+| `ПД-00580716-ЭОМ_0-3` `v001` | 865 | 989 | 33 |
+| `005-01._МР-1586-00-П-ПЗ4` | 545 | 795 | 51 |
+| `035._MP-1586-00-П-ООС1` | 776 | 1 007 | 172 |
+
+What stays true of the measurement: the times and the memory of reading and preparing these PDFs, and the refusal of a PDF alone with a page without text. The estimate «about 640 to 700 pages at the owner's export density» is the density of one export (`W55B-JUDGE-X` X-12); these five are less dense, and the first of them is at 69 % of the IMAGE ceiling. `R-160f` takes these counts as its first data.
+
+## The loads under `R-160g` (2026-12-05 and 2026-12-06)
+The owner ran `l9-access.sh grant`; the agent then ran `sudo -n /usr/local/sbin/l9-copy run <object>` for the five objects not yet loaded, one at a time, each under a copy of its own with a restore test. Read from each run's own output and from `l9-copy report`.
+
+| Object | Planned | Versions loaded | Refused | Skipped | Decisions imported (with / without a document) | Site stopped |
+| --- | --- | --- | --- | --- | --- | --- |
+| `214_Alia_ASTERUS` | 276 | 275 | 1 | 104 old format, 193 without a PDF | 22 290 (9 139 / 13 151), 69 separate findings | 15 min 13 s |
+| `272_Sadovnicheskaya_76_Balchug_Esteyt` | 52 | 50 | 2 | 46 duplicate PDFs | none | 4 min 44 s |
+| `313_LOT_31_LSR` | 106 | 103 | 3 | 6 duplicate PDFs | none | 8 min 41 s |
+| `Stories` | 110 | 110 | 0 | 16 duplicate PDFs | none | 6 min 25 s |
+| `256_Primavera_K14_Spartak` | 464 | 450 | 14 | 36 duplicate PDFs, 31 without a PDF | 13 368 (9 119 / 4 249), 36 separate findings | 39 min 55 s |
+
+- Every refusal is a version with a page without text and no block for it, the same versions as at the rehearsals (`13АВ-РД-НВ` `v002` of 214; two of 272; three of 313; fourteen of 256). None for the page quota, the block ceilings or the reader's limits.
+- With 213, 297 and 314 all eight objects are loaded: 1 265 versions, 23 refused, 50 362 decisions imported. 256 has 503 more decisions than at the rehearsal of 2026-12-04 (12 865 to 13 368): PDF-proverka is in use.
+- After the last load (2026-12-06, 01:02 MSK): `api`, `worker` and `web` healthy, `/login` 200, the copy `20261205T212239Z` closed and attested, the import lock free.
+- The narrow access is still installed; the owner removes it with `l9-access.sh revoke`.
