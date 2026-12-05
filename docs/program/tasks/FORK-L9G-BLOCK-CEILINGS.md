@@ -17,7 +17,7 @@
 | the densest (`ПД-00542664-СОУЭ-5` `v002`, 112 pages) | 5.40 | 2.66 | 5 400 | 2 660 |
 
 - Carried to 1 000 pages, 22 of the 192 would be over 3 000 blocks and 15 over 1 000 IMAGE blocks. The dense lists are the short ones (drawings, 100 to 150 pages); the five real documents over 500 pages have 1.0 to 2.4 blocks and 0 to 0.9 IMAGE blocks a page.
-- So with the page quota at 1 000 (`FORK-L9F`) the ceiling a long dense bundle meets first is the 3 000 blocks, at the 90th percentile of density; the IMAGE ceiling is met at about the 95th.
+- So with the page quota at 1 000 (`FORK-L9F`) the ceiling a long dense bundle meets first is the 3 000 blocks: the densest 11 % of these lists (22 of 192) would be over it at 1 000 pages, and the densest 8 % (15 of 192) over the IMAGE ceiling.
 
 ## Part 2: what the crops cost (the run's `source_preparation` and `page_geometry_extraction`, as the executor calls them, with the version's own block list and markdown; a throwaway S3; one process on four cores at low priority)
 `×N` is a block list the old system never produced: each IMAGE block made N blocks, every copy a little smaller, so every crop is a distinct image.
