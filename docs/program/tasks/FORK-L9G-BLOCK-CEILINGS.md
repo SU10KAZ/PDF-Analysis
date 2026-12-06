@@ -1,6 +1,6 @@
 # FORK-L9G-BLOCK-CEILINGS — a portal bundle holds 6 000 blocks; IMAGE blocks stay 1 000
 
-**Authority:** `R-160f` (owner's poll answer of 2026-12-04, `docs/program/OWNER_RULINGS_2026-09-17.md` section 3.81): the block ceilings are a step of their own, a measurement first. The scope of the change: `R-160h` (owner's answer of 2026-12-06, section 3.84). **State:** measured and built 2026-12-06; committed, not pushed: the push to `main` waits for the owner's «да» for the SHA.
+**Authority:** `R-160f` (owner's poll answer of 2026-12-04, `docs/program/OWNER_RULINGS_2026-09-17.md` section 3.81): the block ceilings are a step of their own, a measurement first. The scope of the change: `R-160h` (owner's answer of 2026-12-06, section 3.84). **State:** measured, built, published and deployed 2026-12-06 (`f90cd0d85`).
 
 ## The ceilings before the change
 `ingest/bundle_envelope.py`: at most 3 000 blocks in a bundle (`MAX_BLOCKS`), 1 000 IMAGE blocks (`MAX_IMAGE_BLOCKS`), 100 blocks on a page (`MAX_BLOCKS_PER_PAGE`); `ingest/bundle_archive.py`: `_blocks.json` of at most 4 MiB. They were set in `W55B-FIX` from 674 synthetic bundles and one export of 30 pages. A bundle over one of them is refused `blocks_count` by name.
@@ -84,6 +84,11 @@ Unchanged: `MAX_IMAGE_BLOCKS` (1 000), `MAX_BLOCKS_PER_PAGE` (100), the analysis
 - **A bundle of more than 1 000 IMAGE blocks is still refused** `blocks_count`: carried to 1 000 pages, 15 of the 192 real lists of a hundred pages or more would be. Raising it is the option not chosen.
 - **Not run:** `make gate` (the owner's direct order); the web production build and a browser journey (one sentence changed); a dress rehearsal of the deploy on a stand; whole test directories; a real bundle of more than 3 000 blocks (the old system has none: the generated bundle of 6 000 stands in at ingest, the ×3 list of 3 214 at the geometry stage); the model stages.
 - **Stale prose left alone:** the description of the API document (`contracts/api/v1/openapi.json`, the history of `W55B`) still says «the limits become 500 pages and 250 MiB»; the page quota has been 1 000 since `FORK-L9F`. That file is copied into `web/` under a lock, so it is a contract owner's edit, not part of this change.
+
+## Published and deployed (2026-12-06)
+- The owner's «Да, отправляй (Рекомендую)» for `f90cd0d85667ae79d052851d87ef79bf7f971759` (poll of 2026-12-06, under `R-159t`). Rechecked before the push: clean tree, remote `main` = `fa5689dce`, fast-forward. Pushed at 15:20 MSK with the six docs commits before it.
+- Deployed by the host timer: the image built at 15:25 MSK, `api`, `worker` and `web` recreated at 15:26 MSK and healthy, `migrate` and `release-notes` exited 0. A one-off container of the new image, without a network, printed 6 000 blocks, 1 000 IMAGE blocks, 100 a page, 8 MiB for the member and for the export, and the note at revision 4 with five items; `/login` answers 200. The timer's log and `verify-deployed.sh` are root-only and were not read.
+- On the exact commit, clean tree, before the push: 453 tests pass (the block quota, the intake mode, the page quota, the block ceilings, the Excel labels, the bundle archive, the constraints of the note, the contract seal, the release notes, the acceptance command). `tests/contract/test_validate_bootstrap.py` cannot run under the runtime interpreter (no `jsonschema`; 28 of 33 fail for that reason; the gate ignores the file).
 
 ## Enumerator ownership
 - enumerated_set_changed: no
