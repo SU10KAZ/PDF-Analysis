@@ -56,6 +56,8 @@ KID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 #: The URL shape `deploy.sh` and `apply-grants.sh` both parse.
 URL_PATTERN = re.compile(r"^postgresql\+psycopg://([^:@/]+):([^@/]+)@([^:@/]+):([0-9]+)/([^?]+)$")
 NAME_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
+#: `deploy.sh`'s `external-store-configured` (`FORK-LS3`): an external object store is reached over TLS; the in-stack one is `http://s3:9000`.
+EXTERNAL_ENDPOINT_PATTERN = re.compile(r"^https://[^/\s]+")
 #: What a `--set` value may hold: no whitespace, quote, `$` or `#`, so the file stays what `sed` reads it as.
 SET_VALUE_PATTERN = re.compile(r"^[A-Za-z0-9._:/@,=+-]*$")
 
@@ -347,10 +349,25 @@ def check(env: Path, provider: Path | None, example: Path) -> list[str]:
     elif (application.group(1), application.group(2), application.group(5)) != (
             values["ALPHA_APP_DB_USER"], values["ALPHA_APP_DB_PASSWORD"], values["POSTGRES_DB"]):
         problems.append("DATABASE_URL does not carry ALPHA_APP_DB_USER, ALPHA_APP_DB_PASSWORD and POSTGRES_DB")
-    if values["S3_ACCESS_KEY_ID"] != values["MINIO_ROOT_USER"]:
-        problems.append("S3_ACCESS_KEY_ID does not match MINIO_ROOT_USER")
-    if values["S3_SECRET_ACCESS_KEY"] != values["MINIO_ROOT_PASSWORD"]:
-        problems.append("S3_SECRET_ACCESS_KEY does not match MINIO_ROOT_PASSWORD")
+    # `FORK-LS3`: `deploy.sh` reads `ALPHA_S3_MODE` the same way. The key is the MinIO root pair only while the store is the stack's
+    # own MinIO (`derived-secrets-coherent`); an external store has an https:// address and a key of its own (`external-store-configured`).
+    s3_mode = values.get("ALPHA_S3_MODE", "") or "local"
+    if s3_mode == "local":
+        if values["S3_ACCESS_KEY_ID"] != values["MINIO_ROOT_USER"]:
+            problems.append("S3_ACCESS_KEY_ID does not match MINIO_ROOT_USER")
+        if values["S3_SECRET_ACCESS_KEY"] != values["MINIO_ROOT_PASSWORD"]:
+            problems.append("S3_SECRET_ACCESS_KEY does not match MINIO_ROOT_PASSWORD")
+    elif s3_mode == "external":
+        if not EXTERNAL_ENDPOINT_PATTERN.match(values.get("S3_ENDPOINT_URL", "")):
+            problems.append("ALPHA_S3_MODE is external and S3_ENDPOINT_URL is not an https:// address")
+        if not values.get("S3_REGION"):
+            problems.append("ALPHA_S3_MODE is external and S3_REGION is empty")
+        if values["S3_ACCESS_KEY_ID"] == values["MINIO_ROOT_USER"]:
+            problems.append("ALPHA_S3_MODE is external and S3_ACCESS_KEY_ID is still MINIO_ROOT_USER")
+        if values["S3_SECRET_ACCESS_KEY"] == values["MINIO_ROOT_PASSWORD"]:
+            problems.append("ALPHA_S3_MODE is external and S3_SECRET_ACCESS_KEY is still MINIO_ROOT_PASSWORD")
+    else:
+        problems.append("ALPHA_S3_MODE is neither local nor external")
     if len(values["MINIO_ROOT_PASSWORD"]) < 8:
         problems.append("MINIO_ROOT_PASSWORD is shorter than MinIO's minimum of 8 characters")
     embed = values.get("ALPHA_NORM_EMBED", "") or "no"

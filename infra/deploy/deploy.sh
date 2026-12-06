@@ -392,6 +392,21 @@ case "${NORM_EMBED:-no}" in
               "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
 esac
 
+# `ALPHA_S3_MODE` (`FORK-LS3`, `R-159m`; local or external, default `local`: the stack is what it was, and every compose call below
+# is the call it was). `external` says the objects live in a store outside this stack. The overlay `compose.s3-external.yml` then
+# joins every compose call: `s3` and `s3-init` are neither built nor started, and `api` and `worker` do not wait for them. The five
+# `S3_*` values name that store, and `external-store-configured` below judges them where `derived-secrets-coherent` would compare
+# the key with the MinIO root pair. The volume `s3-data` and an `s3` container that is still running are left exactly as they are:
+# stopping the old store is a step of the move, never of a deploy. Read HERE, before anything is built.
+S3_MODE="$(configured ALPHA_S3_MODE)"
+S3_OVERLAY="$HERE/compose.s3-external.yml"
+case "${S3_MODE:-local}" in
+    local) S3_MODE=local ;;
+    external) ;;
+    *) refuse "ALPHA_S3_MODE is '$S3_MODE', which is neither local nor external." \
+              "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
+esac
+
 # >>> guard: trusted-proxies-well-formed
 # `REAL-IP-EDGE-01`. `ALPHA_TRUSTED_PROXY_CIDRS` is pasted, entry by entry, into the proxy's
 # configuration by `proxy/trusted-proxies.sh` when the container starts, and that script
@@ -657,10 +672,14 @@ else
     DERIVED_MISMATCH+=(
         "  MIGRATOR_DATABASE_URL is unset or does not parse as postgresql+psycopg://user:password@host:port/db")
 fi
-[ "$DERIVED_S3_KEY" = "$DERIVED_MINIO_USER" ] || DERIVED_MISMATCH+=(
-    "  S3_ACCESS_KEY_ID does not match MINIO_ROOT_USER")
-[ "$DERIVED_S3_SECRET" = "$DERIVED_MINIO_PASSWORD" ] || DERIVED_MISMATCH+=(
-    "  S3_SECRET_ACCESS_KEY does not match MINIO_ROOT_PASSWORD")
+# `FORK-LS3`: the key is the MinIO root pair only while the store is this stack's MinIO. An external store has a key of its own,
+# and `external-store-configured` below judges it; the database lines above are judged in both modes.
+if [ "$S3_MODE" = local ]; then
+    [ "$DERIVED_S3_KEY" = "$DERIVED_MINIO_USER" ] || DERIVED_MISMATCH+=(
+        "  S3_ACCESS_KEY_ID does not match MINIO_ROOT_USER")
+    [ "$DERIVED_S3_SECRET" = "$DERIVED_MINIO_PASSWORD" ] || DERIVED_MISMATCH+=(
+        "  S3_SECRET_ACCESS_KEY does not match MINIO_ROOT_PASSWORD")
+fi
 
 if [ "${#DERIVED_MISMATCH[@]}" -gt 0 ]; then
     refuse "MIGRATOR_DATABASE_URL, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must carry the same" \
@@ -673,6 +692,36 @@ if [ "${#DERIVED_MISMATCH[@]}" -gt 0 ]; then
            "Nothing was built."
 fi
 # <<< guard: derived-secrets-coherent
+
+# >>> guard: external-store-configured
+# `FORK-LS3` (`R-159m`). `ALPHA_S3_MODE=external` with the five `S3_*` values still naming this stack's MinIO would start
+# `api` and `worker` against a store the same deploy no longer starts. So the mode is refused, before anything is built,
+# unless the values can be an external store's: an `https://` endpoint (the in-stack one is `http://s3:9000`), a region, and a
+# key that is set and is not the MinIO root pair. Whether the store ANSWERS is not asked here: nothing is built yet, and
+# the one process that can ask with the product's own client is the image.
+if [ "$S3_MODE" = external ]; then
+    EXTERNAL_STORE_PROBLEMS=()
+    EXTERNAL_ENDPOINT="$(configured S3_ENDPOINT_URL)"
+    [ -r "$S3_OVERLAY" ] || EXTERNAL_STORE_PROBLEMS+=("  $S3_OVERLAY is missing or unreadable")
+    [[ "$EXTERNAL_ENDPOINT" =~ ^https://[^/[:space:]]+ ]] || EXTERNAL_STORE_PROBLEMS+=(
+        "  S3_ENDPOINT_URL is '${EXTERNAL_ENDPOINT:-<unset>}', which is not an https:// address")
+    [ -n "$(configured S3_REGION)" ] || EXTERNAL_STORE_PROBLEMS+=("  S3_REGION is unset or empty")
+    [ -n "$DERIVED_S3_KEY" ] || EXTERNAL_STORE_PROBLEMS+=("  S3_ACCESS_KEY_ID is unset or empty")
+    [ -n "$DERIVED_S3_SECRET" ] || EXTERNAL_STORE_PROBLEMS+=("  S3_SECRET_ACCESS_KEY is unset or empty")
+    [ -z "$DERIVED_S3_KEY" ] || [ "$DERIVED_S3_KEY" != "$DERIVED_MINIO_USER" ] || EXTERNAL_STORE_PROBLEMS+=(
+        "  S3_ACCESS_KEY_ID is still MINIO_ROOT_USER, the key of this stack's own store")
+    [ -z "$DERIVED_S3_SECRET" ] || [ "$DERIVED_S3_SECRET" != "$DERIVED_MINIO_PASSWORD" ] || EXTERNAL_STORE_PROBLEMS+=(
+        "  S3_SECRET_ACCESS_KEY is still MINIO_ROOT_PASSWORD, the secret of this stack's own store")
+    if [ "${#EXTERNAL_STORE_PROBLEMS[@]}" -gt 0 ]; then
+        refuse "ALPHA_S3_MODE=external, and $ENV_FILE does not describe an external object store:" \
+               "${EXTERNAL_STORE_PROBLEMS[@]}" \
+               "" \
+               "In this mode the stack's own MinIO is not started, so S3_ENDPOINT_URL, S3_REGION, S3_ACCESS_KEY_ID," \
+               "S3_SECRET_ACCESS_KEY and S3_BUCKET must name the store the objects were moved to." \
+               "Set them, or set ALPHA_S3_MODE=local. Nothing was built."
+    fi
+fi
+# <<< guard: external-store-configured
 
 # >>> guard: grants-script-present
 # `apply-grants.sh` is run between `migrate` and `up` for every deploy since `PROD-04`; a clone without it must be a
@@ -829,7 +878,11 @@ fi
 # `PROD-01-TLS-ACME-01` (`docker compose --env-file E --file F ...`). With a name the ACME overlay is added
 # here, so the build, the pair check and `up` all see the acme service; the 443 overlay is added later, once,
 # by the listener decision just before `up`.
-COMPOSE_FILES=("$COMPOSE_FILE")
+# `FORK-LS3`: with `ALPHA_S3_MODE=external` the store's overlay is the second member, in every list this script builds; with the
+# default `local` the base list is the one file it always was.
+COMPOSE_BASE=("$COMPOSE_FILE")
+[ "$S3_MODE" != external ] || COMPOSE_BASE+=("$S3_OVERLAY")
+COMPOSE_FILES=("${COMPOSE_BASE[@]}")
 if [ -n "$CERT_NAME" ]; then
     while IFS= read -r overlay; do
         [ -z "$overlay" ] || COMPOSE_FILES+=("$overlay")
@@ -1438,7 +1491,7 @@ if [ -n "$CERT_NAME" ]; then
     HTTPS_PROVISIONAL=no
     [ "$HTTPS_PUBLISHED_NOW" != yes ] || HTTPS_PROVISIONAL="$PUBLISH_HTTPS"
     echo "-- the listeners this deploy has (provisional: the credential gate is asked after the migrations) --"
-    COMPOSE_FILES=("$COMPOSE_FILE")
+    COMPOSE_FILES=("${COMPOSE_BASE[@]}")
     while IFS= read -r overlay; do
         [ -z "$overlay" ] || COMPOSE_FILES+=("$overlay")
     done < <(listeners_overlay_files "$HERE" "$CERT_NAME" "$HTTPS_PROVISIONAL" "$PAIR_PRESENT")
@@ -1459,6 +1512,32 @@ fi
 # completion as the owner (`MIGRATOR_DATABASE_URL`), `apply-grants.sh` applies and verifies the classification, and only
 # then `up`. `compose run` starts `postgres` as `migrate`'s dependency if it is not up, and leaves every service
 # container as it was (`W24-IDEM`). `up` runs both one-shots again where compose decides to; at the head they are no-ops.
+# `FORK-LS3`: THE EXTERNAL STORE IS ASKED BEFORE ANYTHING IS MIGRATED OR REPLACED. With the in-stack MinIO, compose itself holds
+# `api` and `worker` back until `s3` is healthy and `services-healthy` judges it afterwards. An external store is no service of
+# this stack, and the health of `api` is its liveness port, which says nothing about the store. So the product's own client, in
+# the image just built, asks the bucket once (`S3BlobStore.check_access`, a signed HeadBucket; it writes nothing). A store that
+# does not answer is a refusal here, while the previous containers are still serving.
+EXTERNAL_STORE_STATUS=0
+EXTERNAL_STORE_OUTPUT=""
+if [ "$S3_MODE" = external ]; then
+    echo "-- asking the external object store with the product's own client, inside the api image --"
+    EXTERNAL_STORE_OUTPUT="$(compose run --rm --no-deps -T --entrypoint python api -c \
+        'from auditmanager.storage.s3 import S3BlobStore; from auditmanager.storage.settings import S3StorageSettings; S3BlobStore(S3StorageSettings.from_env()).check_access(); print("STORAGE-ACCESS OK")' \
+        2>&1)" || EXTERNAL_STORE_STATUS=$?
+    printf '%s\n' "$EXTERNAL_STORE_OUTPUT"
+fi
+# >>> guard: external-store-answers
+if [ "$S3_MODE" = external ]; then
+    if [ "$EXTERNAL_STORE_STATUS" -ne 0 ] || ! printf '%s\n' "$EXTERNAL_STORE_OUTPUT" | grep -q '^STORAGE-ACCESS OK$'; then
+        refuse "[external_store_unreachable] the external object store did not answer the product's own client (exit $EXTERNAL_STORE_STATUS)." \
+               "ALPHA_S3_MODE=external, so api and worker would be started against it. Its output is above:" \
+               "the endpoint, the region, the key or the bucket in $ENV_FILE is wrong, or the store cannot be reached from this host." \
+               "Nothing was migrated and nothing was started or replaced; the previous containers are still serving."
+    fi
+    echo
+fi
+# <<< guard: external-store-answers
+
 echo "-- migrating as the owner, then giving the application role its rights --"
 OWNER_MIGRATE_STATUS=0
 compose run --rm -T migrate || OWNER_MIGRATE_STATUS=$?
@@ -1576,7 +1655,10 @@ done
 # run where `up` was non-zero: on a good run their containers are `exited/0` and reading
 # them would be a second opinion about a success nobody doubts.
 if [ "$UP_STATUS" -ne 0 ]; then
-    for service in s3-init migrate release-notes; do
+    # `FORK-LS3`: an external store has no `s3-init` to ask.
+    ONE_SHOTS="s3-init migrate release-notes"
+    [ "$S3_MODE" != external ] || ONE_SHOTS="migrate release-notes"
+    for service in $ONE_SHOTS; do
         #: `--all`, because a one-shot service's container is not running by the time it
         #: matters. Without it `ps --quiet` prints nothing and the failure reads as absence.
         cid="$(compose ps --all --quiet "$service" 2>/dev/null | head -1 || true)"
@@ -1600,6 +1682,9 @@ LONG_RUNNING="postgres s3 api web proxy"
 # one. Nothing depends on it, so `up -d` does not wait for its first health check; a
 # `starting` state is given up to two minutes here before it is judged.
 [ "$WORKER_ROLE" = no-service ] || LONG_RUNNING="postgres s3 api worker web proxy"
+# `FORK-LS3`: with `ALPHA_S3_MODE=external` the store is not a service of this stack and is not asked for a container; whether
+# it answers was asked before `up` (`external-store-answers`).
+[ "$S3_MODE" != external ] || LONG_RUNNING="${LONG_RUNNING/ s3 / }"
 # The ACME client is a long-running service when a name is configured. It is healthy once a pair has been
 # exported, so a deploy whose certificate has not been issued is refused here by name, with its log to read.
 [ -z "$CERT_NAME" ] || LONG_RUNNING="$LONG_RUNNING acme"
@@ -1712,7 +1797,7 @@ if [ -n "$CERT_NAME" ]; then
     HTTPS_IS=no
     if listeners_https_published compose; then HTTPS_IS=yes; fi
     if [ "$HTTPS_IS" != "$HTTPS_SHOULD" ]; then
-        COMPOSE_FILES=("$COMPOSE_FILE")
+        COMPOSE_FILES=("${COMPOSE_BASE[@]}")
         while IFS= read -r overlay; do
             [ -z "$overlay" ] || COMPOSE_FILES+=("$overlay")
         done < <(listeners_overlay_files "$HERE" "$CERT_NAME" "$HTTPS_FINAL" "$PAIR_PRESENT")

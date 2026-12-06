@@ -323,6 +323,38 @@ def test_the_embedder_settings_are_checked(env_dir: Path) -> None:
     assert fie.check(alpha, env_dir / "provider.env", example) == []
 
 
+def test_the_object_store_mode_is_checked_as_deploy_sh_checks_it(env_dir: Path) -> None:
+    """`FORK-LS3`: `local` (the default, what `create` writes) keeps the key equal to the MinIO root pair; `external`
+    wants an https:// address and a key of its own; any other word is a problem, as it is a refusal of `deploy.sh`."""
+    _create(env_dir)
+    alpha, provider, example = env_dir / "alpha.env", env_dir / "provider.env", env_dir / "alpha.env.example"
+    created = alpha.read_text()
+    assert fie.parse_env(created)["ALPHA_S3_MODE"] == "local"
+    assert fie.check(alpha, provider, example) == []
+
+    own_key = fie.set_value(fie.set_value(created, "S3_ACCESS_KEY_ID", "a-tenant:a-key"), "S3_SECRET_ACCESS_KEY", "a-secret-of-its-own")
+    alpha.write_text(own_key)
+    assert fie.check(alpha, provider, example) == [
+        "S3_ACCESS_KEY_ID does not match MINIO_ROOT_USER", "S3_SECRET_ACCESS_KEY does not match MINIO_ROOT_PASSWORD"]
+
+    alpha.write_text(fie.set_value(created, "ALPHA_S3_MODE", "external"))
+    assert fie.check(alpha, provider, example) == [
+        "ALPHA_S3_MODE is external and S3_ENDPOINT_URL is not an https:// address",
+        "ALPHA_S3_MODE is external and S3_ACCESS_KEY_ID is still MINIO_ROOT_USER",
+        "ALPHA_S3_MODE is external and S3_SECRET_ACCESS_KEY is still MINIO_ROOT_PASSWORD",
+    ]
+
+    external = fie.set_value(fie.set_value(own_key, "ALPHA_S3_MODE", "external"), "S3_ENDPOINT_URL", "https://store.example")
+    alpha.write_text(external)
+    assert fie.check(alpha, provider, example) == []
+
+    alpha.write_text(fie.set_value(external, "ALPHA_S3_MODE", "cloud"))
+    assert fie.check(alpha, provider, example) == ["ALPHA_S3_MODE is neither local nor external"]
+
+    alpha.write_text(fie.set_value(created, "ALPHA_S3_MODE", ""))
+    assert fie.check(alpha, provider, example) == []
+
+
 def test_the_address_can_be_set_and_emptied_in_place_and_deploy_sh_accepts_the_embedder_settings(env_dir: Path) -> None:
     _create(env_dir)
     env = str(env_dir / "alpha.env")

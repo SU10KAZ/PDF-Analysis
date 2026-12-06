@@ -1,0 +1,36 @@
+# `FORK-LS3` (`R-159m`): the objects live in an external S3 store, not in this stack's MinIO.
+#
+# `deploy.sh` adds this file after `compose.server.yml` when `ALPHA_S3_MODE=external`, and only then. With
+# `ALPHA_S3_MODE` unset or `local` it is never read, and every compose call is the call it was.
+#
+# It does two things and nothing else:
+#   * `s3` and `s3-init` get a profile that nothing activates, so `build` and `up` leave them out. A container
+#     of `s3` that is already running is not stopped by that (`deploy.sh` passes no `--remove-orphans`, and a
+#     service behind a profile is no orphan), and the volume `s3-data` is not removed: no `up` removes a volume.
+#     Stopping the old store is a step of the move; the kept volume is the way back.
+#   * `api` and `worker` no longer require the two (`required: false`); their other dependencies are the base
+#     file's, untouched, because compose merges `depends_on` key by key.
+#
+# The five `S3_*` values of `alpha.env` then name the external store. `MINIO_ROOT_*` stay set: the base file
+# interpolates them before any profile is applied, and the kept volume was written under them.
+services:
+  s3:
+    profiles: [s3-local-off]
+  s3-init:
+    profiles: [s3-local-off]
+  api:
+    depends_on:
+      s3:
+        condition: service_healthy
+        required: false
+      s3-init:
+        condition: service_completed_successfully
+        required: false
+  worker:
+    depends_on:
+      s3:
+        condition: service_healthy
+        required: false
+      s3-init:
+        condition: service_completed_successfully
+        required: false

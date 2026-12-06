@@ -1290,6 +1290,13 @@ DB_ROLE_GUARDS = (
 #: `test_acme_deploy_guards.py`, class `TestTrustedProxiesEmptyWithName`.
 JUDGE_FIX_GUARDS = ("trusted-proxies-empty-with-name",)
 
+#: The two guards `FORK-LS3` added for `ALPHA_S3_MODE=external`: the store's settings before the build and its answer
+#: before the migration and `up`. Their cases are in `test_deploy_s3_mode.py`.
+S3_MODE_GUARDS = (
+    "external-store-configured",
+    "external-store-answers",
+)
+
 
 class TestTheBuildIsStoppedWhenTheHostIsOverloaded:
     """`build-overload`: the 2026-11-17 outage, where `next build` drove the 4 GB production host into
@@ -1417,11 +1424,12 @@ def test_every_guard_in_the_script_has_a_case_here() -> None:
     `JUDGE-FIXES-F2-01` added `trusted-proxies-empty-with-name` (`D-229` item 4; cases in
     `test_acme_deploy_guards.py`), and 36 since `PROD-04-DB-ROLES-01` added the five database-role guards
     (cases in `test_db_roles_deploy_guards.py`), and 37 since the 2026-11-17 production outage added
-    `build-overload`, covered in :class:`TestTheBuildIsStoppedWhenTheHostIsOverloaded`.
+    `build-overload`, covered in :class:`TestTheBuildIsStoppedWhenTheHostIsOverloaded`, and 39 since
+    `FORK-LS3` added the two guards of an external object store (cases in `test_deploy_s3_mode.py`).
     """
     markers = re.findall(r"^# >>> guard: ([a-z-]+)$", DEPLOY.read_text(encoding="utf-8"), re.M)
     assert len(markers) == len(set(markers)), markers
-    assert len(markers) == 37, markers
+    assert len(markers) == 39, markers
     covered = set(BEFORE_DOCKER) | set(STAND_GUARDS) | {
         "port-not-foreign",
         "images-built",
@@ -1444,6 +1452,8 @@ def test_every_guard_in_the_script_has_a_case_here() -> None:
         *JUDGE_FIX_GUARDS,
         # `PROD-04-DB-ROLES-01`: cases in `test_db_roles_deploy_guards.py`, checked below.
         *DB_ROLE_GUARDS,
+        # `FORK-LS3`: cases in `test_deploy_s3_mode.py`, checked below.
+        *S3_MODE_GUARDS,
     }
     assert set(markers) == covered, set(markers) ^ covered
     identity_suite = ROOT / "tests/integration/composition/test_deploy_image_identity.py"
@@ -1462,6 +1472,9 @@ def test_every_guard_in_the_script_has_a_case_here() -> None:
     acme_suite = (ROOT / "tests/integration/composition/test_acme_deploy_guards.py").read_text(encoding="utf-8")
     for guard in (*ACME_GUARDS, *JUDGE_FIX_GUARDS):
         assert guard in acme_suite, f"{guard} is excused here against a file that no longer names it"
+    s3_mode_suite = (ROOT / "tests/integration/composition/test_deploy_s3_mode.py").read_text(encoding="utf-8")
+    for guard in S3_MODE_GUARDS:
+        assert guard in s3_mode_suite, f"{guard} is excused here against a file that no longer names it"
 
 
 def test_the_script_is_executable_and_runnable_by_its_documented_path() -> None:
