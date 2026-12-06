@@ -70,7 +70,7 @@ This file is the work queue of a **fork** of this repository: the product on its
 | Question | When |
 |---|---|
 | Who is the fork's release integrator for `main` | before the first `main` publication |
-| Day X, when PDF-proverka becomes read-only (`R-159b`) | after the L9 rehearsal on object 213 |
+| Day X, when PDF-proverka becomes read-only (`R-159b`) | **answered: 2026-12-06 (`R-160i`)**; no last pass was needed, the difference was nil |
 | The embedding model after the beta | after the beta |
 
 ## Rules that matter most here

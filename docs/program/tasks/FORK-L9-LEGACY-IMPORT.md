@@ -99,3 +99,38 @@ Found while preparing the rehearsal of 214: its plan held 56 more decisions than
   - a decision **changed** after its load does not. Its key is the object, document, version and item; its digest covers the verdict, reason, reviewer and time. The next pass refuses it as a `conflict` and the imported case keeps the earlier value («never overwritten»). No tool replaces an imported case: a forget leaves its rows, so a repeat returns the same case.
 - **So stage 3's order is not free.** An object under work in PDF-proverka is loaded after work on it there has stopped (its own freeze, or day X), or the last pass needs a replace rule for imported cases, which is a product change that does not exist. Objects nobody touches (297, 272, 313) carry no such risk. The owner chooses (asked 2026-11-30).
 - The earlier wording «the next object is 214» was written without this check.
+
+## Day X: 2026-12-06 (`R-160i`)
+The owner's poll answer «Сегодня (Рекомендую)». Stage 5 without a last pass, because there is no difference to bring over.
+
+- **Nothing was written in the old system after a load.** Read 2026-12-06, 15:38 MSK: the old object tree (`/srv/auditmanager/data/projects_v2/objects`) holds 451 810 files; its latest write is 2026-12-04 15:48 MSK (214), and every object was loaded after its own latest write.
+
+| Object | Files | Latest write (MSK) | Loaded (MSK) |
+| --- | --- | --- | --- |
+| 213 | 17 245 | 2026-11-02 13:06 | 2026-12-03 12:17 (the third pass) |
+| 214 | 210 551 | 2026-12-04 15:48 | 2026-12-05 23:45 |
+| 256 | 128 525 | 2026-12-04 15:32 | 2026-12-06 00:24 |
+| 272 | 1 451 | 2026-09-05 14:26 | 2026-12-06 00:01 |
+| 297 | 52 374 | 2026-12-02 15:29 | 2026-12-04 22:41 |
+| 313 | 2 285 | 2026-11-02 14:01 | 2026-12-06 00:06 |
+| 314 | 33 511 | 2026-12-04 10:48 | 2026-12-05 19:16 |
+| Stories | 5 867 | 2026-11-23 12:19 | 2026-12-06 00:16 |
+
+- **Final reconciliation: today's plan of each object against its load report.** The plans are the loader's dry runs of 2026-12-06 (five through `l9-copy plan`, three run locally: a plan reads the old tree only); the reports are the server's, read through `l9-copy report`.
+
+| Object | Versions to load today | Loaded + refused | Decisions to import today | Imported |
+| --- | --- | --- | --- | --- |
+| 213 | 16 | 16 (replayed) | 1 957 | 1 953 already present + 4 revised |
+| 214 | 276 | 275 + 1 | 22 290 | 22 290 |
+| 256 | 464 | 450 + 14 | 13 368 | 13 368 |
+| 272 | 52 | 50 + 2 | 0 | 0 |
+| 297 | 144 | 142 + 2 | 7 318 | 7 318 |
+| 313 | 106 | 103 + 3 | 0 | 0 |
+| 314 | 120 | 119 + 1 | 5 429 | 5 429 |
+| Stories | 110 | 110 | 0 | 0 |
+| **All** | **1 288** | **1 265 + 23** | **50 362** | **50 362** |
+
+- **What stays out, as ruled:** the 23 versions refused for a page without text (`R-160a`; their decisions are loaded without a document), the versions without a PDF (338), in the old format (104) and with a PDF already loaded (104), and the decisions without a text (603).
+- **The limit of this reconciliation:** it compares counts and file dates. It does not read the fork's database (root-only for the agent) and does not compare each decision's content; the loader did that at each load, and a repeat pass would do it again at the price of a stop of the site.
+- **The freeze has no lock.** PDF-proverka has no read-only mode and its service (`auditmanager-backend.service`) stays up; the freeze is the owner's instruction. It is checked by a fingerprint: for each object the number of files, the latest write and a sha256 over the sorted path, size and modification time of its files (`.local/handoff/l9-freeze-check.py`, the record of day X in `.local/handoff/l9-freeze-20261206.txt`; a second run on 2026-12-06 gave the same output). A later run that differs names the object that was written to.
+- **Still open:** the owner's look at the loaded objects; stage 6 (the old data and its disk space, by the owner's word, after acceptance); the narrow access of `R-160g`, no longer needed, is the owner's to revoke.
