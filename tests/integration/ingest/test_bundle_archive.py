@@ -734,7 +734,7 @@ def test_the_production_bounds_are_the_ruled_ones() -> None:
     assert ba.TOTAL_BYTES == 300 * MiB
     assert ba.MAX_RATIO == 100 and ba.MAX_ENTRIES == 8
     assert ba.TEXT_MEMBER_BYTES == 16 * MiB
-    assert ba.BLOCKS_MEMBER_BYTES == 4 * MiB
+    assert ba.BLOCKS_MEMBER_BYTES == 8 * MiB  # R-160h
     assert ba.STAMP_AUDIT_BYTES == 4 * MiB
     # The two bounds FIXTURES left to this lane keep its committed oracle true.
     assert ba.TEXT_MEMBER_BYTES >= 250_000 and ba.STAMP_AUDIT_BYTES >= 4_000

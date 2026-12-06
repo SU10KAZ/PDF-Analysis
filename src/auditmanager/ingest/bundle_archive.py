@@ -128,10 +128,14 @@ TEXT_MEMBER_BYTES: Final[int] = 16 * MiB
 #: (measured: 16 MiB, 404 MiB at the peak; 4 MiB, 100 MiB). Measured on real block lists:
 #: the corpus' largest is 283 408 bytes (500 pages), the owner's export 77 152 bytes (30
 #: pages, 129 blocks, 598 bytes a block); the largest real block serialises to 869 bytes.
-#: 4 MiB is fourteen times the largest real list, and holds the bundle's block ceiling
-#: (``bundle_envelope.MAX_BLOCKS``, 3 000) at 1.1 KB a block, the corpus' pretty-printed
-#: density, with room to spare.
-BLOCKS_MEMBER_BYTES: Final[int] = 4 * MiB
+#: 8 MiB (`R-160h`; 4 MiB before, for a ceiling of 3 000 blocks) holds the bundle's block
+#: ceiling (``bundle_envelope.MAX_BLOCKS``, 6 000) at 1.1 KB a block, the corpus'
+#: pretty-printed density, with room to spare. Measured on the old system's 1 587 lists
+#: (`FORK-L9G`, 2026-12-06), those of a hundred blocks or more: 577 bytes a block at the
+#: median, 699 at the 99th percentile, 815 at the most, so 6 000 blocks take 3.3 to 4.7 MiB
+#: and would not fit 4 MiB. The price is the parse of a list built to cost memory: 221 MiB
+#: at the peak for 8 MiB of empty objects (117 MiB for 4 MiB).
+BLOCKS_MEMBER_BYTES: Final[int] = 8 * MiB
 
 #: ``_stamp_audit.json`` is stored and parsed as JSON, never analysed. The corpus' largest is
 #: 62 KB (547 bytes per page, 274 KB for 500 pages): 4 MiB is fifteen times that.

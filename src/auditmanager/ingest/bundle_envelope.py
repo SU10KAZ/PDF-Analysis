@@ -5,7 +5,7 @@ has already judged the archive and written the members out; this module judges t
 the order that keeps a refusal attributable to one rule:
 
 1. the PDF member, by the very rules of a bare PDF (:func:`~auditmanager.ingest.envelope.inspect_pdf`):
-   a PDF header, at most 250 MiB, not encrypted, parseable, one to five hundred pages;
+   a PDF header, at most 250 MiB, not encrypted, parseable, one to a thousand pages;
    its refusals keep their ``field``, ``constraint`` and message;
 2. ``_blocks.json`` against the pinned schema ``contracts/analysis/v1/portal-blocks.schema.json``
    and its ``x-envelope-rules`` (``blocks_json_invalid``), then against the block ceilings
@@ -90,18 +90,29 @@ __all__ = [
 # blocks on a page and 47 in a document (the export; the corpus has none). The export's
 # density over the 500-page ceiling would be about 2 150 blocks and 783 IMAGE blocks.
 #
+# Measured again when the page quota became 1 000 (`FORK-L9G`, `R-160f`, 2026-12-06): the old
+# system's 1 587 block lists. The largest holds 1 838 blocks and 688 IMAGE blocks (642 pages).
+# Of the 192 lists of a hundred pages or more the densest has 5.40 blocks and 2.66 IMAGE
+# blocks a page; carried to 1 000 pages, 22 of the 192 pass 3 000 blocks and 15 pass 1 000
+# IMAGE blocks.
+#
 # These are intake quotas: a relaxed deployment (``AUDITMANAGER_INTAKE_RELAXED=1``,
 # :mod:`auditmanager.ingest.intake_mode`) lifts them to the integer ceiling.
 
 #: Blocks of any type on one page: eleven times the densest real page (9).
 MAX_BLOCKS_PER_PAGE: Final[int] = quota(100, 2**31 - 1)
-#: Blocks of any type in one bundle: six times the largest real list (500), and above the
-#: export's density carried to 500 pages (about 2 150).
-MAX_BLOCKS: Final[int] = quota(3_000, 2**31 - 1)
-#: IMAGE blocks -- the crops a run cuts -- in one bundle: twenty-one times the real maximum
-#: (47), above the export's density carried to 500 pages (about 783). At the measured cost of
-#: a worst-case crop (0.42 s and 11.4 MiB of PNG at the pixel cap, `W55B-JUDGE-X` p7) this
-#: keeps a run's crops inside the stage watchdog's 900 s.
+#: Blocks of any type in one bundle (`R-160h`; 3 000 before): above the densest real list
+#: carried to the page quota of 1 000 (5.40 blocks a page, 5 400), and three times the
+#: largest real list (1 838). A TEXT or STAMP block costs a run no crop; what a block costs
+#: at ingest is its share of ``_blocks.json`` (``bundle_archive.BLOCKS_MEMBER_BYTES``).
+MAX_BLOCKS: Final[int] = quota(6_000, 2**31 - 1)
+#: IMAGE blocks -- the crops a run cuts -- in one bundle: twenty-one times the first measured
+#: maximum (47), above the export's density carried to 500 pages (about 783). At the measured
+#: cost of a worst-case crop (0.42 s and 11.4 MiB of PNG at the pixel cap, `W55B-JUDGE-X` p7)
+#: this keeps a run's crops inside the stage watchdog's 900 s. It did not move with the page
+#: quota (`R-160h`): an IMAGE block is a source of the extended analysis, whose own bound is
+#: 1 000 sources (``analysis.extended.core.SECTION_MAX_SOURCES``), so a version with more
+#: could be stored and never analysed.
 MAX_IMAGE_BLOCKS: Final[int] = quota(1_000, 2**31 - 1)
 
 # -- the pinned schema, in code ---------------------------------------------------------

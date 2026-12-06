@@ -93,7 +93,7 @@ print(json.dumps({
 #: applies unless the deployment is relaxed.
 ADR_QUOTAS = {
     "envelope.MAX_BYTES": 250 * MiB, "envelope.MAX_PAGES": 1_000,
-    "bundle.MAX_BLOCKS_PER_PAGE": 100, "bundle.MAX_BLOCKS": 3_000, "bundle.MAX_IMAGE_BLOCKS": 1_000,
+    "bundle.MAX_BLOCKS_PER_PAGE": 100, "bundle.MAX_BLOCKS": 6_000, "bundle.MAX_IMAGE_BLOCKS": 1_000,
     "comparison.page_elements": 1_000_000, "comparison.document_elements": 8_000_000,
     "comparison.page_characters": 200_000, "comparison.document_characters": 20_000_000,
     "comparison.max_bytes": 250 * MiB, "comparison.max_pages": 500,
@@ -136,7 +136,7 @@ SANDBOX = {
     "envelope.READER_SECONDS": 120,
     "comparison.address_space": 768 * MiB, "comparison.seconds": 120,
     "archive.MEMBER_BYTES": 250 * MiB, "archive.TEXT_MEMBER_BYTES": 16 * MiB,
-    "archive.BLOCKS_MEMBER_BYTES": 4 * MiB, "archive.STAMP_AUDIT_BYTES": 4 * MiB,
+    "archive.BLOCKS_MEMBER_BYTES": 8 * MiB, "archive.STAMP_AUDIT_BYTES": 4 * MiB,
     "archive.TOTAL_BYTES": 300 * MiB, "archive.MAX_RATIO": 100, "archive.MAX_ENTRIES": 8,
     "set.total_bytes": 2 * GiB, "set.member_bytes": 250 * MiB, "set.ratio": 100,
     "set.directory_bytes": 4 * MiB, "set.nesting_levels": 1,

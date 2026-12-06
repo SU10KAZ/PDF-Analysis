@@ -23,8 +23,12 @@ from auditmanager.documents.public import MANIFEST_ROLE_STRUCTURED_COMPANION
 _ROLE = MANIFEST_ROLE_STRUCTURED_COMPANION
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _BLOCK_ID = re.compile(r"blk_[0-9a-f]{32}\Z")
-_MAX_BLOCKS_BYTES = 4 * 1024 * 1024  # W55b admitted member ceiling
-_MAX_BLOCKS = 3000  # W55b admitted block ceiling
+#: The bundle's admitted ceilings (``ingest.bundle_archive.BLOCKS_MEMBER_BYTES`` and
+#: ``ingest.bundle_envelope.MAX_BLOCKS``: 8 MiB and 6 000 since `R-160h`, 4 MiB and 3 000 since `W55B-FIX`),
+#: stated here and not imported, as the page quota below; ``tests/unit/ingest/test_block_quota.py`` holds
+#: each pair equal.
+_MAX_BLOCKS_BYTES = 8 * 1024 * 1024
+_MAX_BLOCKS = 6000
 #: The upload envelope's page quota (``ingest.envelope.MAX_PAGES``: 1..1 000 since `R-160d`, 1..500 since
 #: ``0021_portal_bundles``), stated here and not imported: an export does not reach into the intake. The
 #: reader first carried the pre-0021 bound of 30 and refused every longer admitted version as an unbound

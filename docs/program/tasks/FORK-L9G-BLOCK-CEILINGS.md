@@ -1,8 +1,8 @@
-# FORK-L9G-BLOCK-CEILINGS — the block ceilings of a portal bundle, measured; the change waits for the owner's scope
+# FORK-L9G-BLOCK-CEILINGS — a portal bundle holds 6 000 blocks; IMAGE blocks stay 1 000
 
-**Authority:** `R-160f` (owner's poll answer of 2026-12-04, `docs/program/OWNER_RULINGS_2026-09-17.md` section 3.81): the block ceilings are a step of their own, a measurement first. **State:** measured 2026-12-06; nothing in the product is changed yet.
+**Authority:** `R-160f` (owner's poll answer of 2026-12-04, `docs/program/OWNER_RULINGS_2026-09-17.md` section 3.81): the block ceilings are a step of their own, a measurement first. The scope of the change: `R-160h` (owner's answer of 2026-12-06, section 3.84). **State:** measured and built 2026-12-06; committed, not pushed: the push to `main` waits for the owner's «да» for the SHA.
 
-## The ceilings today
+## The ceilings before the change
 `ingest/bundle_envelope.py`: at most 3 000 blocks in a bundle (`MAX_BLOCKS`), 1 000 IMAGE blocks (`MAX_IMAGE_BLOCKS`), 100 blocks on a page (`MAX_BLOCKS_PER_PAGE`); `ingest/bundle_archive.py`: `_blocks.json` of at most 4 MiB. They were set in `W55B-FIX` from 674 synthetic bundles and one export of 30 pages. A bundle over one of them is refused `blocks_count` by name.
 
 ## Part 1: the block lists of the old system (1 587 lists, every object of PDF-proverka, read 2026-12-06)
@@ -42,12 +42,48 @@ A crop is a source of the analysis: `analysis/extended/core.py` orders the crops
 ## Not measured
 - The model stages. No provider on the measuring host, and they are paid.
 - A real block list over the ceilings: the old system has none; the ×N lists stand in for it.
-- The ingest of a `_blocks.json` larger than 4 MiB (the real maximum is 1.05 MB; 3 214 blocks were 1.37 MB).
+- At the time of the measurement, the ingest of a `_blocks.json` larger than 4 MiB (the real maximum is 1.05 MB; 3 214 blocks were 1.37 MB). The change's own test admits a list of 4.66 MiB.
 
 ## Options for the owner (asked by poll, 2026-12-06)
-1. Raise the total of blocks to 6 000 (the densest real list carried to 1 000 pages is 5 400), with `_blocks.json` to 8 MiB and the export's ceiling; IMAGE blocks stay 1 000, the analysis' own bound.
+1. Raise the total of blocks to 6 000 (the densest real list carried to 1 000 pages is 5 400), with `_blocks.json` to 8 MiB and the export's ceiling; IMAGE blocks stay 1 000, the analysis' own bound. **Chosen (`R-160h`).**
 2. The same, and IMAGE blocks to 2 000 with the analysis bounds (sources 2 000, windows 125): a change of the paid part, with its own measurement.
 3. Leave the ceilings: no real document is over them.
+
+## What was built (`R-160h`)
+| Where | Before | Now |
+| --- | --- | --- |
+| `ingest/bundle_envelope.MAX_BLOCKS` | 3 000 | 6 000 |
+| `ingest/bundle_archive.BLOCKS_MEMBER_BYTES` (and `DEFAULT_LIMITS.blocks_member_bytes`) | 4 MiB | 8 MiB |
+| `exports/xlsx/source_labels._MAX_BLOCKS`, `_MAX_BLOCKS_BYTES` | 3000, 4 MiB | 6000, 8 MiB |
+| `tools/fixtures/portal_bundle/portal_format.MAX_BLOCKS` (the generator's own check) | 3 000 | 6 000 |
+| the site's sentence for `blocks_count` (`web/src/entities/document-version/model/upload-envelope.ts`) | «…3000 во всём комплекте…» | «…6000 во всём комплекте…» |
+| the note of `validation_failed` in `contracts/domain/v1/error-codes.json` (prose) | «more than 3 000 in all», «bound at 4 MiB» | «more than 6 000 in all», «bound at 8 MiB» |
+
+Unchanged: `MAX_IMAGE_BLOCKS` (1 000), `MAX_BLOCKS_PER_PAGE` (100), the analysis bounds, the crop budget, the page quota, the relaxed deployment's figures, the contract version (1.62.0), the migration head (`0074`), `VERSION` (0.34.0). No file of the v3 rules digest is touched, so a cost consent taken before the release stays good.
+
+- **Why 8 MiB.** In the old system's lists of a hundred blocks or more a block takes 577 bytes at the median, 699 at the 99th percentile and 815 at the most: 6 000 blocks take 3.3 to 4.7 MiB, so the ceiling of 6 000 could not be reached inside 4 MiB.
+- **The contract file.** The catalogue is frozen at 1.62.0 and stays so: only the two figures in the prose of one note moved, in the commit that moves the code, as `PDF-READER-ROOM-01` (`eb5e148b3`, 2026-11-11) did for the owner's earlier raised limits. `test_the_ceilings_the_note_states_are_the_codes` holds the note to the code. No hash of the file is pinned anywhere in the tree.
+- **Release note:** `release-notes/0.34.0.json` revision 4, one `improved` item (five items of seven); the revision map of the form test.
+- **New test file:** `tests/unit/ingest/test_block_quota.py` holds the figures of the modules, the fixture generator, the site's sentence and the contract note to each other.
+
+## Checks run (2026-12-06; one process at a time on four cores at low priority)
+| Check | Result |
+| --- | --- |
+| `tests/unit/ingest/test_block_quota.py`, `test_intake_mode.py`, `test_page_quota.py`, `comparison_zip/test_portal_policy_unchanged.py`, `tests/contract/api_v1/test_w55b_fix_constraints.py`, `test_contract_seal.py`, `tests/contract/shared_kernel/test_error_kernel.py` | 124 pass, 1 fails: `test_the_set_policy_is_not_wired_into_the_portal_path`, red on `main` too |
+| `tests/integration/ingest/test_block_ceilings.py` (with a bundle of 6 000 blocks through the archive reader and the whole envelope, 6 001 refused `blocks_count`; a list of 4.66 MiB admitted, and refused `bundle_member_size` under the earlier 4 MiB), `tests/integration/exports/test_xlsx_source_labels.py` (6 000 blocks read, 6 001 refused) | 33 pass; neither needs a database |
+| `tests/integration/ingest/test_bundle_archive.py`, `tests/contract/fixtures_ar/test_portal_bundles.py` | 342 pass |
+| `tests/contract/release_notes` | 30 pass |
+| Web: `upload-failure`, `upload-envelope`, `version-upload-screen`, the rendered-language guard; `tsc --noEmit`; `eslint` on the changed file | 113 pass; nothing printed |
+| `tools/fixtures/build_portal_bundles.py --check`, `build_ar_corpus.py --check`, `build_journey_inputs.py --check` | OK |
+| `git diff --check` | clean |
+
+**Mutations** (each alone, bytecode cache off, the same four test files before and after: 56 pass): `MAX_BLOCKS` back to 3 000: 9 fail; `BLOCKS_MEMBER_BYTES` back to 4 MiB: 6 fail; the export's `_MAX_BLOCKS` back to 3000: 2 fail; its `_MAX_BLOCKS_BYTES` back to 4 MiB: 1 fails; `MAX_IMAGE_BLOCKS` to 2 000: 5 fail.
+
+## Known limits
+- **The parse of a list built to cost memory.** `json.loads` of 8 MiB of empty objects peaks at 221 MiB of process memory (117 MiB for 4 MiB), measured here. The `api` and `worker` containers have no memory limit, and an upload needs a signed-in user.
+- **A bundle of more than 1 000 IMAGE blocks is still refused** `blocks_count`: carried to 1 000 pages, 15 of the 192 real lists of a hundred pages or more would be. Raising it is the option not chosen.
+- **Not run:** `make gate` (the owner's direct order); the web production build and a browser journey (one sentence changed); a dress rehearsal of the deploy on a stand; whole test directories; a real bundle of more than 3 000 blocks (the old system has none: the generated bundle of 6 000 stands in at ingest, the ×3 list of 3 214 at the geometry stage); the model stages.
+- **Stale prose left alone:** the description of the API document (`contracts/api/v1/openapi.json`, the history of `W55B`) still says «the limits become 500 pages and 250 MiB»; the page quota has been 1 000 since `FORK-L9F`. That file is copied into `web/` under a lock, so it is a contract owner's edit, not part of this change.
 
 ## Enumerator ownership
 - enumerated_set_changed: no

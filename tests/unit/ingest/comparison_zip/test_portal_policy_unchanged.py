@@ -70,10 +70,10 @@ def test_the_portal_bounds_are_the_ruled_ones() -> None:
     assert ba.MAX_RATIO == 100
     assert ba.MEMBER_BYTES == 250 * MiB
     assert ba.TEXT_MEMBER_BYTES == 16 * MiB
-    assert ba.BLOCKS_MEMBER_BYTES == 4 * MiB
+    assert ba.BLOCKS_MEMBER_BYTES == 8 * MiB  # R-160h: with the block ceiling of 6 000
     assert ba.STAMP_AUDIT_BYTES == 4 * MiB
     assert ba.DEFAULT_LIMITS == ba.BundleLimits(
-        member_bytes=250 * MiB, text_member_bytes=16 * MiB, blocks_member_bytes=4 * MiB,
+        member_bytes=250 * MiB, text_member_bytes=16 * MiB, blocks_member_bytes=8 * MiB,
         stamp_audit_bytes=4 * MiB, total_bytes=300 * MiB, ratio=100, entries=8,
     )
 

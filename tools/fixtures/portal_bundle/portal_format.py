@@ -40,7 +40,7 @@ MAX_PAGES = 500
 # generator cannot write a bundle over one by accident; `tests/integration/ingest` compares the
 # two copies.
 MAX_BLOCKS_PER_PAGE = 100
-MAX_BLOCKS = 3_000
+MAX_BLOCKS = 6_000
 MAX_IMAGE_BLOCKS = 1_000
 
 # Member roles by the suffix of the raw name. Matching is on bytes, never on a decoded

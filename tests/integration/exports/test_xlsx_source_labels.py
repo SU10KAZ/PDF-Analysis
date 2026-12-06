@@ -128,12 +128,29 @@ def test_missing_version_returns_none_without_storage_read() -> None:
     assert result is None and reads == []
 
 
+def _document_of(blocks: int) -> dict:
+    document = _document()
+    document["blocks"] = [_block(i % 2, 17 if i % 2 == 0 else 29, i + 1) for i in range(blocks)]
+    return document
+
+
+def test_a_version_at_the_block_ceiling_is_read_and_one_block_more_is_not() -> None:
+    """`FORK-L9G`, `R-160h`: the bound is the bundle's block ceiling (6 000; 3 000 before), so the
+    export reads every version the upload admits."""
+    raw = _bytes(_document_of(6_000))
+    result, _ = _read(_Session(_row(raw)), raw)
+    assert dict(result.page_labels) == {1: "17", 2: "29"}
+    over = _bytes(_document_of(6_001))
+    with pytest.raises(ValueError, match="xlsx_page_source_layout_invalid"):
+        _read(_Session(_row(over)), over)
+
+
 @pytest.mark.parametrize("field,value", [
     ("manifest_version_uid", "ver_other"),
     ("manifest_role", None),
     ("blob_id", None),
     ("manifest_sha256", "0" * 64),
-    ("manifest_size_bytes", 4 * 1024 * 1024 + 1),
+    ("manifest_size_bytes", 8 * 1024 * 1024 + 1),
     ("manifest_media_type", "text/plain"),
     ("blob_state", "temporary"),
     ("blob_sha256", "0" * 64),
