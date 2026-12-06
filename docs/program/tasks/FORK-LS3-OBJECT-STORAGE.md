@@ -2,7 +2,7 @@
 
 ## Outcome
 The stack runs with an external S3 bucket (`ALPHA_S3_MODE=external`). The MinIO service and its volume are removed after a verified move.
-There are no client data yet, so no window, retention period or rehearsal is needed (`R-156f`).
+**The premise of 2026-11 no longer holds:** «there are no client data yet, so no window, retention period or rehearsal is needed» (`R-156f`). Since 2026-12-06 the store holds the eight objects of PDF-proverka (section «The state on 2026-12-06»): the move needs a stop of the site, a rehearsal and a kept MinIO volume.
 
 ## Owner and paths
 The fork's storage lane: `src/auditmanager/storage/**`, `infra/deploy/**`, `infra/deploy/compose.server.yml`, the S3 tests and this card.
@@ -37,11 +37,43 @@ The bucket is private, its key is scoped to that bucket only, and versioning is 
 ## Integration and rollback
 `ALPHA_S3_MODE=local` together with the MinIO volume kept until the verified move.
 
+## The state on 2026-12-06 (measured, read-only)
+- **What moves:** the volume `newauditmanager-s3-data` is 23.85 GB (the norm objects and 1 265 loaded versions with their companions). The database (2.1 GB) stays local.
+- **What the move frees:** those 24 GB. The disk has 105 GB free of 513 (79 % used); the old system's data is 106 GB (`/srv/auditmanager/data/projects_v2`), freed at stage 6 of `FORK-L9` by the owner's word.
+- **The one-off copy of `R-88` holds no objects:** it is the database dump and an inventory of keys, sizes and ETags (`copy-serve.sh inventory-s3`). The copy before the switch therefore protects the database only; the rollback for the objects is the MinIO volume, kept until the owner releases it.
+- **The provider is not yet proved against the product's calls.** The check of 2026-11-27 covered HeadBucket, List, Put, Get and Delete. The product also needs CopyObject with replaced metadata (every publication), ranged reads with an exact `Content-Range`, multipart uploads with ListMultipartUploads and ListParts, GetBucketVersioning, and uploads under botocore 1.43.90's default request checksums (a known refusal outside AWS). `.local/handoff/ls3-provider-check.sh` (the owner runs it with `sudo`; it reads only the commented `# S3_*` lines of the server's env file and prints no key) makes each call through a plain client and through the product's own `S3BlobStore`, with the default checksums and with `when_required`, and measures the latency. Proved on a throwaway MinIO on 2026-12-06 (all checks pass; a wrong key is reported as refusals, and the output holds no credential). **It comes first:** what it finds decides the client settings and whether the move is possible at all.
+
+## The survey of 2026-12-06 (where the stack assumes the in-stack MinIO)
+- **The client** (`storage/s3.py` `_build_client`): s3v4 and path addressing are already what Cloud.ru needs; nothing sets the request checksums; `max_attempts=1`, 5 s to connect and 30 s to read were chosen for a store on the same host. Seven other places build a client of their own (`scripts/recovery/product_purge.py`, `storage/check.py`, the loaders); the five `S3_*` names are frozen (`FF-01`), so a new setting is a constant, not a variable.
+- **Compose:** `s3` and `s3-init` are ordinary services, and `api` and `worker` depend on both. Every profile of the file is opt-in today, and `tests/contract/test_compose_flag_forwarding.py` pins that only the embedder services have one.
+- **`deploy.sh`:** the guard `derived-secrets-coherent` (the S3 key is the MinIO root pair) and the list of long-running services both name `s3`; `infra/deploy/lib/first_install_env.py` holds a second copy of the guard.
+- **Operator scripts that talk to MinIO with `mc`:** `copy-serve.sh` (`capacity`, `inventory-s3`), `reset.sh` (it mirrors the **whole** bucket into its dump and **empties the whole bucket** before a restore) and `backup.sh`. `purge-product-data.sh`, `erase-project.sh` and `memory-forget.sh` use the product's client and delete exact keys only. The earlier handoff named `purge-product-data.sh` as an `mc` user and missed `reset.sh` and `backup.sh`.
+- **The copy tool:** an object carries five attributes (the content type and four metadata keys: `blob-id`, `blob-role`, `content-sha256`, `content-size`); `mc mirror` drops them (`infra/deploy/object_attrs.py`). `product_purge.py` `snapshot_objects` already reads them without `mc` and is the model for the copier. An ETag changes when a multipart object is copied, so the comparison before and after is by key, size and sha256, never by ETag.
+- **Tests that pin the above:** `test_compose_flag_forwarding.py`, `test_compose_log_and_memory_limits.py`, `test_minio_image_contract.py`, `test_deploy_script_refusals.py` (the guard count), `test_deploy_image_identity.py`, `test_first_install_env.py`, `test_stand_copy_refusals.py`, `test_reset_script_refusals.py`, `test_acme_overlay.py`. The storage integration tests create a bucket for each test, so they run against a local MinIO only; the provider is proved by the check script.
+- **Not defined anywhere:** the «move fingerprint» of the work list. It is defined here: the sorted list of key, size and `content-sha256` of every object, taken from MinIO before the copy and from the bucket after it, and equal.
+
+## The order of work (revised 2026-12-06)
+1. **The provider check** (the owner's run of the script; no change to the site). Its result fixes the checksum setting, the timeouts and retries, and names anything Cloud.ru lacks.
+2. **The mode in code,** inert while `ALPHA_S3_MODE=local`: compose, `deploy.sh`, the second guard, the client settings, the env example, the tests. A release of its own; the running site does not change.
+3. **The copier and the operator scripts** in external mode (`copy-serve.sh`, `reset.sh`, `backup.sh`), with the move fingerprint.
+4. **A rehearsal** on a throwaway stack: a copy of real objects to a throwaway target, the switch, a read of a sample, the way back.
+5. **The move,** at a time the owner names: the copy of `R-88`, the site stopped, the copy, the fingerprints compared, the env switched, `verify-deployed.sh`, a read of a sample of documents; the MinIO volume is kept until the owner releases it.
+
 ## Enumerator ownership
 - enumerated_set_changed: no
 
 ## Captured premise evidence
-- premise: none
+- premise: the store to be moved holds client data, and the one-off copy holds no objects
+
+### P-01 — the size of the store and of the disk on 2026-12-06
+- captured_at: 2026-12-06
+- command: `docker system df -v`
+- captured_output:
+  ```text
+  newauditmanager-postgres-data                                      1         2.112GB
+  newauditmanager-s3-data                                            1         23.85GB
+  ```
+- interpretation: the two lines are the volumes of the database and of the object store; `df -h /` on the same day gave 513G in all, 382G used, 105G free
 
 ## Historical evidence
 - correction_mode: none
