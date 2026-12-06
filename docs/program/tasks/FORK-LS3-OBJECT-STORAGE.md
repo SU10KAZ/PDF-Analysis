@@ -82,9 +82,12 @@ Output: `.local/handoff/ls3-provider-check-20261206T135325Z.txt` (39 lines `OK`,
 
 **Not run, and why:** `test_settings_defaults` and `test_api_token_channel` need the lane's `.env` and a database (36 tests refuse with that sentence); `test_deploy_image_identity` cannot say anything on this host (the row above), so the image-identity path of a deploy is not re-proved for this change; a deploy in `external` mode against real containers (step 4); `make gate`.
 
+### Step 2 published and deployed (2026-12-06)
+The owner's «Да, отправляй (Рекомендую)» for `774af2e4f`; pushed to `main` at 21:51 MSK as a fast-forward of `f90cd0d85`. The timer's run of 21:55 MSK ended with `Result=success` in 50 seconds; the host checkout is at `774af2e4f`; the image ids are unchanged and no container was recreated; `s3-init`, `migrate` and `release-notes` exited 0 (the `local` path, the in-stack store); `/login` answers 200. The timer's log and `verify-deployed.sh` are root-only and were not read. The server's `alpha.env` names no `ALPHA_S3_MODE`.
+
 ## The order of work (revised 2026-12-06)
 1. **The provider check** (the owner's run of the script; no change to the site). Run 2026-12-06: the calls pass and no checksum setting is needed; the versioning answer is open (the section above).
-2. **The mode in code,** inert while `ALPHA_S3_MODE=local`: compose, `deploy.sh`, the second guard, the client settings, the env example, the tests. A release of its own; the running site does not change.
+2. **The mode in code** (done: `774af2e4f`, deployed 2026-12-06), inert while `ALPHA_S3_MODE=local`: compose, `deploy.sh`, the second guard, the client settings, the env example, the tests. A release of its own; the running site does not change.
 3. **The copier and the operator scripts** in external mode (`copy-serve.sh`, `reset.sh`, `backup.sh`), with the move fingerprint.
 4. **A rehearsal** on a throwaway stack: a copy of real objects to a throwaway target, the switch, a read of a sample, the way back.
 5. **The move,** at a time the owner names: the copy of `R-88`, the site stopped, the copy, the fingerprints compared, the env switched, `verify-deployed.sh`, a read of a sample of documents; the MinIO volume is kept until the owner releases it.
