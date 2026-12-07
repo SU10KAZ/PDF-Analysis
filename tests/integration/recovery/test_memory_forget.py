@@ -47,7 +47,9 @@ from auditmanager.storage.public import canonical_object_key_for_recovery, deriv
 from scripts.recovery import memory_forget as tool
 from scripts.recovery import project_erase as erase
 from tests.integration.recovery.purge_seed import bucket_profile, digest_of, s3
-from tests.integration.recovery.purge_stand import Stand, _empty_and_delete, _line, invoke
+from tests.integration.recovery.purge_stand import (
+    KeepsNumberedVersions, Stand, _empty_and_delete, _line, invoke, markers_in, suspend_with_history, versions_under,
+)
 from tests.support.memory_seed import seed_case
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -948,6 +950,33 @@ def test_an_object_that_is_still_there_after_its_delete_is_not_counted_as_delete
     assert result["deleted"] == 1 and object_exists(stand, blob)               # without the check the summary says deleted of an object that is there
 
 
+def test_in_a_bucket_whose_versioning_is_suspended_a_forgotten_object_leaves_nothing_listed(stand: Stand, memory: Memory) -> None:
+    """`R-160k`: every version and marker of the key goes, by version id, the bytes of a version written while versioning was on
+    with them; no marker is added."""
+    blob = _blob(stand, b"a crop with a history in a suspended bucket" * 10)
+    key = tool.purge.canonical_key(blob)
+    suspend_with_history(stand.client, stand.bucket, key)
+    assert markers_in(stand.client, stand.bucket) == 1              # the history's own marker, and no other
+    listed = [erase.PlanObject(key, "canonical", blob, None)]
+    result = tool.delete_objects(stand.engine, stand.client, bucket=stand.bucket, objects=listed, blob_ids=[blob])
+    assert result["deleted"] == 1 and not object_exists(stand, blob)
+    assert versions_under(stand.client, stand.bucket, key) == []
+    assert markers_in(stand.client, stand.bucket) == 0              # removed by its version id; none added
+
+
+def test_a_version_the_store_keeps_after_its_delete_is_not_counted_as_deleted(stand: Stand, memory: Memory) -> None:
+    blob = _blob(stand, b"a crop whose old version the bucket keeps" * 10)
+    key = tool.purge.canonical_key(blob)
+    suspend_with_history(stand.client, stand.bucket, key)
+    listed = [erase.PlanObject(key, "canonical", blob, None)]
+    keeper = KeepsNumberedVersions(stand.client)
+    with pytest.raises(tool.ForgetFailed, match="a version or delete marker is still listed after its delete"):
+        tool.delete_objects(stand.engine, keeper, bucket=stand.bucket, objects=listed, blob_ids=[blob])
+    assert len(versions_under(stand.client, stand.bucket, key)) == 2       # the marker and the bytes beneath it
+    result = mutant("versions-gone").delete_objects(stand.engine, keeper, bucket=stand.bucket, objects=listed, blob_ids=[blob])
+    assert result["missing"] == 1 and len(versions_under(stand.client, stand.bucket, key)) == 2  # without the check: counted, bytes kept
+
+
 @pytest.mark.parametrize("without", [False, True], ids=["tool", "guard-deleted"])
 def test_pending_blobs_that_are_not_the_manifest_are_not_deleted_at_the_finish(
     stand: Stand, memory: Memory, tmp_path: Path, without: bool
@@ -1072,7 +1101,7 @@ GUARDS_WITH_A_SCENARIO = (
     "forget-lock-free", "lock-available", "lock-table-room", "plan-unchanged", "blobs-pending", "keep-unchanged", "content-emptied",
     "triggers-restored",
     # the objects and the finish
-    "object-key-shape", "objects-unreferenced", "objects-gone", "finish-matches-manifest", "pending-unreferenced", "pending-cleared",
+    "object-key-shape", "objects-unreferenced", "objects-gone", "versions-gone", "finish-matches-manifest", "pending-unreferenced", "pending-cleared",
     # the resume
     "forget-id-known", "resume-manifest-matches", "resume-manifest-file-matches",
 )
@@ -1083,5 +1112,5 @@ def test_every_guard_of_the_tool_has_a_scenario_above() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     opened = re.findall(r"^[ \t]*# >>> guard: ([a-z0-9-]+)$", source, flags=re.MULTILINE)
     closed = re.findall(r"^[ \t]*# <<< guard: ([a-z0-9-]+)$", source, flags=re.MULTILINE)
-    assert opened == closed and len(opened) == 33
+    assert opened == closed and len(opened) == 34
     assert sorted(opened) == sorted(GUARDS_WITH_A_SCENARIO)

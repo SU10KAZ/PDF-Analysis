@@ -51,7 +51,8 @@ from auditmanager.shared.db.migrations import head_revision
 from scripts.recovery.schema_coverage import HEAD, TABLES
 from tests.integration.recovery.purge_seed import STRAY_KEY, bucket_profile, digest_of
 from tests.integration.recovery.purge_stand import (  # noqa: F401  (the fixtures are used by name)
-    Stand, _line, full_purge, invoke, seeded, stand, state_of,
+    KeepsNumberedVersions, Stand, _line, full_purge, invoke, markers_in, seeded, stand, state_of, suspend_with_history,
+    versions_under,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -1459,6 +1460,19 @@ def _leave_object_behind(mp: pytest.MonkeyPatch, m: types.ModuleType, h: Harness
     mp.setattr(purge, "s3_client", lambda settings: _NoDelete(real(settings)))
 
 
+def _suspend_with_history(s: Stand, h: Harness) -> None:
+    """Versioning suspended, as Cloud.ru's bucket answers (`R-160k`); one key the erase owns keeps a version
+    written while versioning was on."""
+    key = canonical_object_key_for_recovery(sorted(exclusive_blobs(s, h.target))[0])
+    suspend_with_history(s.client, s.bucket, key)
+    h.notes["history"] = key
+
+
+def _keep_numbered_versions(mp: pytest.MonkeyPatch, m: types.ModuleType, h: Harness) -> None:
+    real = purge.s3_client
+    mp.setattr(purge, "s3_client", lambda settings: KeepsNumberedVersions(real(settings)))
+
+
 def _widen_keep(mp: pytest.MonkeyPatch, m: types.ModuleType, h: Harness) -> None:
     real = m.classify_blobs
 
@@ -1648,6 +1662,9 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario("objects-gone", "is still in the bucket after its delete", act_apply, patch=_leave_object_behind,
              code=tool.EXIT_FAILED, unchanged=False,
              effect=lambda s, h, c, o, e: c == 0 and set(bucket_profile(s.client, s.bucket)) == set(h.before["bucket"])),
+    Scenario("versions-gone", "a version or delete marker is still listed after its delete", act_apply,
+             prepare=_suspend_with_history, patch=_keep_numbered_versions, code=tool.EXIT_FAILED, unchanged=False,
+             effect=lambda s, h, c, o, e: c == 0 and len(versions_under(s.client, s.bucket, h.notes["history"])) == 2),
     Scenario("finish-matches-manifest", "are not the manifest of", act_innocent_in_phase_4, code=tool.EXIT_FAILED,
              unchanged=False, also=("pending-cleared",),
              effect=lambda s, h, c, o, e: c == 0 and count(s, "blob", "state = 'erasure_pending'") == 1),
@@ -1669,6 +1686,28 @@ SCENARIOS: tuple[Scenario, ...] = (
              also=("object-key-shape",),
              effect=lambda s, h, c, o, e: c == 0 and STRAY_KEY not in bucket_profile(s.client, s.bucket)),
 )
+
+
+def test_in_a_bucket_whose_versioning_is_suspended_nothing_of_an_erased_key_stays_listed(
+    stand: Stand, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`R-160k`: the erase deletes every version and marker of each key it owns, by version id; the bytes of a
+    version written while versioning was on go too, no marker is left under an erased key's name, and every
+    other object is untouched."""
+    h = Harness(stand, tmp_path, monkeypatch)
+    _suspend_with_history(stand, h)
+    owned = {canonical_object_key_for_recovery(b) for b in exclusive_blobs(stand, h.target)} | {
+        f"temporary/{token}" for token in tokens_of(stand, h.target)}
+    h.checkpoint()
+    assert markers_in(stand.client, stand.bucket) == 1              # the history's own marker, and no other
+    code, out, err = h.plan_apply(tool)
+    assert code == 0, (code, out, err)
+    assert h.gone()
+    left = {key: versions_under(stand.client, stand.bucket, key) for key in owned}
+    assert not any(left.values()), {key: entries for key, entries in left.items() if entries}
+    assert markers_in(stand.client, stand.bucket) == 0              # removed by its version id; none added
+    after = bucket_profile(stand.client, stand.bucket)
+    assert after == {key: value for key, value in h.before["bucket"].items() if key not in owned}
 
 
 def test_every_guard_in_the_module_has_a_scenario() -> None:

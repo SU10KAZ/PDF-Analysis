@@ -44,7 +44,8 @@ from scripts.recovery import product_purge as tool
 from scripts.recovery.schema_coverage import EXEMPT_FROM_FINGERPRINT, TABLES
 from tests.integration.recovery.purge_seed import NEW_ADMIN_PASSWORD, STRAY_KEY, bucket_profile, digest_of
 from tests.integration.recovery.purge_stand import (  # noqa: F401  (the fixtures are used by name)
-    Stand, _line, full_purge, invoke, seeded, stand, state_of,
+    KeepsNumberedVersions, Stand, _line, full_purge, invoke, markers_in, seeded, stand, state_of, suspend_with_history,
+    versions_under,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -307,6 +308,57 @@ def test_the_purge_survives_a_second_pass_through_the_same_dumped_list(stand: St
                             str(tmp_path / "dump/product-objects.tsv"), "--objects-sha256", listing)
     assert code == 0, err
     assert "0 deleted (0 bytes)" in out
+
+
+def _a_product_key(stand: Stand) -> str:
+    keys = set(bucket_profile(stand.client, stand.bucket)) - set(stand.summary["norm_keys"]) - {STRAY_KEY}
+    return sorted(key for key in keys if not key.startswith("temporary/"))[0]
+
+
+def _listed_keys(dump: Path) -> list[str]:
+    return [line.split("\t", 1)[0] for line in (dump / "product-objects.tsv").read_text().splitlines() if line.strip()]
+
+
+def test_in_a_bucket_whose_versioning_is_suspended_nothing_of_a_purged_key_stays_listed(
+    stand: Stand, tmp_path: Path
+) -> None:
+    """`R-160k`: each listed key loses every version and marker, by version id, including the bytes of a version
+    written while versioning was on; no marker is added; the corpus and the stray key stay."""
+    key = _a_product_key(stand)
+    suspend_with_history(stand.client, stand.bucket, key)
+    assert markers_in(stand.client, stand.bucket) == 1              # the history's own marker, and no other
+    steps = full_purge(tool, stand, tmp_path / "dump")
+    assert steps["apply"][0] == 0 and steps["delete"][0] == 0, steps
+    listed = _listed_keys(tmp_path / "dump")
+    assert key in listed
+    left = {k: versions_under(stand.client, stand.bucket, k) for k in listed}
+    assert not any(left.values()), {k: v for k, v in left.items() if v}
+    assert markers_in(stand.client, stand.bucket) == 0              # removed by its version id; none added
+    names = set(bucket_profile(stand.client, stand.bucket))
+    assert STRAY_KEY in names and set(stand.summary["norm_keys"]) <= names
+
+
+def test_a_version_the_store_keeps_after_its_delete_fails_the_deletion(
+    stand: Stand, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check after each delete in a suspended bucket: a version still listed is a failure, never a count."""
+    key = _a_product_key(stand)
+    suspend_with_history(stand.client, stand.bucket, key)
+    real = tool.s3_client
+    monkeypatch.setattr(tool, "s3_client", lambda settings: KeepsNumberedVersions(real(settings)))
+    steps = full_purge(tool, stand, tmp_path / "dump")
+    code, out, err = steps["delete"]
+    assert code != 0 and "a version or delete marker is still listed after its delete" in err, steps["delete"]
+    assert len(versions_under(stand.client, stand.bucket, key)) == 2
+
+
+def test_a_bucket_with_versioning_on_is_refused_and_a_suspended_one_is_planned(stand: Stand) -> None:
+    stand.client.put_bucket_versioning(Bucket=stand.bucket, VersioningConfiguration={"Status": "Enabled"})
+    code, out, err = invoke(tool, stand, "plan")
+    assert code == tool.EXIT_REFUSED and "is versioned (Enabled)" in err, (code, err)
+    stand.client.put_bucket_versioning(Bucket=stand.bucket, VersioningConfiguration={"Status": "Suspended"})
+    code, out, err = invoke(tool, stand, "plan")
+    assert code == 0, (code, err)
 
 
 # --- the schema guards ------------------------------------------------------------------------

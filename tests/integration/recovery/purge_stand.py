@@ -135,3 +135,56 @@ def full_purge(module: types.ModuleType, stand: Stand, dump: Path, *flags: str) 
         steps["delete"] = invoke(module, stand, "delete-objects", "--objects-file",
                                  str(dump / "product-objects.tsv"), "--objects-sha256", listing)
     return steps
+
+
+# --- a bucket whose versioning is suspended (`R-160k`) ----------------------------------------
+
+
+def suspend_with_history(client: Any, bucket: str, key: str) -> None:
+    """The bucket as Cloud.ru answers it: versioning ``Suspended``. Beneath ``key``'s current ``null``
+    version lie a delete marker and a version with bytes, both written while versioning was on: the
+    case where a plain delete would leave bytes behind. Should only the current version go, the marker
+    becomes current, so the key reads as absent while the bytes beneath it stay."""
+    head = client.head_object(Bucket=bucket, Key=key)
+    body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+
+    def write() -> None:
+        client.put_object(Bucket=bucket, Key=key, Body=body, ContentType=head["ContentType"],
+                          Metadata=head.get("Metadata", {}))
+
+    client.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Enabled"})
+    write()
+    client.delete_object(Bucket=bucket, Key=key)
+    client.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Suspended"})
+    write()
+    assert client.get_bucket_versioning(Bucket=bucket).get("Status") == "Suspended"
+    listed = versions_under(client, bucket, key)
+    assert sorted(str(v.get("VersionId")) == "null" for v in listed) == [False, False, True], listed
+
+
+def versions_under(client: Any, bucket: str, key: str) -> list[dict[str, Any]]:
+    """The test's own listing: every version and delete marker of exactly ``key``."""
+    found = []
+    for page in client.get_paginator("list_object_versions").paginate(Bucket=bucket, Prefix=key):
+        found += [v for v in (*page.get("Versions", []), *page.get("DeleteMarkers", [])) if v["Key"] == key]
+    return found
+
+
+def markers_in(client: Any, bucket: str) -> int:
+    return sum(len(page.get("DeleteMarkers", []))
+               for page in client.get_paginator("list_object_versions").paginate(Bucket=bucket))
+
+
+class KeepsNumberedVersions:
+    """An S3 client that accepts a delete naming a real version id and does nothing with it."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+
+    def delete_object(self, **kwargs: Any) -> dict[str, Any]:
+        if str(kwargs.get("VersionId") or "null") != "null":
+            return {}
+        return self._inner.delete_object(**kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)

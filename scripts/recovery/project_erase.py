@@ -818,16 +818,21 @@ def _head(client: Any, bucket: str, key: str) -> dict[str, Any] | None:
         raise
 
 
-def require_unversioned_bucket(client: Any, bucket: str) -> None:
-    """A delete in a versioned bucket only adds a delete marker; the bytes would stay."""
-    versioning = client.get_bucket_versioning(Bucket=bucket)
+def require_unversioned_bucket(client: Any, bucket: str) -> str:
+    """The bucket's versioning answer: ``""`` or ``"Suspended"``; ``"Enabled"`` is refused.
+
+    In a suspended bucket the tool deletes every version and marker of a key by its version id
+    (`R-160k`, :func:`product_purge.require_unversioned_bucket` has the reasons).
+    """
+    status = str(client.get_bucket_versioning(Bucket=bucket).get("Status") or "")
     # >>> guard: bucket-unversioned
-    if versioning.get("Status") in ("Enabled", "Suspended"):
+    if status not in ("", "Suspended"):
         raise EraseRefused(
-            f"bucket {bucket!r} is versioned ({versioning.get('Status')}): deleting a key would only add a "
-            "delete marker and leave every byte in place. Nothing was touched."
+            f"bucket {bucket!r} is versioned ({status}): the product's own deletes and overwrites would keep "
+            "bytes as non-current versions that no erasure tool lists. Nothing was touched."
         )
     # <<< guard: bucket-unversioned
+    return status
 
 
 def check_object_keys(objects: Sequence[PlanObject], keep_ids: Iterable[str]) -> None:
@@ -1295,20 +1300,28 @@ def delete_objects(engine: Engine, client: Any, *, bucket: str, objects: Sequenc
         raise EraseRefused(f"a row references Blob(s) of the erase list: {sorted(referenced)[:5]}. "
                            "The list no longer describes an erased project; nothing was deleted.")
     # <<< guard: objects-unreferenced
-    require_unversioned_bucket(client, bucket)
+    versioning = require_unversioned_bucket(client, bucket)
     result = {"deleted": 0, "missing": 0, "bytes": 0}
     problems = []
     for item in objects:
         try:
             head = _head(client, bucket, item.key)
-            if head is None:
+            entries = purge.versions_of(client, bucket, item.key) if versioning else []
+            if head is None and not entries:
                 result["missing"] += 1
                 continue
-            client.delete_object(Bucket=bucket, Key=item.key)
+            purge.erase_key(client, bucket, item.key, entries)
             # >>> guard: objects-gone
             if _head(client, bucket, item.key) is not None:
                 raise EraseFailed(f"{item.key} is still in the bucket after its delete")
             # <<< guard: objects-gone
+            # >>> guard: versions-gone
+            if versioning and purge.versions_of(client, bucket, item.key):
+                raise EraseFailed(f"{item.key}: a version or delete marker is still listed after its delete")
+            # <<< guard: versions-gone
+            if head is None:
+                result["missing"] += 1                           # only a marker or an old version was left
+                continue
             result["deleted"] += 1
             result["bytes"] += int(head["ContentLength"])
         except (ClientError, EraseFailed) as error:

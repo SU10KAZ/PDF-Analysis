@@ -746,21 +746,28 @@ def delete_objects(engine: Engine, client: Any, *, bucket: str, objects: Sequenc
         raise ForgetRefused(f"a row references Blob(s) of the forget list: {sorted(referenced)[:5]}. "
                             "The list no longer describes forgotten content; nothing was deleted.")
     # <<< guard: objects-unreferenced
-    if objects:
-        erase.require_unversioned_bucket(client, bucket)
+    versioning = erase.require_unversioned_bucket(client, bucket) if objects else ""
     result = {"deleted": 0, "missing": 0, "bytes": 0}
     problems = []
     for item in objects:
         try:
             head = erase._head(client, bucket, item.key)
-            if head is None:
+            entries = purge.versions_of(client, bucket, item.key) if versioning else []
+            if head is None and not entries:
                 result["missing"] += 1
                 continue
-            client.delete_object(Bucket=bucket, Key=item.key)
+            purge.erase_key(client, bucket, item.key, entries)
             # >>> guard: objects-gone
             if erase._head(client, bucket, item.key) is not None:
                 raise ForgetFailed(f"{item.key} is still in the bucket after its delete")
             # <<< guard: objects-gone
+            # >>> guard: versions-gone
+            if versioning and purge.versions_of(client, bucket, item.key):
+                raise ForgetFailed(f"{item.key}: a version or delete marker is still listed after its delete")
+            # <<< guard: versions-gone
+            if head is None:
+                result["missing"] += 1                           # only a marker or an old version was left
+                continue
             result["deleted"] += 1
             result["bytes"] += int(head["ContentLength"])
         except (ClientError, ForgetFailed) as error:

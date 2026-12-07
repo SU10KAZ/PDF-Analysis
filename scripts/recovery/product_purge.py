@@ -772,17 +772,48 @@ def _head(client: Any, bucket: str, key: str) -> dict[str, Any] | None:
         raise
 
 
-def require_unversioned_bucket(client: Any, bucket: str) -> None:
-    """A delete in a versioned bucket only adds a delete marker; the bytes would stay."""
-    versioning = client.get_bucket_versioning(Bucket=bucket)
+def require_unversioned_bucket(client: Any, bucket: str) -> str:
+    """The bucket's versioning answer, refused unless every write lands as an unversioned object.
+
+    ``""``, never versioned: a plain delete erases. ``"Suspended"`` (`R-160k`; Cloud.ru's bucket
+    answers it): a write replaces the key's one ``null`` version, but a plain delete leaves a delete
+    marker under the key's name, and a version written while versioning was on keeps its bytes. The
+    erasure tools delete every version and marker of such a key by its version id
+    (:func:`erase_key`). ``"Enabled"`` is refused: there the product's own deletes and overwrites
+    (``temporary/`` after every publication) would keep bytes no erasure tool lists.
+    """
+    status = str(client.get_bucket_versioning(Bucket=bucket).get("Status") or "")
     # >>> guard: bucket-unversioned
-    if versioning.get("Status") in ("Enabled", "Suspended"):
+    if status not in ("", "Suspended"):
         raise PurgeRefused(
-            f"bucket {bucket!r} is versioned ({versioning.get('Status')}): deleting a key would only add a "
-            "delete marker and leave every byte in place. An all-versions cleanup is a different tool. "
-            "Nothing was touched."
+            f"bucket {bucket!r} is versioned ({status}): the product's own deletes and overwrites would keep "
+            "bytes as non-current versions that no erasure tool lists. Nothing was touched."
         )
     # <<< guard: bucket-unversioned
+    return status
+
+
+def versions_of(client: Any, bucket: str, key: str) -> list[dict[str, Any]]:
+    """Every version and delete marker listed under exactly ``key`` (a prefix listing, filtered to the key)."""
+    found: list[dict[str, Any]] = []
+    for page in client.get_paginator("list_object_versions").paginate(Bucket=bucket, Prefix=key):
+        found.extend(item for item in (*page.get("Versions", []), *page.get("DeleteMarkers", []))
+                     if item.get("Key") == key)
+    return found
+
+
+def erase_key(client: Any, bucket: str, key: str, entries: Sequence[dict[str, Any]]) -> None:
+    """Delete one exact key: each listed version and marker by its version id, or one plain delete.
+
+    ``entries`` is :func:`versions_of` for a bucket whose versioning is suspended and empty for one
+    that was never versioned. A delete that names the version id removes that version or marker for
+    good and adds no marker; ``null`` is the id of what was written while versioning was off.
+    """
+    if not entries:
+        client.delete_object(Bucket=bucket, Key=key)
+        return
+    for entry in entries:
+        client.delete_object(Bucket=bucket, Key=key, VersionId=str(entry.get("VersionId") or "null"))
 
 
 def _list_bucket(client: Any, bucket: str) -> dict[str, int]:
@@ -1094,18 +1125,24 @@ def delete_objects(engine: Engine, client: Any, *, bucket: str, objects: Sequenc
         raise PurgeRefused(f"a row still (or again) names key(s) from the list: {alive[:5]}. "
                            "The list no longer describes a purged database; nothing was deleted.")
     # <<< guard: row-gone
-    require_unversioned_bucket(client, bucket)
+    versioning = require_unversioned_bucket(client, bucket)
     result = {"deleted": 0, "already_absent": 0, "failed": 0, "bytes": 0}
     problems = []
     for item in objects:
         try:
             head = _head(client, bucket, item.key)
-            if head is None:
+            entries = versions_of(client, bucket, item.key) if versioning else []
+            if head is None and not entries:
                 result["already_absent"] += 1
                 continue
-            client.delete_object(Bucket=bucket, Key=item.key)
+            erase_key(client, bucket, item.key, entries)
             if _head(client, bucket, item.key) is not None:
                 raise PurgeFailed(f"{item.key} is still in the bucket after its delete")
+            if versioning and versions_of(client, bucket, item.key):
+                raise PurgeFailed(f"{item.key}: a version or delete marker is still listed after its delete")
+            if head is None:
+                result["already_absent"] += 1                    # only a marker or an old version was left
+                continue
             result["deleted"] += 1
             result["bytes"] += int(head["ContentLength"])
         except (ClientError, PurgeFailed) as error:
