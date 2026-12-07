@@ -32,6 +32,8 @@ if "ps" in argv:
     sys.exit(0)
 if "run" in argv:
     print("object_move ran")
+    if os.environ.get("STUB_RUN_STATUS", "0") != "0":
+        print("object_move: refused: a reason", file=sys.stderr)
     sys.exit(int(os.environ.get("STUB_RUN_STATUS", "0")))
 '''
 
@@ -105,6 +107,8 @@ def test_copy_runs_the_module_in_an_api_container_with_the_target_as_environment
 def test_a_failing_module_fails_the_script(tmp_path: Path) -> None:
     result, calls = _run(tmp_path, LIVE + TARGET, "copy", run_status=1)
     assert result.returncode == 1 and _ran(calls)
+    (report,) = list((tmp_path / "dumps").iterdir())
+    assert "object_move: refused: a reason" in (report / "output.txt").read_text(), "a refusal must reach the report"
 
 
 REFUSALS = {

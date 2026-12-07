@@ -103,6 +103,14 @@ COPY release-notes/ /app/release-notes/
 COPY uv.lock /app/uv.lock
 COPY infra/deploy/serve.py /app/serve.py
 
+# `FORK-LS3`: botocore checks TLS against `certifi` when it is installed and otherwise against the bundle it
+# ships, and this image has no `certifi`. Measured 2026-12-07: botocore 1.43.90's own bundle lacks GlobalSign
+# Root R46, which signs `s3.cloud.ru`, so every call to the external store failed with
+# CERTIFICATE_VERIFY_FAILED; the system store of this image (Debian's `ca-certificates`) has it. So every
+# S3 client in the image -- the product's, the recovery tools', the object copier's -- checks against the
+# system store. The in-stack MinIO is plain http and does not consult it.
+ENV AWS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \

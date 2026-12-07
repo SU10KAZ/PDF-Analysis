@@ -112,7 +112,7 @@ compose run --rm --no-deps -T --user root \
     -e DST_S3_ENDPOINT_URL -e DST_S3_REGION -e DST_S3_ACCESS_KEY_ID -e DST_S3_SECRET_ACCESS_KEY \
     -e DST_S3_BUCKET -e DST_S3_TENANT -e MOVE_OUT=/out -e PYTHONDONTWRITEBYTECODE=1 \
     -v "$HERE/object_move.py:/move/object_move.py:ro" -v "$OUT:/out" \
-    --entrypoint python api /move/object_move.py "$COMMAND" "${PASS[@]+"${PASS[@]}"}" | tee "$OUT/output.txt" \
+    --entrypoint python api /move/object_move.py "$COMMAND" "${PASS[@]+"${PASS[@]}"}" 2>&1 | tee "$OUT/output.txt" \
     || status=$?
 chmod -R a+rX "$OUT" 2>/dev/null || true
 exit "$status"
