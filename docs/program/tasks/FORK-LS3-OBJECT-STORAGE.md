@@ -135,3 +135,8 @@ The owner's «Да, отправляй (Рекомендую)» for `774af2e4f`;
 ## Publication authority
 - development_target: origin/dev
 - origin_main_authority: none; the fork's delegated release integrator publishes main
+
+### `R-160k` published and deployed (2026-12-07)
+- The owner's «Да, отправляй (Рекомендую)» for `0b1fe68e4`. Remote `main` was `774af2e4f`, a fast-forward; pushed 20:14 MSK.
+- The timer's run of 20:15:01 to 20:15:52 MSK: `Result=success`, exit 0; the host checkout's `HEAD` is `0b1fe68e4`; the image ids of `api` and `web` are unchanged and no container was recreated; `/login` answers 200. The timer's log and `verify-deployed.sh` are root-only and were not read.
+- `.local/handoff/ls3-provider-check.py` follows `R-160k`: `Suspended` passes, `Enabled` fails; empty delete markers are reported, a version with a real id fails.
