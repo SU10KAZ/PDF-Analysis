@@ -2381,3 +2381,11 @@ The owner asked why a new bucket was needed when one exists. The answer given: t
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
 | R-160k | «Старый бакет, правка кода» | Replaces `R-160j`. `FORK-LS3` keeps the bucket `auditmanager`. `product_purge.py`, `project_erase.py` and `memory_forget.py` accept a bucket whose versioning is `Suspended` and still refuse `Enabled`; in a suspended bucket they delete every version and delete marker of each key they own by its version id, and fail if anything of the key is still listed (`versions-gone` in erase and forget). In a bucket that was never versioned, the in-stack MinIO today, they act as before. The `ADR-0006` fork note is amended. The recommendation was a new bucket (no code change); the owner chose the code change, which the facts allow: a write in a suspended bucket keeps no old version. The 17 empty delete markers the checks left stay until a tool removes them by version id. A key bound to this bucket alone is still to be issued (the current key lists 23 buckets). |
+
+## 3.88 — R-160l, the product uses the key the owner's IT issued, as issued (owner's word, 2026-12-07)
+
+After the explanation of why a key that lists 23 buckets is a risk (a leaked key or a wrong bucket name in the settings reaches the 22 other buckets; whether the key can read or delete in them was not checked), the owner answered in prose: «если так мне выдали наши айтишники значит бакет так должен работать делаем как мне указали».
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-160l | «делаем как мне указали» | `FORK-LS3` uses the key in the commented `# S3_*` block as issued; no key bound to `auditmanager` alone is awaited, and its absence blocks no step. Recorded divergence: the recommendation was a key bound to one bucket. That the IT department issued the key proves it works for `auditmanager`; it does not prove its reach to the 22 other buckets is intended or harmless, which nobody has checked. On the product's side, every tool that deletes objects in bulk acts only on the bucket named in the settings and names it before acting; the owner may ask the IT department to narrow the key at any time, and the product needs no change for that. |
