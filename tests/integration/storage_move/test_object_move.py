@@ -286,3 +286,26 @@ def test_the_distinct_stores_guard_is_what_refuses_one_bucket(stand: Stand, monk
     monkeypatch.setenv("DST_S3_BUCKET", stand.source)
     mutant = load(without="distinct-stores")
     assert run(mutant, stand, "verify") == 0
+
+
+def test_an_upload_goes_as_a_plain_body_with_its_content_md5_and_no_chunked_trailer() -> None:
+    """Cloud.ru refused `aws-chunked` uploads that also carried a Content-MD5 (the first run, 2026-12-07)."""
+    from botocore.awsrequest import AWSResponse
+
+    module = load()
+    client = module.client_for({"S3_ENDPOINT_URL": "https://s3.example.invalid", "S3_REGION": "ru-central-1",
+                                 "S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "b"}, attempts=1)
+    seen: list[dict[str, Any]] = []
+
+    def answer(request: Any, **_: Any) -> AWSResponse:
+        seen.append({k.lower(): v for k, v in request.headers.items()})
+        return AWSResponse(request.url, 200, {}, types.SimpleNamespace(stream=lambda **__: iter([b""])))
+
+    client.meta.events.register("before-send.s3.*", answer)
+    data = os.urandom(6 * MIB)
+    client.put_object(Bucket="b", Key="k", Body=data, ContentMD5=module._md5(data))
+    client.upload_part(Bucket="b", Key="k", UploadId="u", PartNumber=1, Body=data, ContentMD5=module._md5(data))
+    assert len(seen) == 2
+    for headers in seen:
+        assert "content-encoding" not in headers and "x-amz-trailer" not in headers, headers
+        assert headers["content-md5"] and int(headers["content-length"]) == len(data)

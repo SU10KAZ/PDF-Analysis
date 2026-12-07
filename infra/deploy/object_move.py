@@ -105,7 +105,12 @@ def client_for(env: dict[str, str], *, attempts: int = 5) -> Any:
         config=Config(signature_version="s3v4", s3={"addressing_style": "path"},
                       connect_timeout=10, read_timeout=120,
                       retries={"max_attempts": attempts, "mode": "standard"},
-                      max_pool_connections=32),
+                      max_pool_connections=32,
+                      # The body goes as it is, with the Content-MD5 this tool computes. botocore's default
+                      # (`when_supported`) sends every upload as `aws-chunked` with a CRC32 trailer; with a
+                      # Content-MD5 beside it, Cloud.ru refused nearly every object over a few MB with
+                      # `InvalidDigest` or cut the connection (the first run, 2026-12-07: 1 512 of 32 706).
+                      request_checksum_calculation="when_required"),
     )
 
 
@@ -324,7 +329,8 @@ def cmd_copy(source: Side, target: Side, args: argparse.Namespace) -> int:
                 done += 1
                 moved += entry.size if ok else 0
                 if done % 500 == 0:
-                    _say(f"  {done}/{len(todo)} objects, {moved} bytes, {time.monotonic() - started:.0f} s")
+                    _say(f"  {done}/{len(todo)} objects, {moved} bytes copied, {len(failed)} failed, "
+                         f"{time.monotonic() - started:.0f} s")
     _write("copy-failed.txt", "".join(f"{line}\n" for line in sorted(failed)))
     _say(f"copied: {len(todo) - len(failed)}; failed: {len(failed)}; {time.monotonic() - started:.0f} s")
     if failed:
