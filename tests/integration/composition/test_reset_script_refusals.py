@@ -221,6 +221,31 @@ class TestEveryRefusalIsShownAbleToFail:
         )
 
 
+class TestAnExternalStoreIsRefused:
+    """`FORK-LS3`: with `ALPHA_S3_MODE=external` the in-stack MinIO is not the site's store; nothing is touched."""
+
+    @pytest.mark.parametrize("mode", ["external", "anything-else"])
+    def test_it_refuses_before_docker_and_the_guard_is_what_refuses(self, mode: str, tmp_path: Path) -> None:
+        env_file = tmp_path / "alpha.env"
+        env_file.write_text(ENV_FILE + f"ALPHA_S3_MODE={mode}\n", encoding="utf-8")
+        args = ("--database", DATABASE, "--bucket", BUCKET, "--dry-run")
+        completed, log = _run(RESET, args, tmp_path=tmp_path, env_file=env_file)
+        assert completed.returncode == REFUSED and f"ALPHA_S3_MODE is '{mode}'" in completed.stderr
+        assert not log.exists()
+        mutant = _mutant(tmp_path / "mutant", "store-is-in-stack")
+        (tmp_path / "m").mkdir()
+        completed, _ = _run(mutant, args, tmp_path=tmp_path / "m", env_file=env_file)
+        assert "ALPHA_S3_MODE is" not in completed.stderr
+
+    @pytest.mark.parametrize("mode", ["", "local"])
+    def test_the_in_stack_store_is_not_refused_by_it(self, mode: str, tmp_path: Path) -> None:
+        env_file = tmp_path / "alpha.env"
+        env_file.write_text(ENV_FILE + f"ALPHA_S3_MODE={mode}\n", encoding="utf-8")
+        completed, _ = _run(RESET, ("--database", DATABASE, "--bucket", BUCKET, "--dry-run"),
+                            tmp_path=tmp_path, env_file=env_file)
+        assert "ALPHA_S3_MODE is" not in completed.stderr
+
+
 class TestTheTwoGuardsThatNeedTheirOwnStaging:
     """Two guards cannot be reached with the arguments above, so they get their own case."""
 
@@ -534,7 +559,7 @@ def test_every_guard_in_the_script_has_a_case_here() -> None:
     """
     markers = re.findall(r"^# >>> guard: ([a-z-]+)$", RESET.read_text(encoding="utf-8"), re.M)
     assert len(markers) == len(set(markers)), markers
-    assert len(markers) == 16, markers
+    assert len(markers) == 17, markers
     covered = {guard for guard, _, _ in CASES} | {
         # `PROD-04`: the application role must be able to get its rights back before anything is changed;
         # `TestTheApplicationRoleIsGivenItsRightsBack` refuses each and shows each refusal able to fail.
@@ -553,6 +578,8 @@ def test_every_guard_in_the_script_has_a_case_here() -> None:
         # `Y8`/`R-52`: a wipe that could not clear the session register refuses before it
         # drops anything, rather than ending the pilot for the data only.
         "sessions-cleared",
+        # `FORK-LS3`: `TestAnExternalStoreIsRefused`.
+        "store-is-in-stack",
     }
     assert set(markers) == covered, set(markers) ^ covered
 

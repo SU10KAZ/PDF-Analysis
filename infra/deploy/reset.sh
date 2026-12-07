@@ -146,6 +146,18 @@ if [ -z "$CONFIGURED_INSTANCE" ] || [ -z "$CONFIGURED_DB" ] || [ -z "$CONFIGURED
 fi
 # <<< guard: instance-configured
 
+# `FORK-LS3`: every object step below talks to the in-stack MinIO through `mc` at `http://s3:9000`. With the
+# objects in an external bucket that MinIO is not the site's store (its container may even still run), so a
+# dump, an emptying or a restore here would act on the wrong store and say nothing. Refused until this script
+# learns the external store.
+# >>> guard: store-is-in-stack
+CONFIGURED_S3_MODE="$(configured ALPHA_S3_MODE)"
+if [ -n "$CONFIGURED_S3_MODE" ] && [ "$CONFIGURED_S3_MODE" != local ]; then
+    refuse "ALPHA_S3_MODE is '$CONFIGURED_S3_MODE': the objects are not in the in-stack store this script dumps and empties." \
+           "Nothing was touched. Wiping an external bucket is not built yet (FORK-LS3)."
+fi
+# <<< guard: store-is-in-stack
+
 # >>> guard: database-matches
 if [ "$DATABASE" != "$CONFIGURED_DB" ]; then
     refuse "the typed database is not the configured alpha database." \

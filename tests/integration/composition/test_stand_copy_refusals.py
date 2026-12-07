@@ -1778,6 +1778,21 @@ def test_capacity_prints_every_field(tmp_path: Path) -> None:
     assert stand.compose_calls("stop") == [], "capacity stopped something"
 
 
+@pytest.mark.parametrize("mode", ["external", "anything-else"])
+def test_with_an_external_store_no_inventory_is_taken_from_the_in_stack_one(tmp_path: Path, mode: str) -> None:
+    """`FORK-LS3`: the in-stack MinIO is not the site's store then; listing it would inventory the wrong store."""
+    stand = _stage(tmp_path)
+    stamp = _dump(stand)
+    env = stand.checkout / "infra/deploy/env/alpha.env"
+    env.write_text(env.read_text() + f"ALPHA_S3_MODE={mode}\n")
+    ran = _copy_key(stand, f"inventory-s3 {stamp}")
+    assert ran.code != 0 and "inventory-read" in ran.err and f"ALPHA_S3_MODE is '{mode}'" in ran.err, (ran.out, ran.err)
+    assert not (stand.copy / stamp / "inventory.tsv").exists()
+    assert not [c for c in stand.docker_calls() if "s3-init" in c], "the in-stack store was still asked"
+    ran = _copy_key(stand, "capacity")
+    assert ran.value("bucket_objects") == "unknown"
+
+
 def test_the_extracted_script_acts_on_alpha_checkout(tmp_path: Path) -> None:
     stand = _stage(tmp_path)
     assert not str(stand.install).startswith(str(stand.checkout))

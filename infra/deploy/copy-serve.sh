@@ -576,6 +576,14 @@ BUCKET_ERROR=""
 list_bucket() {
     local raw
     BUCKET_LISTING=""
+    # `FORK-LS3`: with the objects in an external bucket the in-stack MinIO is not the site's store; listing it
+    # would inventory the wrong store. The listing fails instead, so `inventory-s3` refuses (`inventory-read`).
+    local mode
+    mode="$(configured ALPHA_S3_MODE)"
+    if [ -n "$mode" ] && [ "$mode" != local ]; then
+        BUCKET_ERROR="ALPHA_S3_MODE is '$mode': the objects are not in the in-stack store this listing reads."
+        return 1
+    fi
     # The program is a literal; the container's own environment supplies the values.
     # shellcheck disable=SC2016
     if ! raw="$(compose run --rm --no-deps -T --entrypoint sh s3-init -c \

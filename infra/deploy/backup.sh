@@ -118,6 +118,15 @@ if [ -z "$INSTANCE" ] || [ -z "$DATABASE" ] || [ -z "$DB_USER" ] || [ -z "$BUCKE
 fi
 # <<< guard: instance-configured
 
+# `FORK-LS3`: the object copy below mirrors the in-stack MinIO through `mc`. With the objects in an external
+# bucket it would copy the wrong store and call it a backup. Refused until this script learns that store.
+# >>> guard: store-is-in-stack
+S3_MODE="$(configured ALPHA_S3_MODE)"
+if [ -n "$S3_MODE" ] && [ "$S3_MODE" != local ]; then
+    refuse "ALPHA_S3_MODE is '$S3_MODE': the objects are not in the in-stack store this script copies. Nothing was copied."
+fi
+# <<< guard: store-is-in-stack
+
 # >>> guard: backup-configured
 missing=()
 [ -n "$REPOSITORY" ] || missing+=(ALPHA_BACKUP_REPOSITORY)
