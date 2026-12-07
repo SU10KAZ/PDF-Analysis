@@ -161,3 +161,7 @@ The owner's «Да, отправляй (Рекомендую)» for `774af2e4f`;
 - The owner's «Да, отправляй (Рекомендую)» for `0b1fe68e4`. Remote `main` was `774af2e4f`, a fast-forward; pushed 20:14 MSK.
 - The timer's run of 20:15:01 to 20:15:52 MSK: `Result=success`, exit 0; the host checkout's `HEAD` is `0b1fe68e4`; the image ids of `api` and `web` are unchanged and no container was recreated; `/login` answers 200. The timer's log and `verify-deployed.sh` are root-only and were not read.
 - `.local/handoff/ls3-provider-check.py` follows `R-160k`: `Suspended` passes, `Enabled` fails; empty delete markers are reported, a version with a real id fails.
+
+### Step 3 published and deployed (2026-12-07)
+- The owner's «Да, отправляй (Рекомендую)» for `3eb2033f7`; pushed to `main` at 22:31 MSK as a fast-forward of `0b1fe68e4`.
+- The timer's run of 22:35:03 to 22:35:52 MSK: `Result=success`, exit 0; the host checkout's `HEAD` is `3eb2033f7`; the image ids of `api` and `web` are unchanged and no container was recreated; `/login` answers 200; `move-objects.sh` is on the host. The timer's log and `verify-deployed.sh` are root-only and were not read.
