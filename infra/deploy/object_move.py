@@ -114,7 +114,9 @@ def client_for(env: dict[str, str], *, attempts: int = 5) -> Any:
     )
 
 
-def side_from_env(prefix: str, name: str, environ: dict[str, str] | None = None) -> Side:
+def env_from(prefix: str, name: str, environ: dict[str, str] | None = None) -> dict[str, str]:
+    """The five values of one side; a ``<prefix>S3_TENANT`` is joined to a key without one as ``<tenant>:<key>``,
+    Cloud.ru's form (`R-159m`) and the form ``switch-store.sh`` writes into the live line."""
     source = os.environ if environ is None else environ
     env = {n: source.get(prefix + n, "") for n in NAMES}
     missing = [prefix + n for n, v in env.items() if not v]
@@ -123,6 +125,11 @@ def side_from_env(prefix: str, name: str, environ: dict[str, str] | None = None)
     tenant = source.get(prefix + "S3_TENANT", "")
     if tenant and ":" not in env["S3_ACCESS_KEY_ID"]:
         env["S3_ACCESS_KEY_ID"] = f"{tenant}:{env['S3_ACCESS_KEY_ID']}"
+    return env
+
+
+def side_from_env(prefix: str, name: str, environ: dict[str, str] | None = None) -> Side:
+    env = env_from(prefix, name, environ)
     return Side(name, client_for(env), env["S3_BUCKET"], env["S3_ENDPOINT_URL"].rstrip("/"))
 
 

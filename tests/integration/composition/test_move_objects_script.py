@@ -51,6 +51,7 @@ def _stage(tmp_path: Path, script_text: str | None = None) -> Path:
     (deploy / "move-objects.sh").write_text(script_text or SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     (deploy / "compose.server.yml").write_text("services: {}\n", encoding="utf-8")
     shutil.copy2(ROOT / "infra/deploy/object_move.py", deploy / "object_move.py")
+    shutil.copy2(ROOT / "infra/deploy/store_rehearsal.py", deploy / "store_rehearsal.py")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "docker").write_text(DOCKER, encoding="utf-8")
@@ -144,8 +145,23 @@ def test_verify_refuses_while_the_site_runs_unless_told_it_is_a_rehearsal(tmp_pa
     assert mutant.returncode == 0 and _ran(calls)
 
 
+def test_rehearse_runs_the_rehearsal_module_with_the_target_as_environment_and_no_command_word(
+        tmp_path: Path) -> None:
+    result, calls = _run(tmp_path, LIVE + TARGET, "rehearse", "--sample", "20", "--rounds", "2")
+    assert result.returncode == 0, result.stderr
+    (run,) = _ran(calls)
+    argv = run["argv"]
+    at = argv.index("--entrypoint")
+    assert argv[at + 1:] == ["python", "api", "/move/store_rehearsal.py", "--sample", "20", "--rounds", "2"]
+    assert "/move/store_rehearsal.py" in " ".join(argv[:at]), "the module must be mounted"
+    assert run["dst"]["DST_S3_TENANT"] == "a-tenant" and run["dst"]["DST_S3_SECRET_ACCESS_KEY"] == SECRET
+    assert SECRET not in " ".join(argv) + result.stdout + result.stderr
+    result, calls = _run(tmp_path / "bare", LIVE + TARGET, "rehearse")
+    assert result.returncode == 0 and _ran(calls)[0]["argv"][-1] == "/move/store_rehearsal.py"
+
+
 def test_copy_and_fingerprint_do_not_ask_whether_the_site_runs(tmp_path: Path) -> None:
-    for command in ("copy", "fingerprint"):
+    for command in ("copy", "fingerprint", "rehearse"):
         result, calls = _run(tmp_path / command, LIVE + TARGET, command, running="api\nworker\n")
         assert result.returncode == 0 and _ran(calls)
 
