@@ -42,6 +42,8 @@ with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps(argv) + "\n")
 if "config" in argv:
     os.execv(os.environ["STUB_REAL_DOCKER"], ["docker", *argv])
+if argv[:2] == ["volume", "inspect"]:
+    sys.exit(0 if os.environ.get("STUB_VOLUME", "kept") == "kept" else 1)
 if argv[:1] == ["inspect"]:
     print(os.environ.get("STUB_FINISHED", "0001-01-01T00:00:00Z"))
     sys.exit(0)
@@ -114,6 +116,8 @@ class Stand:
 
 
 LOCAL = EXAMPLE.read_text(encoding="utf-8") + TARGET
+SWITCHED = LOCAL + ("# >>> FORK-LS3 external store (switch-store.sh, 20261208T000000Z): a block as the switch writes it.\n"
+                    "ALPHA_S3_MODE=external\n# <<< FORK-LS3 external store\n")
 STOPPED_BEFORE = {"ids": "c1\nc2\n", "finished": "2026-12-08T09:59:58.123456789Z"}
 
 
@@ -188,6 +192,7 @@ REFUSALS = [
      "stopped after the verify"),
     ("move-proven", LOCAL, "external", dict(STOPPED_BEFORE, ps_fails="1"), "proof", "whether the site runs is unknown"),
     ("env-is-switched", LOCAL, "back", {}, None, "carries no switch block"),
+    ("in-stack-volume-kept", SWITCHED, "back", {"volume": "gone"}, None, "is gone (R-160m)"),
 ]
 
 

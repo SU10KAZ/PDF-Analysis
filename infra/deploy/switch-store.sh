@@ -83,6 +83,13 @@ if [ "$COMMAND" = back ]; then
     # >>> guard: env-is-switched
     has_block || refuse "$ENV_FILE carries no switch block: the site is not switched by this tool, so there is no way back to take"
     # <<< guard: env-is-switched
+    instance="$(live_value ALPHA_INSTANCE)"
+    # >>> guard: in-stack-volume-kept
+    # `R-160m`: the volume of the in-stack store may be removed after the move. Without it the way back would start an
+    # empty store, and every document would be missing; that is no way back.
+    docker volume inspect "$instance-s3-data" >/dev/null 2>&1 || refuse "the volume $instance-s3-data of the in-stack store is gone (R-160m)" \
+        "Switching back would start an empty store: every document would be missing. Nothing was changed."
+    # <<< guard: in-stack-volume-kept
     switch_py back "$ENV_FILE" "$WORK/back.env" || refuse "the switch block could not be removed (above); nothing was changed"
     cp -p "$ENV_FILE" "$ENV_DIR/alpha.before-back-$STAMP.env"
     replace_env "$WORK/back.env"
