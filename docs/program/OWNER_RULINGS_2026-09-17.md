@@ -2389,3 +2389,11 @@ After the explanation of why a key that lists 23 buckets is a risk (a leaked key
 | Ruling | Owner's answer | Consequence |
 | --- | --- | --- |
 | R-160l | «делаем как мне указали» | `FORK-LS3` uses the key in the commented `# S3_*` block as issued; no key bound to `auditmanager` alone is awaited, and its absence blocks no step. Recorded divergence: the recommendation was a key bound to one bucket. That the IT department issued the key proves it works for `auditmanager`; it does not prove its reach to the 22 other buckets is intended or harmless, which nobody has checked. On the product's side, every tool that deletes objects in bulk acts only on the bucket named in the settings and names it before acting; the owner may ask the IT department to narrow the key at any time, and the product needs no change for that. |
+
+## 3.89 — R-160m, the in-stack MinIO and its volume are removed at once after the move (owner's poll answer, 2026-12-08)
+
+After the move of 2026-12-08 (the site runs on Cloud.ru; the move fingerprint of 32 706 objects equal on both sides), the poll «Старое хранилище MinIO … пока оставлено как путь назад. Что с ним сделать?» offered: keep the volume a week, then remove it (recommended); remove it at once; keep the volume as a copy.
+
+| Ruling | Owner's answer | Consequence |
+| --- | --- | --- |
+| R-160m | «Удалить сразу» | The `s3` and `s3-init` containers and the volume `newauditmanager-s3-data` (23.85 GB) are removed now, by the owner's command, after a check that the site runs on the external store and that the last verify of the move was final and `EQUAL`. Recorded divergence: the recommendation was to keep the volume a week as the way back. With it removed there is no way back to the in-stack store (`switch-store.sh back` would start an empty one), and, since no off-disk copy is taken (`R-159r`), the site's objects exist in one place only, the Cloud.ru bucket: a deletion there, or the loss of the account, loses them. The local mode of the code stays (a first install still uses it); on this server the MinIO service is not started, because the env is in external mode. |
