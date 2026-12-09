@@ -127,3 +127,8 @@ Stage A is split so that the contract moves in a commit of its own:
   own health checks. A paused pass and an empty queue were silent by design, so the log could not tell them from a pass that does not run.
   **Fix:** the worker logs at start which address encodes the vectors, and the pass logs one INFO line when its state changes (paused,
   queue empty).
+- `0daa030d4` (the fix) was pushed with the owner's «да» and deployed at 18:05 (worker restarted 15:05:31Z). The worker log:
+  `precedents' vectors: encoded as the queue fills, through http://bge-embed:8080`, then
+  `precedents' vectors: paused («Векторы»); the queue still fills and nothing is encoded until they are resumed`.
+  **«Векторы» are paused on the server.** The pass is wired and waits. Resuming is the administrator's action (the pause menu of the top
+  strip); about 49,000 imported cases are then encoded over hours.
