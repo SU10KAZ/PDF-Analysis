@@ -46,3 +46,20 @@ The downgrade migration returns the columns to `vector(1024)`. Approximate searc
 ## Publication authority
 - development_target: origin/dev
 - origin_main_authority: none; the fork's delegated release integrator publishes main
+
+## Design as found (2026-12-09, started after FORK-L2)
+
+- The tables (`0064_precedents_seal`): `decision_memory_embedding.embedding vector(1024) NOT NULL` and
+  `decision_memory_probe.embedding vector(1024) NULL`, each with `CHECK (abs(vector_norm(embedding) - 1.0) <= 0.0001)`; no vector index.
+- Writes cast `CAST(:vector AS vector)` in `precedents/vectors/repository.py` (lines ~119, ~150); `candidate_context.py` casts the
+  query the same way (~53, ~55). The SQL cast to `halfvec` happens in the database, so the worker still holds fp32 and rounds only
+  on write (`R-157i`).
+- The scan `_SCAN` (`run_pass/reads.py`) already filters section, data class, active status and `cosine >= floor` in SQL, so the
+  Python counters only ever see what it returns. The window: `votes.months_before(as_of, 24)` (calendar months); a case whose
+  `current_decided_at` (`decision_memory_case_current`, the latest decision) is before it can have no vote in the window, so
+  `current_decided_at >= window_start` is a superset of the voters and `EXCLUDED_OUTSIDE_WINDOW` stays truthful for what is returned.
+- `decision_memory_case_current` computes the latest decision and status per case with `DISTINCT ON` over all rows; indexes
+  today: `decision_memory_case (section_code, category)`, `decision_memory_decision (case_id, decided_at)`,
+  `decision_memory_status_event (case_id, created_at)`.
+- On this server the night encoder was never installed, so the tables are most likely empty: the migration's rewrite costs nothing
+  now. Not verified (no database access from the agent).
