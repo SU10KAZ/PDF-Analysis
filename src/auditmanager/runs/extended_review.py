@@ -325,10 +325,13 @@ def _call(session, *, run_id, authority, jobs, journal, binding, request, phase,
                     human_reference_receipt=previous["parameters"].get("human_reference_receipt", {}))
             return _replayed_response(store, previous, request, binding, replay_chip,
                                       dispatched_sha256=previous["request_sha256"]), True
-        from auditmanager.precedents.public import candidate_context_request
+        from auditmanager.precedents.public import candidate_context_request, encode_critic_queries
+        # `FORK-L3` stage B: the observations' views are encoded first, with no transaction
+        # held across the encoder, so a new wording has a query vector too.
+        failures = encode_critic_queries(session, run_id=run_id, request=request)
         # Current status locks live through provider-effect registration, then are
         # released before network I/O. No runner-side late context is appended.
-        request = candidate_context_request(session, run_id=run_id, request=request)
+        request = candidate_context_request(session, run_id=run_id, request=request, query_failures=failures)
     if dispatch_receipt is not None:
         dispatch_receipt.update(request_sha256=request.request_sha256, replayed=False)
     # The key of a saved reply. A planned call is identified by (source, phase, request, model) alone: neither the host nor the connection

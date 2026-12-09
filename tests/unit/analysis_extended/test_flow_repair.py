@@ -173,7 +173,9 @@ def test_new_flow_executes_existing_stages_with_explicit_semantic_coverage(monke
     # dispatch fencing and paid-response replay have their own boundary tests.
     monkeypatch.setattr(jobs_public, "extended_context_unit", lambda *_, **__: None)
     monkeypatch.setattr(jobs_public, "has_ambiguous_provider_effect", lambda *_, **__: False)
-    monkeypatch.setattr(precedents_public, "candidate_context_request", lambda _session, *, run_id, request: request, raising=False)
+    monkeypatch.setattr(precedents_public, "encode_critic_queries", lambda _session, *, run_id, request: {}, raising=False)
+    monkeypatch.setattr(precedents_public, "candidate_context_request", lambda _session, *, run_id, request, query_failures=None: request,
+        raising=False)
     monkeypatch.setattr(precedents_public, "candidate_context_receipt", lambda request: {}, raising=False)
     monkeypatch.setattr(harness, "WorkflowAdapter", FlowAdapter)
     state, adapter, saved = harness.run_v2(monkeypatch, {**harness.MARKED,

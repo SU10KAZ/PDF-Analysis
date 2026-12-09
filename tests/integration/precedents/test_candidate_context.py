@@ -302,6 +302,7 @@ class _Dispatch:
         self.prepared, self.requests, self.commits = [], [], []
         self.prepare_commit_counts = []
         self.call_start_commits = 0
+        self.encode_commits = 0  # `FORK-L3` stage B: the commits of encoding the observations, before the memory is read
         self.expect_examples, self.fail_once = True, False
         self.blobs = {}
         session.execute(text("INSERT INTO job (job_id,run_id) VALUES (:j,:r)"), {"j": self.job_id, "r": run_id})
@@ -316,7 +317,7 @@ class _Dispatch:
         pass
 
     def prepare_provider_call(self, _session, _authority, **kwargs):
-        assert len(self.commits) == self.call_start_commits + 1, "no commit between current-memory read and intent"
+        assert len(self.commits) == self.call_start_commits + 1 + self.encode_commits, "no commit between current-memory read and intent"
         self.prepare_commit_counts.append(len(self.commits))
         self.prepared.append(deepcopy(kwargs))
         call_id = ModelCallId.new().value

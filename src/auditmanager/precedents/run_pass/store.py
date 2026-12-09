@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from auditmanager.precedents.run_pass.reads import PassFinding
-from auditmanager.precedents.vectors.intents import EMBEDDING_PROFILE, VIEW_FINDING, build_finding_view, input_sha256
+from auditmanager.precedents.vectors.intents import EMBEDDING_PROFILE, MODEL_REVISION, VIEW_FINDING, build_finding_view, input_sha256
 
 __all__ = [
     "FAILURE_CRITIC_UNREADABLE", "FAILURE_PASS_ERROR", "RunRow", "StoredAdvice", "advice_at", "ensure_probes", "ensure_run_row", "latest_revision",
@@ -35,9 +35,17 @@ STATE_FAILED: Final[str] = "failed"
 FAILURE_PASS_ERROR: Final[str] = "pass_error"
 FAILURE_CRITIC_UNREADABLE: Final[str] = "critic_unreadable"
 
+#: A new probe takes the vector of a probe of the same run and view that is already encoded -- the one the flow stored for the critic's
+#: observation (`FORK-L3` stage B) -- and is otherwise queued for the encode pass.
 _INSERT_PROBE = text(
-    "INSERT INTO decision_memory_probe (run_id, input_id, text_sha256, view_kind, embedding_profile, input_sha256, finding_observation_id) "
-    "VALUES (:run_id, :input_id, :text_sha, :view, :profile, :input_sha, :observation) "
+    "INSERT INTO decision_memory_probe (run_id, input_id, text_sha256, view_kind, embedding_profile, input_sha256, finding_observation_id, "
+    "state, model_revision, embedding_sha256, embedding) "
+    "SELECT :run_id, :input_id, :text_sha, :view, :profile, :input_sha, :observation, "
+    "CASE WHEN known.embedding IS NULL THEN 'pending' ELSE 'done' END, known.model_revision, known.embedding_sha256, known.embedding "
+    "FROM (SELECT 1) AS one LEFT JOIN LATERAL ("
+    "SELECT model_revision, embedding_sha256, embedding FROM decision_memory_probe "
+    "WHERE run_id = :run_id AND state = 'done' AND view_kind = :view AND embedding_profile = :profile "
+    "AND input_sha256 = :input_sha AND model_revision = :model ORDER BY input_id COLLATE \"C\" LIMIT 1) AS known ON true "
     "ON CONFLICT ON CONSTRAINT pk_decision_memory_probe DO NOTHING"
 )
 _ENSURE_RUN = text("INSERT INTO decision_memory_precedent_run (run_id) VALUES (:run_id) ON CONFLICT (run_id) DO NOTHING")
@@ -98,7 +106,9 @@ class StoredAdvice:
 
 
 def ensure_probes(session: Session, run_id: str, findings: Sequence[PassFinding]) -> int:
-    """Queue ``finding_v1`` of every finding that has no probe yet: idempotent, and the only place a probe is made. Returns how many were added.
+    """Queue ``finding_v1`` of every finding that has no probe yet: idempotent, and the only place a finding's probe is made. Returns how many were added.
+
+    A finding whose view the flow already encoded for the critic (`FORK-L3` stage B) gets that vector at once and is not queued.
 
     A finding whose view cannot be built (its text is only whitespace) gets no probe: it has no vector, and its answer is «Недоступно»."""
     added = 0
@@ -109,7 +119,7 @@ def ensure_probes(session: Session, run_id: str, findings: Sequence[PassFinding]
             continue
         result = session.execute(_INSERT_PROBE, {
             "run_id": run_id, "input_id": finding.finding_uid, "text_sha": text_sha256(finding.finding_text), "view": VIEW_FINDING,
-            "profile": EMBEDDING_PROFILE, "input_sha": input_sha256(view), "observation": finding.finding_observation_id,
+            "profile": EMBEDDING_PROFILE, "input_sha": input_sha256(view), "observation": finding.finding_observation_id, "model": MODEL_REVISION,
         })
         added += int(result.rowcount or 0)
     return added

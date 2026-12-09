@@ -91,6 +91,8 @@ from auditmanager.precedents.stemming import StopWordMatcher, compile_stop_words
 from auditmanager.precedents.vectors.control import SET_VECTOR_PAUSED_COMMAND_TYPE, VectorControlService
 from auditmanager.precedents.vectors.embedder import EmbedderUnavailable, HttpEmbedder
 from auditmanager.precedents.vectors.encode_pass import VectorEncodePass
+# `FORK-L3` stage B: the flow encodes its critic request's observations before `candidate_context_request` prepares their examples.
+from auditmanager.precedents.vectors.query_vectors import encode_critic_queries
 from auditmanager.precedents.vectors.wait import CAUSE as VECTOR_WINDOW_CAUSE
 from auditmanager.precedents.vectors.wait import WindowWait, window_open, window_wait
 from auditmanager.precedents.vectors.window import DEFAULT_WINDOW, WindowSetting, wait_text

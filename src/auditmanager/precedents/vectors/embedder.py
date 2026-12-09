@@ -19,6 +19,7 @@ asked again one text at a time, and only a text that fails alone counts as an at
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -188,7 +189,7 @@ class HttpEmbedder:
             if exc.code >= 500 or exc.code in _TEXT_STATUSES:
                 raise _HttpFailure(exc.code, _detail(exc)) from None
             raise EmbedderUnavailable("request_refused", f"HTTP {exc.code} from {request.full_url}: {_detail(exc)}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:  # a dropped or cut answer is no answer
             raise EmbedderUnavailable("no_answer", f"{request.full_url}: {type(exc).__name__}: {exc}") from None
         try:
             return json.loads(raw.decode("utf-8"))

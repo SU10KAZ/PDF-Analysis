@@ -6,6 +6,7 @@ The service is a stand-in opener (no socket): each request is answered from the 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import json
 import struct
@@ -103,9 +104,14 @@ def test_a_service_that_answers_no_token_counts_is_refused_as_older() -> None:
     assert refused.value.reason == "token_counts_missing"
 
 
-def test_no_answer_is_the_service_unavailable_and_counts_against_no_text() -> None:
+@pytest.mark.parametrize("failure", [
+    urllib.error.URLError(ConnectionRefusedError(111, "refused")),
+    http.client.IncompleteRead(b"{\"vectors\": [", 4096),   # the service dropped the answer half-way: not an OSError
+    http.client.RemoteDisconnected("Remote end closed connection without response"),
+])
+def test_no_answer_is_the_service_unavailable_and_counts_against_no_text(failure: Exception) -> None:
     def down(request: urllib.request.Request, timeout: float) -> Any:
-        raise urllib.error.URLError(ConnectionRefusedError(111, "refused"))
+        raise failure
 
     with pytest.raises(EmbedderUnavailable) as refused:
         HttpEmbedder("http://e", opener=down).encode(["a"])

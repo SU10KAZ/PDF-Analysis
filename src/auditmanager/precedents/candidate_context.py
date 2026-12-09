@@ -1,7 +1,10 @@
 """Bounded human examples for a NEW V2 critic request, before its effect intent.
 
-Reuses the existing finding_v1 view and checked case vectors. No encoder, lexical
-fallback, Finding of the current run, or persisted prompt cache is needed. Every
+Reuses the existing finding_v1 view and checked vectors. The query vector of an
+observation is a case's with the same view ("warm") or, `FORK-L3` stage B, the run's
+probe of that view, which the flow encoded just before
+(``precedents.vectors.query_vectors``); this module never encodes, and there is no
+lexical fallback, Finding of the current run, or persisted prompt cache. Every
 preparation reads the current case status/content/vote/comments. The caller retains
 the transaction locks through intent registration and commits before any network I/O.
 """
@@ -60,6 +63,13 @@ _WARM_VECTOR = text("""
     """ + _VECTOR_CASES + """
       AND e.case_id = :case_id AND e.input_sha256 = :input_sha256
       AND e.revision = :revision AND e.embedding_sha256 = :embedding_sha256
+""")
+#: `FORK-L3` stage B: the vector the flow stored for an observation of this run (or the pass for a finding), by its view's digest.
+_RUN_PROBE_VECTOR = text("""
+    SELECT embedding::text FROM decision_memory_probe
+    WHERE run_id = :run_id AND state = 'done' AND view_kind = :view AND embedding_profile = :profile
+      AND model_revision = :model_revision AND input_sha256 = :input_sha256
+    ORDER BY input_id COLLATE "C" LIMIT 1
 """)
 _CURRENT_CASE = text("""
     SELECT e.case_id, e.revision, e.input_sha256, e.embedding_sha256,
@@ -170,12 +180,15 @@ def _case_payload(session: Session, row: Mapping[str, Any]) -> tuple[dict[str, A
     return words, binding
 
 
-def candidate_context_request(session: Session, *, run_id: str, request: ModelRequest) -> ModelRequest:
-    """Materialize fresh, scoped warm-vector examples before the caller registers its intent.
+def candidate_context_request(session: Session, *, run_id: str, request: ModelRequest,
+                              query_failures: Mapping[str, str] | None = None) -> ModelRequest:
+    """Materialize fresh, scoped examples before the caller registers its intent.
 
     Re-preparing an unsent request replaces its previous reference block. Old policies
-    return byte-identically. A cold query is explicitly unavailable and never encodes
-    synchronously. Active retained memory can outlive deletion of its source project.
+    return byte-identically. A query with neither a warm case nor a run probe is explicitly
+    unavailable and is never encoded here; ``query_failures`` (``{input_id: reason}``, from
+    ``encode_critic_queries``) says why, as the input's ``query_vector_reason``. Active
+    retained memory can outlive deletion of its source project.
     """
     if request.idempotency_scope is None or not request.idempotency_scope.startswith(f"{run_id}:{FLOW_VERSION}:critic:"):
         return request
@@ -207,8 +220,18 @@ def candidate_context_request(session: Session, *, run_id: str, request: ModelRe
         "status": "unavailable", "reason": unavailable or "query_vector_unavailable", "cases": []} for item in items]
     params = {"run_id": run_id, "section": section, "data_class": class_, "view": VIEW_FINDING,
         "profile": EMBEDDING_PROFILE, "model_revision": MODEL_REVISION}
-    selected: list[tuple[dict[str, Any], Mapping[str, Any], list[Mapping[str, Any]]]] = []
+    selected: list[tuple[dict[str, Any], Mapping[str, Any] | None, list[Mapping[str, Any]]]] = []
     locks: dict[str, str] = {}
+    failures = dict(query_failures or {})
+
+    def query_vector(item: Mapping[str, Any], warm: Mapping[str, Any] | None) -> str | None:
+        """The warm case's vector while it is still current, else the run's probe of the same view."""
+        if warm is not None:
+            vector = session.execute(_WARM_VECTOR, {**params, **dict(warm)}).scalar_one_or_none()
+            if vector is not None:
+                return vector
+        return session.execute(_RUN_PROBE_VECTOR, {**params, "input_sha256": item["query_input_sha256"]}).scalar_one_or_none()
+
     if unavailable is None:
         floor = read_thresholds(session).similar
         for item in inputs:
@@ -216,14 +239,16 @@ def candidate_context_request(session: Session, *, run_id: str, request: ModelRe
                 item["reason"] = "canonical_query_unavailable"
                 continue
             warm = session.execute(_WARM, {**params, "input_sha256": item["query_input_sha256"]}).mappings().first()
-            if warm is None or not _compatible_content(warm):
-                continue
-            vector = session.execute(_WARM_VECTOR, {**params, **dict(warm)}).scalar_one_or_none()
+            if warm is not None and not _compatible_content(warm):
+                warm = None
+            vector = query_vector(item, warm)
             if vector is None:
+                if item["input_id"] in failures:
+                    item["query_vector_reason"] = failures[item["input_id"]]
                 continue
             neighbours = list(session.execute(_SCAN, {**params, "vector": vector, "floor": floor,
                 "limit": MAX_CASES_PER_INPUT}).mappings())
-            for row in [warm, *neighbours]:
+            for row in [*([] if warm is None else [warm]), *neighbours]:
                 locks[row["case_id"]] = row["origin_observation_id"]  # None for an imported case (`FORK-L9B`): it has no comments' lock
             selected.append((item, warm, neighbours))
     # Match capture's lock order: comment/decision serialization, then case status.
@@ -249,7 +274,7 @@ def candidate_context_request(session: Session, *, run_id: str, request: ModelRe
         "scope": scope, "inputs": inputs, "cases": [],
         "max_characters": MAX_CHARACTERS, "max_cases_per_input": MAX_CASES_PER_INPUT}
     for item, warm, neighbours in selected:
-        vector = session.execute(_WARM_VECTOR, {**params, **dict(warm)}).scalar_one_or_none()
+        vector = query_vector(item, warm)
         if vector is None:  # withdrawn/forgotten/revised while waiting for the locks
             continue
         item.update(status="available", reason="no_matching_cases")

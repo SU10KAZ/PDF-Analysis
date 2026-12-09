@@ -51,9 +51,11 @@ _FINDINGS = text(
     """
 )
 _FINDING_HEAD = text("SELECT allocated_by_run_id, version_uid FROM finding WHERE finding_uid = :finding_uid")
+#: The probes of the run's **findings**: a probe the flow stored for a critic observation before publication (`FORK-L3` stage B,
+#: ``vectors.query_vectors``) has no ``finding_observation_id`` and is not a finding's.
 _PROBES = text(
     "SELECT input_id, state, input_sha256, text_sha256, poison_reason FROM decision_memory_probe "
-    "WHERE run_id = :run_id AND view_kind = :view AND embedding_profile = :profile"
+    "WHERE run_id = :run_id AND view_kind = :view AND embedding_profile = :profile AND finding_observation_id IS NOT NULL"
 )
 _SCAN = text(
     """
@@ -62,6 +64,7 @@ _SCAN = text(
       JOIN decision_memory_embedding e ON e.embedding_profile = p.embedding_profile AND e.view_kind = p.view_kind
       JOIN decision_memory_case_current c ON c.case_id = e.case_id
      WHERE p.run_id = :run_id AND p.state = 'done' AND p.view_kind = :view AND p.embedding_profile = :profile
+       AND p.finding_observation_id IS NOT NULL
        AND c.section_code = :section AND c.data_class = :data_class AND c.status = 'active'
        AND c.current_decided_at >= :window_start
        AND NOT EXISTS (SELECT 1 FROM decision_memory_content newer WHERE newer.case_id = e.case_id AND newer.revision > e.revision)

@@ -3,8 +3,9 @@
 For each run that finished with findings the pass does four things, in one transaction and under the lock of the run's own pass row, so two workers never
 compute one run twice:
 
-1. **Probes.** The text of each finding, as the view ``finding_v1``, is queued for the night encoder under the key ``(run_id, finding_uid, text_sha256)``
-   (``decision_memory_probe``): the window of the vectors (`EMBED-01`) encodes pending probes with the intents of the cases, in the same rounds.
+1. **Probes.** The text of each finding, as the view ``finding_v1``, is queued under the key ``(run_id, finding_uid, text_sha256)``
+   (``decision_memory_probe``): the encode pass (``VectorEncodePass``, `FORK-L3`) encodes pending probes with the intents of the cases, in the same
+   rounds. A finding whose view the flow already encoded for its critic (stage B) takes that vector at once and is not queued.
 2. **Waiting.** A finding whose probe has no vector yet has **no answer**: «Недоступно», never a search by words. While any probe is pending the pass
    row says ``pending``; a probe the encoder refused for its length is ``poisoned`` and the finding stays without an answer for good.
 3. **The rules.** For each finding with a vector, an exact scan of the active cases of its section (`reads.neighbours`) and the core's ``evaluate``, with
