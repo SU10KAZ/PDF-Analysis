@@ -40,6 +40,7 @@ from auditmanager.precedents.run_pass.reads import PassFinding, RunFacts, Versio
 from auditmanager.precedents.settings import SectionLabelSwitch, section_is_on, thresholds_for
 from auditmanager.precedents.similarity import Thresholds
 from auditmanager.precedents.stemming import StopWordMatcher
+from auditmanager.precedents.votes import WINDOW_MONTHS, months_before
 
 __all__ = [
     "Evaluation", "LabelView", "WIRE_HINT_CODES", "apply_section_switch", "evaluate_run", "row_of", "view_from_advice", "view_from_stored",
@@ -165,7 +166,8 @@ def evaluate_run(
         scanned = {uid: [] for uid, probe in reads.probe_rows(session, run.run_id).items() if probe.state == "done" and uid in wanted}
     else:
         scanned = reads.neighbours(
-            session, run_id=run.run_id, section=place.section, data_class_=data_class, floor=thresholds.similar, only=None if only is None else list(only))
+            session, run_id=run.run_id, section=place.section, data_class_=data_class, floor=thresholds.similar,
+            window_start=months_before(now, WINDOW_MONTHS), only=None if only is None else list(only))
     cases = reads.load_cases(session, {case_id for rows in scanned.values() for case_id, _ in rows})
     results: dict[str, Evaluation] = {}
     for uid, neighbour_rows in scanned.items():

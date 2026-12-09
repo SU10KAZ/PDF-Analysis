@@ -61,10 +61,10 @@ _SCAN = text(
       FROM decision_memory_probe p
       JOIN decision_memory_embedding e ON e.embedding_profile = p.embedding_profile AND e.view_kind = p.view_kind
       JOIN decision_memory_case_current c ON c.case_id = e.case_id
-      JOIN (SELECT case_id, max(revision) AS revision FROM decision_memory_content GROUP BY case_id) latest
-        ON latest.case_id = e.case_id AND latest.revision = e.revision
      WHERE p.run_id = :run_id AND p.state = 'done' AND p.view_kind = :view AND p.embedding_profile = :profile
        AND c.section_code = :section AND c.data_class = :data_class AND c.status = 'active'
+       AND c.current_decided_at >= :window_start
+       AND NOT EXISTS (SELECT 1 FROM decision_memory_content newer WHERE newer.case_id = e.case_id AND newer.revision > e.revision)
        AND (CAST(:only AS text[]) IS NULL OR p.input_id = ANY(CAST(:only AS text[])))
        AND 1 - (e.embedding <=> p.embedding) >= :floor
     """
@@ -217,16 +217,24 @@ def probe_rows(session: Session, run_id: str) -> dict[str, ProbeRow]:
 
 
 def neighbours(
-    session: Session, *, run_id: str, section: str, data_class_: str, floor: float, only: Sequence[str] | None = None,
+    session: Session, *, run_id: str, section: str, data_class_: str, floor: float, window_start: datetime,
+    only: Sequence[str] | None = None,
 ) -> dict[str, list[tuple[str, float]]]:
     """``{finding_uid: [(case_id, cosine), ...]}`` for the findings of the run that have a vector: every active case of ``section`` and ``data_class_``
-    with a cosine at or above ``floor``. A finding with a vector and no neighbour is a key with an empty list (it was scanned)."""
+    with a cosine at or above ``floor`` whose latest decision is at or after ``window_start``. A finding with a vector and no neighbour is a key with an
+    empty list (it was scanned).
+
+    `FORK-L8`: a case whose latest decision is before the window can have no vote inside it, so the scan leaves it in the database; what it returns
+    is a superset of the voters, and :func:`~auditmanager.precedents.votes.select_votes` still applies the window to the vote as of the moment.
+    The vector of the case's latest content is the one with no newer revision (its foreign key holds the content row): read so, the planner
+    scans the vectors once and keeps the run's probes in memory; the former ``max(revision)`` join was estimated at 50 rows instead of
+    240 000 and re-read every vector from a temporary file once per probe (24.6 s against 9.7 s on the synthetic corpus)."""
     found: dict[str, list[tuple[str, float]]] = {
         uid: [] for uid, probe in probe_rows(session, run_id).items() if probe.state == "done" and (only is None or uid in only)
     }
     rows = session.execute(_SCAN, {
         "run_id": run_id, "view": VIEW_FINDING, "profile": EMBEDDING_PROFILE, "section": section, "data_class": data_class_,
-        "floor": floor, "only": None if only is None else list(only),
+        "floor": floor, "window_start": window_start, "only": None if only is None else list(only),
     }).all()
     for uid, case_id, cosine in rows:
         found.setdefault(str(uid), []).append((str(case_id), max(-1.0, min(1.0, float(cosine)))))

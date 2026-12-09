@@ -38,7 +38,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-HEAD = "0074_legacy_redecisions"
+HEAD = "0075_precedent_halfvec"
 
 #: Every base table of the schema at ``HEAD`` (``relkind`` ``r``, schema ``public``).
 TABLES = frozenset((
@@ -614,6 +614,7 @@ SEQUENCES = {
 #: `0074_legacy_redecisions` (`FORK-L9D`) adds two tables. The legacy key: two checks, the foreign key to the case, the primary key and the
 #: unique case. The provenance of an appended decision: five checks, two foreign keys and the primary key. c 1621, f 422, p 173, t 9, u 145
 #: (measured on a throwaway database at ``0074``, 2026-11-30).
+#: `0075_precedent_halfvec` (`FORK-L8`) redefines the two unit-norm checks under their own names and adds none: unchanged.
 CONSTRAINT_COUNTS = {"c": 1621, "f": 422, "p": 173, "t": 9, "u": 145}
 
 #: Indexes in schema ``public`` at ``HEAD`` (primary-key and unique indexes included): 386 at 0041,
@@ -644,7 +645,9 @@ CONSTRAINT_COUNTS = {"c": 1621, "f": 422, "p": 173, "t": 9, "u": 145}
 #: ``test_schema_coverage.py`` on a throwaway database at ``0072``, 2026-11-27). `0073_ird_section` adds none.
 #: `0074_legacy_redecisions` adds five (the key table's primary key and unique case; the appended decision's primary key, case lookup and batch
 #: lookup): 552 (measured on a throwaway database at ``0074``, 2026-11-30).
-INDEX_COUNT = 552
+#: `0075_precedent_halfvec` (`FORK-L8`) adds three (the case's section and data class, the latest status event and the latest decision of a
+#: case): 555.
+INDEX_COUNT = 555
 
 #: Trigger functions that make a table immutable or append-only (the claim a restore must keep).
 GUARD_FUNCTIONS = frozenset((

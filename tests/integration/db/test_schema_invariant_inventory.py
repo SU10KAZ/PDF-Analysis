@@ -477,11 +477,15 @@ from sqlalchemy import Engine, text
 #: 1956 -> 1965, relations 186 -> 188, constraints 2357 -> 2370 (seven checks, three foreign keys, two primary keys, one unique), indexes
 #: 547 -> 552, triggers 306 -> 309 (the key's immutability, and the forget guard and the guard on INSERT of the appended decision's
 #: provenance). Functions, views, extensions, sequences, policies and the state topology are byte-identical to the ``0073`` seal.
+#: Resealed 2026-12-09 for ``0075_precedent_halfvec`` (`FORK-L8`), from this module's own inventory of a throwaway PostgreSQL 17 migrated fresh
+#: to ``0075``. Counts stay but for indexes 552 -> 555 (the case's section and data class, the latest status event and the latest decision of a
+#: case); the columns digest moves because the two precedent embeddings become ``halfvec(1024)`` with plain storage, the constraints digest
+#: because their unit-norm checks are redefined under their own names over ``l2_norm``. Every other family is byte-identical to the ``0074`` seal.
 EXPECTED_INVENTORY: dict[str, tuple[int, str]] = {
-    "columns": (1965, "7e574190fb21d6cbca0c7bd08e236becefc05321f76223f65d28e23c6b1fc75b"),
+    "columns": (1965, "ba237f564ee5ca5f59feefed2ee9c2e8fd7514849728ee9da3da195b54fcefd0"),
     "relations": (188, "f92e3fc0a8d1ea4ea76460dd0ae3e067eef72cab1bc5f04a4c6e2aeb6ee3a01b"),
-    "constraints": (2370, "f4f396deccec436ad9baa7bd9fcb832bff5d6bc6090ed5ac3f156148960a8132"),
-    "indexes": (552, "786f1be389cbd1915f23d38007723805d94317f333d49fbf3211f1b0d1b00382"),
+    "constraints": (2370, "26928e938e666cb62d1662e4f1d45d75e8db7955f424dd32abc82dafa8936601"),
+    "indexes": (555, "9534a7ee0adab2ca2f912803e6150a6c02930de9a160364152a9f6499163a443"),
     "triggers": (309, "8b9357d9cc624151420319374d86a0ebb93318eb4e45289d1f993bcfb6453abb"),
     "functions": (87, "9a7a27586ae104fd04a562f06fbf0489f0be838a7065c2a35f76a6a4ccb387eb"),
     "views": (7, "5e78d3a1fd6d83febea265c402139aefd89d63afd83c1f38acd71979822d1ef8"),

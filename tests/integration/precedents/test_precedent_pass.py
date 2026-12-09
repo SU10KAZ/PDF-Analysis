@@ -46,7 +46,9 @@ from auditmanager.precedents.public import (
     VectorWindowPass,
     shown_at_decision,
 )
+from auditmanager.precedents.run_pass import reads
 from auditmanager.precedents.vectors import repository as store
+from auditmanager.precedents.votes import WINDOW_MONTHS, months_before
 from auditmanager.precedents.vectors.intents import EMBEDDING_PROFILE, MODEL_REVISION, EncodedVector, build_finding_view, input_sha256
 from auditmanager.shared.errors import DomainError, ErrorCode
 from auditmanager.shared.identity import (
@@ -667,6 +669,34 @@ def test_a_run_whose_version_has_no_section_is_answered_with_no_neighbours(stand
     assert stand.label_of(run)["label"] == "none" and stand.label_of(run)["votes"]["total"] == 0, "a finding of no section has no corpus"
 
 
+def test_the_scan_leaves_a_case_last_decided_before_the_window_in_the_database(stand: Stand, session: Session) -> None:
+    """`FORK-L8`: the 24-month window is applied in the scan, on the case's latest decision; a case decided again inside it is still found.
+    A vector of a content revision that is no longer the latest is not compared."""
+    run = seed_run(session, ["Находка с давним прецедентом"])
+    recent = seed_case(session, verdict="rejected", vector=unit(0.9), days_ago=30)
+    old = seed_case(session, verdict="rejected", vector=unit(0.9), days_ago=800)
+    again = seed_case(session, verdict="rejected", vector=unit(0.9), days_ago=800)
+    session.execute(text(
+        "INSERT INTO decision_memory_decision (memory_decision_id, case_id, source_decision_id, event_type, verdict, origin_kind, decided_at) "
+        "VALUES (:m, :c, :s, 'accept', 'accepted', 'direct', :at)"),
+        {"m": DecisionMemoryDecisionId.new().value, "c": again, "s": DecisionId.new().value, "at": datetime.now(UTC) - timedelta(days=10)})
+    revised = seed_case(session, verdict="rejected", vector=unit(0.9), days_ago=30)  # its content has moved on; its only vector is of revision 1
+    session.execute(text(
+        "INSERT INTO decision_memory_content (case_id, revision, finding_text, recommendation_text, stage_id, analysis_profile_id, "
+        "prompt_bundle_id, provider_mode) VALUES (:c, 2, 'Исправленный текст', 'Привести в соответствие.', 'text_analysis', :ap, :pb, 'recorded')"),
+        {"c": revised, "ap": AnalysisProfileId.new().value, "pb": PromptBundleId.new().value})
+    stand.pass_.compute_run(run.run_id)
+    give_vectors(session, run, {0: axis(0)})
+    now = datetime.now(UTC)
+
+    def scan(window_start: datetime) -> set[str]:
+        found = reads.neighbours(session, run_id=run.run_id, section=SECTION, data_class_="test", floor=0.5, window_start=window_start)
+        return {case_id for case_id, _ in found[run.findings[0]]}
+
+    assert scan(months_before(now, WINDOW_MONTHS)) == {recent, again}, "the case last decided 800 days ago is not returned"
+    assert scan(now - timedelta(days=1000)) == {recent, old, again}, "the window alone left it out"
+
+
 # -- the window encodes the probes ------------------------------------------------------------------------------------------------------------
 
 
@@ -705,7 +735,7 @@ def test_the_night_window_encodes_the_probes_with_the_intents_and_its_after_impo
     w.host_answers(exchange_dir)
     vector_pass.run(w.INSIDE)
     with journalled_sessions() as check:
-        probes = check.execute(text("SELECT state, vector_dims(embedding), vector_norm(embedding) FROM decision_memory_probe WHERE run_id = :r"), {"r": run.run_id}).all()
+        probes = check.execute(text("SELECT state, vector_dims(embedding), l2_norm(embedding) FROM decision_memory_probe WHERE run_id = :r"), {"r": run.run_id}).all()
         state = check.execute(text("SELECT state, revision FROM decision_memory_precedent_run WHERE run_id = :r"), {"r": run.run_id}).one()
         advice = check.execute(text("SELECT count(*) FROM decision_memory_precedent_advice WHERE run_id = :r"), {"r": run.run_id}).scalar_one()
     assert [(row[0], row[1]) for row in probes] == [("done", 1024), ("done", 1024)] and all(abs(float(row[2]) - 1.0) <= 0.0001 for row in probes)

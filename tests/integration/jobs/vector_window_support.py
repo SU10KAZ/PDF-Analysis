@@ -101,7 +101,7 @@ def intents_of(sessions: sessionmaker[Session], case_ids: Sequence[str]) -> dict
 def embeddings_of(sessions: sessionmaker[Session], case_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
     with sessions() as session:
         rows = session.execute(text(
-            "SELECT case_id, input_sha256, embedding_sha256, model_revision, vector_dims(embedding), vector_norm(embedding) "
+            "SELECT case_id, input_sha256, embedding_sha256, model_revision, vector_dims(embedding), l2_norm(embedding) "
             "FROM decision_memory_embedding WHERE case_id = ANY(:ids)"), {"ids": list(case_ids)}).all()
     return {str(r[0]): {"digest": r[1], "vector_digest": r[2], "model": r[3], "dims": r[4], "norm": float(r[5])} for r in rows}
 

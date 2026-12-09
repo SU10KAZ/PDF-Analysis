@@ -50,9 +50,9 @@ _WARM = text("""
 """)
 _SCAN = text("""
     SELECT e.case_id, k.origin_observation_id,
-           1 - (e.embedding <=> CAST(:vector AS vector)) AS cosine
+           1 - (e.embedding <=> CAST(:vector AS halfvec(1024))) AS cosine
     """ + _VECTOR_CASES + """
-      AND 1 - (e.embedding <=> CAST(:vector AS vector)) >= :floor
+      AND 1 - (e.embedding <=> CAST(:vector AS halfvec(1024))) >= :floor
     ORDER BY cosine DESC, e.case_id COLLATE "C" LIMIT :limit
 """)
 _WARM_VECTOR = text("""

@@ -2503,6 +2503,6 @@
     "api_codes": 27,
     "stored_vocabulary": 25
   },
-  "migration_head": "0074_legacy_redecisions",
+  "migration_head": "0075_precedent_halfvec",
   "contract_version": "1.62.0"
 }

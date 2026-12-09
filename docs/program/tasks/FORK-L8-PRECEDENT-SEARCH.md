@@ -63,3 +63,49 @@ The downgrade migration returns the columns to `vector(1024)`. Approximate searc
   `decision_memory_status_event (case_id, created_at)`.
 - On this server the night encoder was never installed, so the tables are most likely empty: the migration's rewrite costs nothing
   now. Not verified (no database access from the agent).
+
+## Result (2026-12-09)
+
+What changed:
+- `0075_precedent_halfvec`: both embedding columns `halfvec(1024)`, `SET STORAGE PLAIN`, the unit-norm CHECK `abs(l2_norm(embedding) - 1) <= 5e-4`
+  under the same names; both tables `toast_tuple_target = 8160`; three indexes: `decision_memory_case (section_code, data_class)`, the
+  latest status event and the latest decision of a case in the order of `decision_memory_case_current`. Downgrade: `vector(1024)` with every
+  vector renormalised, the 1e-4 CHECK, default storage and TOAST target, indexes dropped.
+- **Found while measuring, beyond the design above:** a plain 2 KB vector still leaves the row over PostgreSQL's 2 KB TOAST threshold, so
+  the toaster moved the row's *other* values out of line: on the synthetic corpus every row had `case_id`, both digests and `model_revision`
+  in TOAST (90 MB), and the scan's join on `case_id` read TOAST for each case. `toast_tuple_target = 8160` keeps the ~2.2 KB row whole (TOAST
+  8 KB, the table 671 MB instead of 803 MB).
+- `run_pass/reads.py` `_SCAN`: `c.current_decided_at >= :window_start` (`months_before(now, 24)`, passed from `evaluation.evaluate_run`), and
+  the latest content revision as `NOT EXISTS (a newer revision)` instead of the `max(revision)` join. The join was estimated at 50 rows
+  instead of 240 000, so the planner put the probes outside and re-read all 240 000 vectors from a temporary file once per probe (temp read
+  9.2 M blocks). Rewritten, the vectors are scanned once and the probes kept in memory. The two forms return the same pairs (checked by
+  `EXCEPT` on the corpus; the embedding's foreign key holds the content row of its revision).
+- Casts `CAST(:vector AS halfvec(1024))` in `vectors/repository.py` and `candidate_context.py` (the implicit `vector → halfvec` cast
+  already made them work; explicit, the comparison does not depend on operator resolution). `candidate_context.py` keeps no window.
+- `EXCLUDED_OUTSIDE_WINDOW` and the other exclusion counters are read only by tests; hints and the card take the votes. The scan's
+  superset therefore changes no answer.
+
+Measured on a throwaway PostgreSQL 17 / pgvector 0.8.6, 4 cores (cpuset 0-3), shared_buffers 1 GB, work_mem 32 MB; 240 000 active cases of
+one section, decisions spread over 700 days, random unit vectors; 150 done probes; floor 0.75:
+
+| Scan | Time | Temp read | Note |
+|---|---|---|---|
+| the old text + window | 24.6 s / 23.7 s | 9.2 M blocks | vectors materialised and re-read per probe |
+| `NOT EXISTS` (committed) | 10.0 s / 9.7 s | 0 | one parallel pass over the vectors; probes memoised |
+
+Of the 9.7 s, about 8 s are the 36 M cosine computations in the leader process (the distance sits above the `Gather`): the scan grows
+linearly with cases × findings. The migration on that corpus: down 7 s, up 5 s; after the round trip every vector's cosine to the original
+is 1 and the largest norm error 3.6e-5.
+
+Checks run (throwaway database):
+- `tests/integration/db/test_precedent_halfvec_migration.py` (new): a stored fp32 vector converted, plain, not toasted, the 5e-4 bound
+  refuses 1e-3, downgrade and upgrade again — passed.
+- `tests/integration/precedents`, `tests/unit/precedents`, `test_precedents_seal_migration.py`, `test_memory_forget_precedent_tables.py`,
+  `test_schema_invariant_inventory.py` (resealed: indexes 552 → 555; the column and constraint digests move), `test_schema_coverage.py` —
+  539 passed; 1 failed `test_advice.py::test_the_core_imports_no_other_bounded_context`, which fails the same without this change.
+- `tests/integration/recovery`, `test_migration_lifecycle.py`: passed except `test_product_purge::…event_type…` and
+  `test_synthetic_drill_compare::…two_clones…`, both failing the same without this change; S3- and `psql`-dependent tests cannot run on this
+  host (errors at setup).
+- Not run: ruff and mypy (not installed in the virtual environment).
+
+Not done here: deployment (needs the owner's «да» for the SHA; the migration runs in the deploy step); `EXPLAIN` on the server's real data.

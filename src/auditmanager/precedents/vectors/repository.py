@@ -116,7 +116,7 @@ _INTENTS_OF_DIGEST = text(
 )
 _INSERT_EMBEDDING = text(
     "INSERT INTO decision_memory_embedding (case_id, revision, view_kind, embedding_profile, model_revision, input_sha256, "
-    "embedding_sha256, embedding) VALUES (:case_id, :revision, :view, :profile, :model, :digest, :vector_digest, CAST(:vector AS vector)) "
+    "embedding_sha256, embedding) VALUES (:case_id, :revision, :view, :profile, :model, :digest, :vector_digest, CAST(:vector AS halfvec(1024))) "
     "ON CONFLICT ON CONSTRAINT pk_decision_memory_embedding DO NOTHING"
 )
 _DONE = text(
@@ -147,7 +147,7 @@ _BUMP_PROBES = text(
     "WHERE embedding_profile = :profile AND input_sha256 = :digest AND state = 'pending'"
 )
 _PROBES_DONE = text(
-    "UPDATE decision_memory_probe SET state = 'done', embedding = CAST(:vector AS vector), embedding_sha256 = :vector_digest, "
+    "UPDATE decision_memory_probe SET state = 'done', embedding = CAST(:vector AS halfvec(1024)), embedding_sha256 = :vector_digest, "
     "model_revision = :model, state_changed_at = clock_timestamp() "
     "WHERE embedding_profile = :profile AND input_sha256 = :digest AND state = 'pending'"
 )
