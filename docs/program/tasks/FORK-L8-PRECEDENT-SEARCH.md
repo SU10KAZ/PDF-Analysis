@@ -135,3 +135,10 @@ Not done here: deployment (needs the owner's «да» for the SHA; the migration
 - The release: the fix's commit is pushed (its own deploy is refused the same way, which moves the checkout to the fixed
   `copy-serve.sh`), then the owner runs `sudo bash .local/handoff/l9-release.sh run`: the site stops for the dump, the restore test runs,
   the copy is attested for the published SHA, `deploy-local.sh` deploys it, the site resumes.
+- **Released 2026-12-09.** `2106af669` pushed with the owner's «да»; its timer deploy was refused the same way, moving the checkout
+  to the fixed `copy-serve.sh`. The owner's `sudo bash .local/handoff/l9-release.sh run` then took copy `20261209T135138Z`, restored it,
+  attested it for `2106af669`, deployed and resumed: «Простой: 4 мин 45 с. Версия базы: была 0074_legacy_redecisions, стала
+  0075_precedent_halfvec. ГОТОВО: выпуск 2106af669693 развёрнут.» The script prints ГОТОВО only after `deploy-local.sh` returned 0, whose
+  remote block ends with `verify-deployed.sh` for the same tree. Read from here afterwards: `/srv/newauditmanager` HEAD `2106af669`;
+  `api`, `web`, `worker` recreated and healthy, `/healthz` 200; `migrate` exited 0. Not read from here: the column types and the plan on
+  the real data (no database access from the agent).
