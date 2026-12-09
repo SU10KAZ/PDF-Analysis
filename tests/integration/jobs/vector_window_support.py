@@ -1,34 +1,22 @@
-"""Rows and a pretend host for the night-window suites (`EMBED-01`): a case with its text, the control row put back, and the host's side of the exchange.
+"""Rows and a pretend encoder for the vector suites (`EMBED-01`, `FORK-L3`): a case with its text, the control row put back, and the resident encoder.
 
-Database only. Everything the pass does is done by the shipped ``VectorWindowPass``; what is written here is what the world gives it: cases of the
-decision memory, the host's heartbeat, and the container's answer -- the REAL answer of ``embed-texts`` (the norms package's own function, over a fake
-encoder), so what the pass imports is what the image would have produced and not a fixture the test wrote to agree with it.
+Database only. What is written here is what the world gives the shipped passes: cases of the decision memory and the encoder's vectors -- the vectors the
+norms package's encoder protocol gives over a fake model (``FakeEncoder``), held to the stand's bytes by the shipped ``vector_from_values``, so what a pass
+stores is what the service would have answered and not a fixture the test wrote to agree with it.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 from collections.abc import Sequence
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from auditmanager.norms.embedding import texts as norms_texts
 from auditmanager.norms.embedding import vectors as norms_vectors
 from auditmanager.shared.identity import DecisionMemoryCaseId, FindingObservationId
-
-#: A moment inside the default window (01:00-06:00 at Yekaterinburg, +05): 02:00 on 2026-11-11 local.
-INSIDE = datetime.fromisoformat("2026-11-11T02:00:00+05:00")
-#: A moment after it: 06:30 the same morning.
-AFTER = datetime.fromisoformat("2026-11-11T06:30:00+05:00")
-#: A moment well before the next night's window and after this one: noon.
-NOON = datetime.fromisoformat("2026-11-11T12:00:00+05:00")
-
 
 def reset_control(sessions: sessionmaker[Session]) -> None:
     """The control row as the migration seeds it: nothing paused, the window closed and not used by any night."""
@@ -106,7 +94,7 @@ def embeddings_of(sessions: sessionmaker[Session], case_ids: Sequence[str]) -> d
     return {str(r[0]): {"digest": r[1], "vector_digest": r[2], "model": r[3], "dims": r[4], "norm": float(r[5])} for r in rows}
 
 
-# -- the host's side of the exchange -----------------------------------------------------------------------------------------
+# -- the encoder ---------------------------------------------------------------------------------------------------------------
 
 
 class FakeEncoder:
@@ -125,28 +113,39 @@ class FakeEncoder:
         return out
 
 
-def heartbeat(directory: Path, at: datetime, *, age_seconds: int = 30) -> None:
-    (directory / "heartbeat").write_text(f"epoch={int(at.timestamp()) - age_seconds}\n", encoding="utf-8")
+# -- the resident encoder (`FORK-L3`) -------------------------------------------------------------------------------------------
 
 
-def request_of(directory: Path) -> dict[str, Any]:
-    return json.loads((directory / "request.json").read_text(encoding="utf-8"))
+class FakeEmbedder:
+    """The ``TextEmbedder`` protocol of ``precedents.vectors.embedder``, over :class:`FakeEncoder`: the vectors are the ones the night's
+    container would have made for the same texts, held to the same bytes by the shipped ``vector_from_values``.
 
+    ``over_limit`` are texts it counts past 512 tokens; ``failing`` texts it fails alone; ``unavailable`` (a reason) makes the service unusable."""
 
-def host_answers(directory: Path, *, exit_code: int = 0, over_limit: Sequence[str] = (), tamper: Any = None, stderr: str = "") -> None:
-    """The container ran over ``request.json`` and the host reports it. ``over_limit`` are ids the in-image entry sets aside; ``tamper`` may
-    change the response before it is written (to play an encoder that moved a frozen fact)."""
-    request = request_of(directory)
-    kept = [item for item in request["texts"] if item["id"] not in over_limit]
-    if exit_code == 0:
-        response = norms_texts.embed_texts(FakeEncoder(), {"format": request["format"], "texts": kept}) if kept else {
-            "format": norms_texts.RESPONSE_FORMAT, "embedding_profile": "bge-m3-dense-v1", "model_repository": "BAAI/bge-m3",
-            "model_revision": "5617a9f61b028005a4858fdac845db406aefb181", "dimensions": 1024, "dtype": "float32", "byte_order": "big", "vectors": []}
-        if tamper is not None:
-            tamper(response)
-        (directory / "response.json").write_text(json.dumps(response), encoding="utf-8")
-        (directory / "over_limit.json").write_text(json.dumps({
-            "format": "auditmanager-embed-over-limit/1", "limit": 512,
-            "entries": [{"id": identifier, "token_count": 700} for identifier in over_limit]}), encoding="utf-8")
-    (directory / "stderr.log").write_text(stderr, encoding="utf-8")
-    (directory / "result").write_text(f"exit_code={exit_code}\nfinished_epoch=1\n", encoding="utf-8")
+    def __init__(self, *, over_limit: Sequence[str] = (), failing: Sequence[str] = (), unavailable: str | None = None) -> None:
+        self.over_limit = set(over_limit)
+        self.failing = set(failing)
+        self.unavailable = unavailable
+        self.asked: list[list[str]] = []
+
+    def check_identity(self) -> None:
+        from auditmanager.precedents.vectors.embedder import EmbedderUnavailable
+
+        if self.unavailable is not None:
+            raise EmbedderUnavailable(self.unavailable, "the test's service is down")
+
+    def encode(self, texts: Sequence[str]) -> Any:
+        from auditmanager.precedents.vectors.embedder import Encoded
+        from auditmanager.precedents.vectors.intents import input_sha256, vector_from_values
+
+        self.asked.append(list(texts))
+        vectors, over, failed = {}, {}, {}
+        for value in texts:
+            digest = input_sha256(value)
+            if value in self.over_limit:
+                over[digest] = 700
+            elif value in self.failing:
+                failed[digest] = "HTTP 500: embed_failed"
+            else:
+                vectors[digest] = vector_from_values(digest, list(norms_vectors.unpack(FakeEncoder().encode([value])[0])))
+        return Encoded(vectors, over, failed)

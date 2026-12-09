@@ -37,8 +37,11 @@ from auditmanager.workers.service import HEARTBEAT_FILE, IDENTITY_FILE, JobWakeu
 AGENT_INSTALL_ALLOW_PRIVATE_ENV = "AUDITMANAGER_AGENT_INSTALL_ALLOW_PRIVATE"
 #: `ADR-0026` decision 15: the worker ends offline group work after this long; the `api` never reads it.
 GROUP_OFFLINE_WAIT_ENV = "AUDITMANAGER_GROUP_OFFLINE_WAIT_SECONDS"
-#: `EMBED-01`: the exchange directory of the vectors' night window, which the worker writes requests to and reads vectors from; the api never reads it.
+#: `EMBED-01`: the exchange directory of the vectors' retired night window (`FORK-L3`); neither service is given it any more.
 EMBED_DIR_ENV = "AUDITMANAGER_EMBED_DIR"
+#: `NORM-VECTOR-TEMP-01`, `FORK-L3`: the resident embedder's address -- the worker's norm lookup and its encode pass of the precedents' vectors ask it; the
+#: api embeds nothing.
+NORM_EMBED_URL_ENV = "AUDITMANAGER_NORM_EMBED_URL"
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = ROOT / "infra/deploy/compose.server.yml"
 
@@ -328,8 +331,9 @@ class TestTheComposeService:
         # picks the stage plan of every fresh stage run (`comparison/stage_v3/policy.py`); the worker
         # executes the consent and the policy frozen at the start and never reads them, as the
         # compose comment says. Each must stay off the worker, so a worker reading one is red too.
-        assert worker - {WORKER_STATE_DIR_ENV, WORKER_SLOTS_ENV, AGENT_INSTALL_ALLOW_PRIVATE_ENV, GROUP_OFFLINE_WAIT_ENV, EMBED_DIR_ENV} == api - {API_TOKEN_ENV} - ANALYSIS_PLAN_SWITCHES_ENV
-        assert EMBED_DIR_ENV in worker and EMBED_DIR_ENV not in api
+        assert worker - {WORKER_STATE_DIR_ENV, WORKER_SLOTS_ENV, AGENT_INSTALL_ALLOW_PRIVATE_ENV, GROUP_OFFLINE_WAIT_ENV, NORM_EMBED_URL_ENV} == api - {API_TOKEN_ENV} - ANALYSIS_PLAN_SWITCHES_ENV
+        assert EMBED_DIR_ENV not in worker and EMBED_DIR_ENV not in api
+        assert NORM_EMBED_URL_ENV in worker and NORM_EMBED_URL_ENV not in api
         assert ANALYSIS_PLAN_SWITCHES_ENV <= api and not (ANALYSIS_PLAN_SWITCHES_ENV & worker)
         assert WORKER_SLOTS_ENV in worker and WORKER_SLOTS_ENV not in api
         assert AGENT_INSTALL_ALLOW_PRIVATE_ENV in worker and AGENT_INSTALL_ALLOW_PRIVATE_ENV not in api
@@ -343,10 +347,8 @@ class TestTheComposeService:
     def test_the_worker_publishes_nothing_and_reads_the_provider_file(self) -> None:
         worker = self.blocks["worker"]
         assert "ports:" not in worker
-        # No bind mount and one named volume only: `EMBED-01`'s exchange of the vectors' night window (R-105 otherwise).
-        assert worker.count("volumes:") == 1
-        assert "- embed-exchange:/embed" in worker
-        assert ":/" not in worker.split("volumes:", 1)[1].split("embed-exchange:/embed", 1)[0]
+        # No bind mount and no named volume (R-105); `FORK-L3` retired the night window's exchange, its one mount.
+        assert "volumes:" not in worker
         assert "path: env/provider.env" in worker
 
     def test_the_identity_is_on_a_tmpfs_the_health_check_reads(self) -> None:

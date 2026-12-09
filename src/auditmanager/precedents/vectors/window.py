@@ -8,8 +8,11 @@ means :data:`DEFAULT_WINDOW`. A window may cross midnight (``22:00`` to ``03:00`
 of the day, and the setting never says which).
 
 **The states** are those of ``vector_control.window_state`` (contract 1.51.0, ``VectorWindowState``): ``closed``; ``draining`` (no new run is
-issued, the running ones finish); ``encoding`` (the encoder runs); ``skipped`` (the window did not take place, with a reason code). The
-transitions and who makes them are in :mod:`~auditmanager.precedents.vectors.window_pass`.
+issued, the running ones finish); ``encoding`` (the encoder runs); ``skipped`` (the window did not take place, with a reason code).
+
+**Retired** (`FORK-L3`): the precedents' vectors are made by the encode pass (:mod:`~auditmanager.precedents.vectors.encode_pass`) as the queue fills, and
+nothing opens the window any more; that pass closes one left ``draining`` or ``encoding``. The states and the setting stay readable here until the contract
+drops them (``VectorControl``'s window fields, the run wait cause ``vector_window``).
 """
 
 from __future__ import annotations

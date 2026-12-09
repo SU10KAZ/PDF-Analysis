@@ -48,6 +48,9 @@ class FakeEncoder:
             raise RuntimeError("model gone")
         return [struct.pack(f"<{server.DIMENSIONS}f", *_unit(len(t) / 10)) for t in texts]
 
+    def count_tokens(self, text: str) -> int:
+        return 2 + len(text) * 100   # two special tokens; "ccccc..." of six characters is over 512
+
 
 def _unpack(packed: bytes) -> list[float]:
     return list(struct.unpack(f"<{server.DIMENSIONS}f", packed))
@@ -94,6 +97,15 @@ def test_a_batch_is_one_call_in_order(running: tuple[str, FakeEncoder]) -> None:
     url, encoder = running
     status, answer = _post(url, json.dumps({"texts": ["a", "bb", "ccc"]}).encode())
     assert status == 200 and len(answer["vectors"]) == 3 and encoder.calls == [["a", "bb", "ccc"]]
+    assert answer["token_counts"] == [102, 202, 302]
+
+
+def test_a_text_over_the_token_limit_is_answered_with_its_own_count(running: tuple[str, FakeEncoder]) -> None:
+    """`FORK-L3`: the server still truncates (the norms client reads the vectors only), and says how long each text was, so the
+    precedents' encode pass can set a text over 512 tokens aside (`ADR-0029` decision 8)."""
+    url, _ = running
+    status, answer = _post(url, json.dumps({"texts": ["a", "cccccc"]}).encode())
+    assert status == 200 and len(answer["vectors"]) == 2 and answer["token_counts"] == [102, 602]
 
 
 def test_an_encoder_failure_is_a_500_never_a_vector() -> None:
@@ -114,3 +126,40 @@ def test_the_self_check_refuses_a_model_whose_similar_texts_are_not_nearer() -> 
 
     with pytest.raises(SystemExit, match="not nearer"):
         server.self_check(server.Service(Backwards(), _unpack))
+
+
+def test_the_precedents_client_reads_this_server_whole() -> None:
+    """`FORK-L3`: the precedents' client against this server (not a stand-in for either side): the identity ``main`` serves is accepted, the
+    vectors are the encoder's float32 values held to the stand's bytes, and a text over 512 tokens is set aside by the count this server gives."""
+    import hashlib
+
+    from auditmanager.norms.embedding.profile import EMBEDDING_PROFILE, MODEL_REPOSITORY, MODEL_REVISION
+    from auditmanager.precedents.vectors.embedder import HttpEmbedder
+    from auditmanager.precedents.vectors.intents import input_sha256
+
+    identity = {"model": f"{MODEL_REPOSITORY}@{MODEL_REVISION}", "profile": EMBEDDING_PROFILE, "dimensions": server.DIMENSIONS, "threads": 1}
+    encoder = FakeEncoder()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler(server.Service(encoder, _unpack), identity))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        embedder = HttpEmbedder(f"http://127.0.0.1:{httpd.server_address[1]}", batch=2)
+        embedder.check_identity()
+        encoded = embedder.encode(["a", "bb", "cccccc"])
+    finally:
+        httpd.shutdown()
+    assert encoder.calls == [["a", "bb"], ["cccccc"]], "batches of the client's size, each text once"
+    assert set(encoded.over_limit) == {input_sha256("cccccc")} and encoded.over_limit[input_sha256("cccccc")] == 602
+    expected = struct.unpack(f"<{server.DIMENSIONS}f", struct.pack(f"<{server.DIMENSIONS}f", *_unit(0.2)))
+    vector = encoded.vectors[input_sha256("bb")]
+    assert vector.values == expected, "the float32 values the encoder packed, exactly"
+    assert vector.embedding_sha256 == hashlib.sha256(struct.pack(f"!{server.DIMENSIONS}f", *expected)).hexdigest()
+    assert not encoded.failed
+
+
+def test_the_precedents_client_refuses_a_server_of_another_identity(running: tuple[str, FakeEncoder]) -> None:
+    from auditmanager.precedents.vectors.embedder import EmbedderUnavailable, HttpEmbedder
+
+    url, encoder = running   # identity {"model": "fake"}: what the int8 norm-embed would not pass either
+    with pytest.raises(EmbedderUnavailable):
+        HttpEmbedder(url).check_identity()
+    assert encoder.calls == []

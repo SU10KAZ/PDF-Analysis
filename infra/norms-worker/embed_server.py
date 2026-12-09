@@ -8,8 +8,10 @@ with**, so a query and the corpus windows are made by one model; the temporary i
 Protocol -- the one ``norm-embed`` serves, so the worker's client (``auditmanager.norms.semantic.embed_text``) is unchanged and
 only ``AUDITMANAGER_NORM_EMBED_URL`` moves:
 
-* ``POST /v1/embed`` ``{"texts": [str, ...]}`` (1 to ``MAX_TEXTS``) → ``{"vectors": [[1024 floats], ...]}``; a text longer
-  than 512 tokens is truncated there, as ``norm-embed`` truncates it;
+* ``POST /v1/embed`` ``{"texts": [str, ...]}`` (1 to ``MAX_TEXTS``) → ``{"vectors": [[1024 floats], ...], "token_counts": [int, ...]}``;
+  a text longer than 512 tokens is truncated there, as ``norm-embed`` truncates it, and its own count says so: the norms client reads
+  the vectors only, and the precedents' encode pass (`FORK-L3`) sets such a text aside instead of keeping the vector of its first 512
+  tokens (`ADR-0029` decision 8);
 * ``GET /healthz`` → ``{"status": "ok", "model": ..., "profile": ..., "dimensions": 1024}``.
 
 One inference at a time (a lock): the threads are the container's (``EMBED_THREADS``, the compose service's CPUs), and two
@@ -34,6 +36,8 @@ SELF_CHECK = ("катет углового сварного шва", "миним
 class Encoder(Protocol):
     def encode(self, texts: list[str]) -> list[bytes]: ...
 
+    def count_tokens(self, text: str) -> int: ...
+
 
 def _unpack(packed: bytes) -> list[float]:
     from auditmanager.norms.embedding import vectors
@@ -57,6 +61,10 @@ class Service:
         if any(len(row) != DIMENSIONS for row in rows):
             raise RuntimeError("a vector of the wrong dimension")
         return rows
+
+    def count_tokens(self, texts: list[str]) -> list[int]:
+        """Each text's length in the model's tokens, special tokens included and nothing cut (the encoder's own count)."""
+        return [int(self._encoder.count_tokens(text)) for text in texts]
 
 
 def self_check(service: Service) -> None:
@@ -105,7 +113,7 @@ def handler(service: Service, identity: dict[str, Any]) -> type[BaseHTTPRequestH
                 self._send(400, {"error": "texts_invalid"})
                 return
             try:
-                self._send(200, {"vectors": service.embed(texts)})
+                self._send(200, {"vectors": service.embed(texts), "token_counts": service.count_tokens(texts)})
             except Exception as error:  # noqa: BLE001 -- answered as a failure, never as a vector
                 self._send(500, {"error": "embed_failed", "detail": f"{type(error).__name__}: {error}"[:200]})
 

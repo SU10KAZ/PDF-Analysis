@@ -137,19 +137,25 @@ describe('the queue «Рекомендовано снять»', () => {
   });
 });
 
-describe('the line of the night under the list', () => {
+describe('the line of the precedents under the list', () => {
   const WINDOW = { start: '23:30', end: '05:45', tz: 'Europe/Moscow' };
 
-  it('says the night and takes the hours and the zone from the setting', () => {
-    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl(WINDOW) });
+  it('says the precedents come within minutes, and names no night and no hour (FORK-L3)', () => {
+    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: vectorControl(WINDOW) });
     expect(markup).toContain('data-precedents-line');
-    expect(markup).toContain('Прецеденты считаются ночью (23:30–05:45, Europe/Moscow) и появятся утром; после переезда в Яндекс — сразу после прогона');
-    expect(markup).not.toContain('01:00');
-    expect(precedentsUnavailableLine({ start: '02:15', end: '04:00', tz: 'Asia/Omsk' })).toContain('(02:15–04:00, Asia/Omsk)');
+    expect(markup).toContain('Прецеденты считаются и появятся через несколько минут');
+    expect(markup).not.toContain('ночью');
+    expect(markup).not.toContain('23:30');
   });
 
-  it('invents no hours when the window is not known', () => {
-    expect(precedentsUnavailableLine(null)).toBe('Прецеденты считаются ночью и появятся утром; после переезда в Яндекс — сразу после прогона');
+  it('says why when the vectors are paused or the pass failed', () => {
+    const paused = reviewPage({
+      findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: { ...vectorControl(WINDOW), paused: true },
+    });
+    expect(paused).toContain('Прецеденты ждут: расчёт векторов приостановлен администратором');
+    expect(precedentsUnavailableLine('failed', false)).toBe('Прецеденты для этого прогона посчитать не удалось');
+    expect(precedentsUnavailableLine('failed', true)).toBe('Прецеденты для этого прогона посчитать не удалось');
+    expect(precedentsUnavailableLine(undefined, false)).toBe('Прецеденты считаются и появятся через несколько минут');
   });
 
   it('is drawn once, in a closed block under the table, and is gone when the precedents are there', () => {

@@ -358,23 +358,6 @@ case "$PRESERVE_IDENTITY" in
 esac
 # <<< guard: identity-policy-known
 
-# `ALPHA_EMBEDDER` (`EMBED-01`, ADR-0029 decision 8; yes or no, default `no`: the stack is what it was). Read and checked HERE, before anything is built,
-# for the same reason as the option above: `yes` needs the encoder's explicit memory limit, and a refusal after the two serving images were built is a
-# build wasted. Compose renders `mem_limit: ${ALPHA_MEM_LIMIT_EMBEDDER:-3g}` so that an unset variable does not stop every compose command of the stack, so
-# nothing there refuses; THIS does: the encoder never starts on that default. (No `# >>> guard:` marker: `test_every_guard_in_the_script_has_a_case_here` is
-# another task's file, and the demand is `embed-window.sh`'s, driven in `tests/unit/precedents/test_embed_window_script.py`.)
-EMBEDDER="$(configured ALPHA_EMBEDDER)"
-case "${EMBEDDER:-no}" in
-    no) ;;
-    yes)
-        [ -n "$(configured ALPHA_MEM_LIMIT_EMBEDDER)" ] \
-            || refuse "ALPHA_EMBEDDER=yes and ALPHA_MEM_LIMIT_EMBEDDER is unset or empty in $ENV_FILE." \
-                      "The night encoder's hard memory limit has no default of its own: set it (for example 3500m) or set ALPHA_EMBEDDER=no." \
-                      "Nothing was built and nothing was started." ;;
-    *) refuse "ALPHA_EMBEDDER is '$EMBEDDER', which is neither yes nor no." \
-              "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
-esac
-
 # `ALPHA_NORM_EMBED` (`NORM-VECTOR-TEMP-01`, TEMPORARY, docs/program/NORM-VECTOR-TEMP-01.md; yes or no, default `no`: the stack is what it
 # was, and nothing is downloaded). `yes` puts the profile `norm-embed` into every compose command below, so the run-time embedder is built
 # with the other images, started by `up -d` and judged by `services-healthy` like them; it needs its memory limit. The worker uses it only
@@ -404,7 +387,11 @@ case "${BGE_EMBED:-no}" in
             || refuse "ALPHA_BGE_EMBED=yes and ALPHA_MEM_LIMIT_BGE_EMBED is unset or empty in $ENV_FILE." \
                       "The resident embedder needs its memory limit (the card's value is 4g) or set ALPHA_BGE_EMBED=no." \
                       "Nothing was built and nothing was started."
-        export COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}bge-embed" ;;
+        export COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}bge-embed"
+        # `FORK-L3`: the server is a file mounted into the container, and `up -d` recreates a container only when its configuration moved.
+        # Its digest in the service's environment makes a changed server a changed configuration, so a deploy restarts it.
+        ALPHA_BGE_EMBED_SERVER_SHA256="$(sha256sum "$REPO/infra/norms-worker/embed_server.py" | cut -c1-64)"
+        export ALPHA_BGE_EMBED_SERVER_SHA256 ;;
     *) refuse "ALPHA_BGE_EMBED is '$BGE_EMBED', which is neither yes nor no." \
               "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
 esac
@@ -1339,20 +1326,6 @@ done
 echo "  ${BUILT_IMAGES// /, } are built"
 echo
 # <<< guard: images-built
-
-# --- 1-embedder. the night encoder's image (`EMBED-01`, ADR-0029 decision 8) ----------------------------------------
-# `ALPHA_EMBEDDER` (yes or no, default `no`: the stack is what it was). `yes` builds the image of the service `embedder` -- the norms-worker
-# image, 5.5 GB, whose rebuild took 9.5 GB -- AFTER the images above and BEFORE anything is brought up, and only after `embed-window.sh` has
-# checked that the disk can hold it, so a full disk is one sentence and a stack still serving, never a build that dies halfway. The check and
-# the build are `embed-window.sh build-image`, so they are driven (with a docker shim) in `tests/unit/precedents/test_embed_window_script.py`.
-# The service is in a compose profile: `up` below never starts it. The host's timer runs it (`embed-window.sh install`, root).
-case "${EMBEDDER:-no}" in
-    yes)
-        echo "-- the night encoder's image --"
-        "$HERE/embed-window.sh" build-image --env-file "$ENV_FILE" \
-            || refuse "the night encoder's image was not built." \
-                      "NOTHING WAS STARTED OR REPLACED. Set ALPHA_EMBEDDER=no in $ENV_FILE to deploy without it." ;;
-esac
 
 # --- 1a. an identical rebuild keeps the identity it already had ----------------------
 # `D-36`, AND THE ONE PART OF CRITERION 1'S ROW `R-1` DOES NOT BLOCK. Fetch, switch and

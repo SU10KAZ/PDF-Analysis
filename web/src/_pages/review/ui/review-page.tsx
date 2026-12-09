@@ -161,7 +161,7 @@ export function ReviewPage({ projectUid, runId }: ReviewPageProps) {
   // The line above the list: only once the server has answered that the run has no precedents yet, and there are findings to be marked.
   const precedentsAbsent = precedentsAccess.read && runPrecedents.data !== undefined && !runPrecedents.data.available && admitted.findings.length > 0;
   const vectorControl = useVectorControl(precedentsAbsent);
-  // The hours come with the line, not after it: a line that is drawn and then rewritten flashes. A failed read draws it without hours.
+  // The pause comes with the line, not after it: a line that is drawn and then rewritten flashes. A failed read draws it as not paused.
   const findingUids = useMemo(
     () => admitted.findings.map((finding) => finding.finding_uid),
     [admitted.findings],
@@ -582,7 +582,7 @@ export function ReviewPage({ projectUid, runId }: ReviewPageProps) {
         {precedentsAbsent && !vectorControl.isPending ? (
           <details className={styles.fold} data-precedents-fold="">
             <summary>Прецеденты ещё не посчитаны</summary>
-            <PrecedentsLine window={vectorControl.data?.window ?? null} />
+            <PrecedentsLine passState={runPrecedents.data?.pass_state} vectorsPaused={vectorControl.data?.paused ?? false} />
           </details>
         ) : null}
         <ReviewCandidates projectUid={projectUid} runId={runId} published={admitted.findings} sheetOf={(page) => sheetOfPage(sheetLabels.data, page)} />

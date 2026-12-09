@@ -192,7 +192,7 @@ describe('the blocks of the page, in order', () => {
       expect(isOpen(detailsTag(markup, marker)), marker).toBe(false);
     }
     // The line of the precedents is still the one the plan words, once, inside its block.
-    expect(markup).toContain('Прецеденты считаются ночью (01:00–06:00, Asia/Yekaterinburg)');
+    expect(markup).toContain('Прецеденты считаются и появятся через несколько минут');
   });
 
   it('names the block of the candidates in the link of the summary, and that block is a closed «details»', () => {

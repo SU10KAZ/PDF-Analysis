@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The reads of the «Прецеденты» (`PREC-WEB`, contract 1.51.0): the labels of a run, the card of a finding, the night window, and the
+ * The reads of the «Прецеденты» (`PREC-WEB`, contract 1.51.0): the labels of a run, the card of a finding, the pause of the vectors, and the
  * administrator's settings.
  *
  * The three reads of the expert are `role:admin|expert`; the viewer is denied, so a screen passes `enabled: false` for him and NO request is
@@ -32,6 +32,12 @@ export function runPrecedentsQueryOptions(runId: string, enabled: boolean) {
     enabled,
     retry: false,
     staleTime: MINUTE_MS,
+    // `FORK-L3`: the vectors are made as their queue fills, so a run's precedents come within minutes; ask again each minute until they are
+    // there, unless the pass failed (then nothing comes by waiting).
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data !== undefined && !data.available && data.pass_state !== 'failed' ? MINUTE_MS : false;
+    },
   });
 }
 

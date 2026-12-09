@@ -17,7 +17,7 @@ Shown, each by the case that must come out the other way next to it:
   critic's window, or of a v2 run with no marker, is never in the queue, and a v2 finding the deterministic critic reviewed is;
 * the card: similar cases with their verdicts, the comment that is the reason of the refusals (P1), the document's history (P5), the possible norms, and
   what ``shown_at_decision`` records;
-* the window encodes the probes in the same round as the cases and its ``after_import`` hook runs the pass.
+* the encode pass (`FORK-L3`) encodes the probes with the cases in one round and its ``after_probes`` hook runs the pass.
 """
 
 from __future__ import annotations
@@ -39,11 +39,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from auditmanager.decision_memory.public import withdraw_case
 from auditmanager.precedents.public import (
-    Exchange,
     PrecedentPass,
     PrecedentService,
     PrecedentSettingService,
-    VectorWindowPass,
+    VectorEncodePass,
     shown_at_decision,
 )
 from auditmanager.precedents.run_pass import reads
@@ -711,35 +710,32 @@ def _load(name: str, filename: str) -> ModuleType:
     return module
 
 
-def test_the_night_window_encodes_the_probes_with_the_intents_and_its_after_import_hook_runs_the_pass(
-    tmp_path: Path, stand: Stand, session: Session, journalled_sessions: sessionmaker[Session],
+def test_the_encode_pass_encodes_the_probes_with_the_intents_and_its_after_probes_hook_runs_the_pass(
+    stand: Stand, session: Session, journalled_sessions: sessionmaker[Session],
 ) -> None:
     w = _load("embed01_vector_window_support", "vector_window_support.py")
     w.reset_control(journalled_sessions)
-    with journalled_sessions() as check:
-        assert store.running_work(check) == 0, "a suite left work running: the drain below would wait for it"
-    run = seed_run(session, ["Ночная находка про высоту помещения", "Ночная находка про ширину проёма"])
+    run = seed_run(session, ["Находка про высоту помещения", "Находка про ширину проёма"])
     stand.pass_.compute_run(run.run_id)
     assert stand.pass_.compute_run(run.run_id).status == "waiting_for_vectors"
-    exchange_dir = tmp_path / "ex"
-    exchange_dir.mkdir()
-    exchange = Exchange(exchange_dir)
-    vector_pass = VectorWindowPass(journalled_sessions, exchange, interval_seconds=0, after_import=stand.pass_.after_import)
-    w.heartbeat(exchange_dir, w.INSIDE)
-    vector_pass.run(w.INSIDE)
-    assert w.control(journalled_sessions)["state"] == "encoding", "a pending probe alone opens the window"
-    request = w.request_of(exchange_dir)
-    asked = {item["id"] for item in request["texts"]}
+    embedder = w.FakeEmbedder()
+    rounds: list[Callable[[], None]] = []
+    vector_pass = VectorEncodePass(
+        journalled_sessions, embedder, spawn=rounds.append, texts_per_round=500,
+        after_probes=stand.pass_.after_probes, refresh=stand.pass_.after_import)
+    vector_pass()
+    rounds.pop()()
+    asked = {input_sha256(value) for value in embedder.asked[0]}
     expected = {input_sha256(build_finding_view(category=CATEGORY, finding_text=words, recommendation_text="Привести в соответствие.")) for words in run.texts}
-    assert expected <= asked, "the probes of the findings are in the batch"
-    w.host_answers(exchange_dir)
-    vector_pass.run(w.INSIDE)
+    assert expected <= asked, "the probes of the findings are in the round"
+    vector_pass()   # the loop's next call: the hook
     with journalled_sessions() as check:
         probes = check.execute(text("SELECT state, vector_dims(embedding), l2_norm(embedding) FROM decision_memory_probe WHERE run_id = :r"), {"r": run.run_id}).all()
         state = check.execute(text("SELECT state, revision FROM decision_memory_precedent_run WHERE run_id = :r"), {"r": run.run_id}).one()
         advice = check.execute(text("SELECT count(*) FROM decision_memory_precedent_advice WHERE run_id = :r"), {"r": run.run_id}).scalar_one()
-    assert [(row[0], row[1]) for row in probes] == [("done", 1024), ("done", 1024)] and all(abs(float(row[2]) - 1.0) <= 0.0001 for row in probes)
+    assert [(row[0], row[1]) for row in probes] == [("done", 1024), ("done", 1024)] and all(abs(float(row[2]) - 1.0) <= 0.001 for row in probes)
     assert tuple(state) == ("done", 1) and advice == 2, "the hook ran the pass: both findings have their answer"
+    assert w.control(journalled_sessions)["state"] == "closed", "no window, no night"
     w.reset_control(journalled_sessions)
 
 

@@ -108,7 +108,7 @@ from auditmanager.ingest.comparison_batch.public import BATCH_HANDLER_FACTORIES,
 from auditmanager.ingest.comparison_pdf.public import ComparisonUploadService, ComparisonVersionOrderService
 from auditmanager.jobs.public import JobRepository
 from auditmanager.precedents.public import (
-    Exchange, PrecedentPass, PrecedentService, PrecedentSettingService, VectorControlService, VectorWindowPass,
+    HttpEmbedder, PrecedentPass, PrecedentService, PrecedentSettingService, VectorControlService, VectorEncodePass,
 )
 from auditmanager.bootstrap.settings import AppSettings, ConfigurationError
 from auditmanager.bootstrap.settings import load as load_settings
@@ -435,15 +435,17 @@ def build_worker_runtime(
     # that scans a host, installs the agent over SSH and replaces the install key. It rides the probe loop's
     # pass (`_passes`); every install runs in a thread of its own, so a slow host never holds a probe.
     install_runner = install_runner_for(sessions, ring=resolved.secrets_private_ring, environ=env)
-    # `EMBED-01`, `CRIT-CAPTURE-01` part C (ADR-0029 decision 8): the night encoder's window rides the same pass, when this process is set up for it
-    # (`AUDITMANAGER_EMBED_DIR` names the directory it shares with the host's timer). Without it nothing is added, and the stand never opens a window.
-    exchange = Exchange.from_environment(env)
+    # `EMBED-01`, `FORK-L3` (ADR-0029 decision 8): the precedents' vectors are encoded as the queue fills, by the resident `bge-embed` the norms' semantic
+    # lookup uses too (`AUDITMANAGER_NORM_EMBED_URL`). Without the address nothing is added, and the queue waits. The encoder checks the service's identity
+    # each round, so the temporary int8 `norm-embed` at that address is refused, loudly, and never makes a precedent vector.
+    embedder = HttpEmbedder.from_environment(env)
     # `CRIT-CAPTURE-01` part D (`PREC-PASS`, ADR-0029 decisions 4 to 6): the «Прецеденты» pass. It is OUTSIDE the vector branch on purpose: it queues the
     # probes (the text of each finding, for the encoder) and it is what makes a finished run wait for its vectors, so it must run in a process that has no
-    # exchange directory too -- the window that encodes them may live in another one. When the window has stored a round, it hands the pass its hook, and the
-    # pass computes what waited and, nightly, the fresh runs again.
+    # encoder too. When the encode pass has stored probes of findings, it runs `after_probes` (the runs that waited); when it has stored case vectors, at most
+    # hourly, `after_import` (those runs and the fresh ones again).
     precedent_pass = PrecedentPass(sessions, read_extended_review=_extended_review_reader(sessions, store))
-    vector_passes = () if exchange is None else (VectorWindowPass(sessions, exchange, after_import=precedent_pass.after_import),)
+    vector_passes = () if embedder is None else (
+        VectorEncodePass(sessions, embedder, after_probes=precedent_pass.after_probes, refresh=precedent_pass.after_import),)
 
     return WorkerRuntime(
         settings=resolved,

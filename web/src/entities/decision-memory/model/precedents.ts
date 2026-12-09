@@ -6,7 +6,7 @@
  * other experts decided on like findings, never a verdict: the expert decides, and nothing here says otherwise.
  */
 
-import type { PrecedentCase, PrecedentFindingLabel, PrecedentHint, VectorWindow } from '@/shared/api';
+import type { PrecedentCase, PrecedentFindingLabel, PrecedentHint, RunPrecedents } from '@/shared/api';
 
 /** `none` and `few` show nothing in the row: one to four decisions are not a precedent. */
 export function precedentCaption(label: PrecedentFindingLabel): string | null {
@@ -46,16 +46,15 @@ export function isCancelSuggested(label: PrecedentFindingLabel | undefined): lab
   return label !== undefined && label.label === 'cancel_suggested' && label.critic_reviewed;
 }
 
-const TAIL = 'и появятся утром; после переезда в Яндекс — сразу после прогона';
-
 /**
- * The one line above the list while the run has no precedents yet (plan-v5 section 7). The time and the zone are the setting
- * `vector_window`'s, as `getVectorControl` carries them; while they are not known the line says only that it is night, and invents no hour.
+ * The one line above the list while the run has no precedents yet (plan-v5 section 7, `FORK-L3`). The vectors are made as their queue fills, so a
+ * run's precedents follow it within minutes, and the page asks again every minute while they are absent (`runPrecedentsQueryOptions`). A pass that
+ * failed, and vectors the administrator paused, say so instead: neither is «a few minutes».
  */
-export function precedentsUnavailableLine(window: VectorWindow | null): string {
-  return window === null
-    ? `Прецеденты считаются ночью ${TAIL}`
-    : `Прецеденты считаются ночью (${window.start}–${window.end}, ${window.tz}) ${TAIL}`;
+export function precedentsUnavailableLine(passState: RunPrecedents['pass_state'], vectorsPaused: boolean): string {
+  if (passState === 'failed') return 'Прецеденты для этого прогона посчитать не удалось';
+  if (vectorsPaused) return 'Прецеденты ждут: расчёт векторов приостановлен администратором';
+  return 'Прецеденты считаются и появятся через несколько минут';
 }
 
 /** At most two hints on a card (plan-v5 2.5). */

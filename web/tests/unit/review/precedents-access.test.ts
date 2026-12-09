@@ -101,3 +101,19 @@ describe('a disabled read asks nothing', () => {
     expect(requests[0]).toContain(`/runs/${RUN_ID}/precedents`);
   });
 });
+
+describe('the run’s precedents are asked for again while they are absent (FORK-L3)', () => {
+  type Interval = (query: { state: { data: unknown } }) => number | false;
+  const interval = runPrecedentsQueryOptions(RUN_ID, true).refetchInterval as unknown as Interval;
+
+  it('asks each minute while the run has none and the pass has not failed', () => {
+    expect(interval({ state: { data: { available: false, pass_state: 'pending' } } })).toBe(60_000);
+    expect(interval({ state: { data: { available: false } } })).toBe(60_000);
+  });
+
+  it('stops once they are there, when the pass failed, and before the first answer', () => {
+    expect(interval({ state: { data: { available: true, pass_state: 'done' } } })).toBe(false);
+    expect(interval({ state: { data: { available: false, pass_state: 'failed' } } })).toBe(false);
+    expect(interval({ state: { data: undefined } })).toBe(false);
+  });
+});

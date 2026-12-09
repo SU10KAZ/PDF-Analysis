@@ -13,9 +13,10 @@ compute one run twice:
 4. **The result.** One row per finding at a revision (``decision_memory_precedent_advice``), the run's pass row moved to ``done`` (or ``pending`` while
    probes wait). **Idempotent:** a result equal to the latest revision's is not written again; a different one is a whole new set at ``revision + 1``.
 
-The pass is called two ways. ``__call__`` is the worker's housekeeping tick (throttled): it takes runs that finished and have no pass row, and the runs that
-wait for vectors. :meth:`PrecedentPass.after_import` is the hook of the vector window (``VectorWindowPass(after_import=...)``), run after a round of vectors
-is stored: it does the same and also computes **again** the fresh runs it has finished (their neighbours may have grown since), the nightly recomputation.
+The pass is called three ways. ``__call__`` is the worker's housekeeping tick (throttled): it takes runs that finished and have no pass row, and the runs that
+wait for vectors. :meth:`PrecedentPass.after_probes` is the hook of the encode pass (``VectorEncodePass``, `FORK-L3`) after probes of findings got their
+vectors: the same, at once. :meth:`PrecedentPass.after_import` is its hook after case vectors are stored (at most hourly): it does the same and also computes
+**again** the fresh runs it has finished (their neighbours may have grown since).
 
 Nothing here decides for an expert, writes a verdict, calls a model or opens a network connection (`ADR-0029` decision 2).
 """
@@ -117,9 +118,14 @@ class PrecedentPass:
         return self.run_once(refresh=False)
 
     def after_import(self) -> None:
-        """The hook of the vector window: runs after a round of vectors is committed, in no transaction of the window. Computes what waits for vectors and
-        the fresh runs again. A failure is the caller's to log (the window logs it and the next look repeats)."""
+        """A hook of the encode pass (`FORK-L3`): runs after case vectors are committed (at most hourly), in no transaction of that pass. Computes what waits
+        for vectors and the fresh runs again. A failure is the caller's to log (the encode pass logs it and this pass repeats on its own interval)."""
         self.run_once(refresh=True)
+
+    def after_probes(self) -> None:
+        """A hook of the encode pass (`FORK-L3`): runs after probes of findings got their vectors (or were set aside). Computes the runs that waited for
+        them, at once rather than at this pass's next interval; the fresh runs are not computed again for it."""
+        self.run_once(refresh=False)
 
     def run_once(self, *, refresh: bool = False) -> int:
         since = self._clock() - timedelta(days=self._fresh_days)
