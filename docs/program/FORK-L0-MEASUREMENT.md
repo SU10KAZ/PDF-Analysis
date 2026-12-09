@@ -1,0 +1,159 @@
+# FORK-L0-MEASURE — what the fork server takes, measured
+
+Task: `docs/program/tasks/FORK-L0-MEASURE.md`. This note replaces the thesis numbers of `docs/program/FORK_ROADMAP.md`
+(«Memory budget», «Latency targets») with measured figures. Each figure names its command, its date and the tree it ran on.
+
+- **The site's tree:** `8e48d3030` (`main`, deployed 2026-12-08 14:55 MSK), object store Cloud.ru (`ALPHA_S3_MODE=external`).
+- **The tools' tree:** `72a11e1c3` (`infra/deploy/measure_load.py`, `infra/deploy/embed-probe.sh`, `infra/deploy/embed_probe.py`).
+- **Raw output:** `infra/deploy/dumps/measure-l0/` on the host (git ignores it); the summaries are quoted below.
+
+## 1. The host
+
+Measured 2026-12-08 15:12–15:45 MSK, read-only.
+
+| Fact | Value | Command |
+|---|---|---|
+| CPU | 12 cores | `nproc` |
+| RAM | 48 GiB; 30.6 GB available with the stack idle | `infra/deploy/capacity-probe.sh --path root=/` |
+| Swap | 4 GiB of **zram** (compressed RAM, not disk), 2.1 GiB used | `swapon --show`; `vm.swappiness` 30 |
+| Disk `/` | 512 GiB, 104 GB available | `capacity-probe.sh` |
+| Processes outside the stack | about **23 GB** under the account `coder`: editor servers 10.2 GB, the old system's `uvicorn` 3.6 GB, a browser 3.3 GB, agent sessions 3.2 GB | `ps -eo rss,user,comm` summed by user and command |
+
+**Two premises of the older documents are wrong for this host.** `R-146ad` and the comments of `compose.server.yml`,
+`alpha.env.example` and the runbook (section 19) speak of a 4 GB host; this one has 48 GiB. The roadmap's budget gives
+development on the same host 5 GB; it takes about 23 GB.
+
+**The LLM executor runs outside the containers.** It is the host unit `pdf-analysis-agent.service` (user `coder`); the model
+clients it starts are processes in its cgroup, so its cgroup is measured beside the containers.
+
+## 2. Memory and CPU of each service
+
+The source is each service's cgroup (`/sys/fs/cgroup/system.slice/docker-<id>.scope`): `memory.peak` is the kernel's own
+highest value since the container started, so no spike between two samples is lost; `memory.current` includes the page cache,
+which the kernel takes back before it kills; `anon` is what a limit must clear. `memory.events` `max` counts how often a group
+was at its limit, `oom_kill` the processes killed.
+
+### 2.1 Idle, and the peaks so far
+
+`python3 -I infra/deploy/measure_load.py run --out … --unit pdf-analysis-agent.service --interval 10`, 2026-12-08 12:41 UTC:
+
+| Service | Now (MiB) | Anon (MiB) | Swap (MiB) | Kernel peak (MiB) | Peak since | Limit now |
+|---|---|---|---|---|---|---|
+| postgres | 223 | 33 | 14 | **2 475** | 2026-11-23 — covers the eight legacy loads | none |
+| norm-embed | 15 | 6 | **830** | 920 | 2026-11-23 | 1 200 MiB, never reached (`max` 0) |
+| api | 207 | 199 | 0 | 212 | 2026-12-08 11:31 (deploy) | none |
+| worker | 158 | 151 | 0 | 231 | 2026-12-08 11:31 (deploy) | none |
+| web | 177 | 124 | 0 | 188 | 2026-12-08 11:31 (deploy) | none |
+| proxy | 19 | 8 | 0 | 32 | 2026-11-30 | none |
+| pdf-analysis-agent (host unit) | 140 | 5 | 12 | 680 | 2026-12-04 | none |
+
+No group has an out-of-memory kill.
+
+### 2.2 Seven idle hours
+
+The sampler ran 2026-12-08 12:48–19:48 UTC (2 520 samples, `load-run1/summary.txt`); no analysis ran in that window:
+
+```
+name               max current  max anon  max swap  peak*  swap peak*  CPU s  max cores  mean cores  at limit*  oom kills*   (MiB)
+api                        211       202         0    214           0    391       0.06        0.02          0           0
+norm-embed                 340       331       521    920         830    191       0.03        0.01          0           0
+pdf-analysis-agent         246       110        12    680          12    177       0.18        0.01          0           0
+postgres                   239        37        14   2475         113    940       0.06        0.04          0           0
+proxy                       19         8         0     32           0      1       0.00        0.00          0           0
+web                        183       129         0    188           0    183       0.02        0.01          0           0
+worker                     229       221         0    231           0   3789       0.36        0.15          0           0
+host: min MemAvailable 29247 MiB, min SwapFree 463 of 4095 MiB, max load1 4.89
+```
+
+The idle worker spends 0.15 of a core on its polling. The host's swap came within 463 MiB of full in the window; the pressure
+is the development processes', not the stack's (the stack's swap is the embedder's 521 MiB).
+
+### 2.3 Under an analysis: not measured, estimated (`R-160n`)
+
+The owner chose not to run an analysis for the measurement (`R-160n`). The worker's peak under a run is estimated from the
+deterministic stages already measured on the largest loaded documents, run as the executor runs them:
+
+| Source | What | Peak resident |
+|---|---|---|
+| `FORK-L9F` | `source_preparation` … `document_context_build`, 719–865 pages | 236–289 MiB the process, 128–280 MiB the PDF precheck child |
+| `FORK-L9G` | the crops of a portal bundle: 81–770 pages, real block lists | 301–574 MiB |
+| `FORK-L9G` | 2 064 crops of a synthetic ×3 list (beyond the 1 000 IMAGE ceiling) | 766 MiB |
+
+The estimate is the synthetic worst case plus the precheck child, **about 1.05 GiB**. The model stages are not in it: they
+hold the windows of text and the answers in the worker while the model runs in the host agent's processes, and nobody has
+measured them. For the `api`, an upload of 1 000 pages runs the envelope's two PDF readers, 95–246 MiB each (`FORK-L9F`),
+over its 214 MiB: about 0.7 GiB.
+
+## 3. The run-time embedder `norm-embed`
+
+`infra/deploy/embed-probe.sh` sends the worker's own request (`POST /v1/embed`, one text) and times it. The texts are made
+from sentences in the register of findings and norm queries and cut by the model's tokenizer to the exact count with its two
+special tokens: 128 tokens (the most a norm query has) and 512 tokens (a finding view; the service truncates there).
+
+**The series go to a copy** (owner 2026-12-08): the exact image of the site's container (`afbf22b1d7b2`), its memory limit
+(1 200 MiB), its two inference threads, no network, cores 0–3; the site's own embedder is asked **exactly one** request, to
+measure the first request after it sat idle.
+
+### 3.1 Alone
+
+`infra/deploy/embed-probe.sh copy --label alone` (200 of each, 5 batches), 2026-12-08 12:44 UTC, load average 1.24:
+
+| Operation | p50 | p95 | max | Target (roadmap) |
+|---|---|---|---|---|
+| A norm query, 128 tokens | 0.109 s | **0.126 s** | 0.154 s | p95 ≤ 0.5 s — met |
+| A finding view, 512 tokens | 0.485 s | **0.541 s** | 0.584 s | p95 ≤ 2 s — met |
+| 20 finding views, one after another (as the worker sends them) | 9.05 s | 9.61 s | 9.61 s | — |
+| 20 finding views, sent at once | 9.16 s | 9.36 s | 9.36 s | — (the service runs one inference at a time) |
+
+The copy's memory: anon **951 MiB** after the series; it was at its 1 200 MiB limit 475 times — the kernel taking back page
+cache — with no out-of-memory kill and no swap.
+
+### 3.2 The first request after idle
+
+`infra/deploy/embed-probe.sh once --label cold`, 2026-12-08 12:44 UTC, the site's embedder idle since its last run:
+
+```
+one request of 128 tokens: 0.671s
+site norm-embed before: memory 15 MiB, swap 830 MiB
+site norm-embed after:  memory 328 MiB, swap 521 MiB
+```
+
+The host had moved 830 MiB of the idle embedder to zram; the first query of a run pays about 0.55 s to bring back what it
+touches. Once per idle period, well inside the client's 20 s timeout.
+
+### 3.3 Beside LLM workers: not measured (`R-160n`)
+
+No analysis ran, so the series beside LLM workers was not taken. `embed-probe.sh copy --label beside-run` during any later
+large run gives it; the alone series leaves room (the query's p95 is a quarter of its target, the view's a quarter).
+
+## 4. Limits (`R-160n`, the owner's choice of 2026-12-09: a margin of about ×3)
+
+| Variable | Value | Against | Margin |
+|---|---|---|---|
+| `ALPHA_MEM_LIMIT_POSTGRES` | `6g` | the kernel's peak 2 475 MiB over the eight legacy loads; room for `FORK-L5-PG-TUNING` (`shared_buffers` 3 GB in its thesis) | ×2.5 |
+| `ALPHA_MEM_LIMIT_API` | `2g` | about 0.7 GiB, an upload of 1 000 pages (estimate, 2.3) | ×2.9 |
+| `ALPHA_MEM_LIMIT_WORKER` | `3g` | about 1.05 GiB (**estimate**, 2.3) | ×2.9 |
+| `ALPHA_MEM_LIMIT_WEB` | `512m` | 188 MiB, the kernel's peak | ×2.7 |
+| `ALPHA_MEM_LIMIT_PROXY` | `256m` | 32 MiB, the kernel's peak | ×8 |
+| `ALPHA_MEM_LIMIT_NORM_EMBED` | `1200m`, unchanged | 951 MiB anon on the copy after the series; never at its limit on the site in 15 days | ×1.26 |
+| `AUDITMANAGER_WORKER_SLOTS` | `1`, unchanged | one executor connection runs one run at a time; a second slot would need about 1 GiB more for the worker | — |
+
+The sum is 12.9 GiB. The host has 48 GiB, of which development takes about 23 GB and the system about 1.5 GB. A limit is a
+ceiling, not a reservation: it takes nothing from the host until a service grows into it, and then only that service is
+killed, not the database or the editor.
+
+**How it is applied.** The five values are appended to `alpha.env` as one marked block (`# >>> FORK-L0 memory limits`);
+compose reads the last line of a name, and removing the block gives the file back. The owner's helper (outside git) checks
+that compose renders exactly these bytes, takes a copy `alpha.before-l0-limits-<UTC>.env`, asks «да» and deploys the running
+tree with `deploy-local.sh --sha <HEAD>`, which recreates `postgres`, `api`, `worker`, `web` and `proxy` and runs
+`verify-deployed.sh`. Rollback: remove the block and deploy again.
+
+## 5. The roadmap's thesis against these figures
+
+| Thesis | Measured or estimated |
+|---|---|
+| The host's RAM is the budget (32 GB in `FORK-L5`'s line, 4 GB in `R-146ad`) | 48 GiB |
+| Development on the host: 5 GB | about 23 GB |
+| api / worker: 1.5 GB / 2.5 GB | 214 MiB idle, about 0.7 GiB with an upload / 231 MiB idle, about 1.05 GiB in a run (estimate); limits 2g / 3g |
+| A norm query p95 ≤ 0.5 s, a finding view p95 ≤ 2 s | 0.126 s and 0.541 s alone; beside LLM workers not measured |
+| A run of 150 findings and 300 norm queries ≤ 5 min | the embedder's share: 150 × 0.48 s + 300 × 0.11 s ≈ 105 s alone |
