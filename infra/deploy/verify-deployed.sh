@@ -676,4 +676,24 @@ case "${NORM_EMBED:-no}" in
     *) fail "$UNANSWERABLE" "ALPHA_NORM_EMBED is '$NORM_EMBED', which is neither yes nor no." ;;
 esac
 
+# --- 8. the resident embedder (`FORK-L2-RESIDENT-EMBEDDER`) ---------------------------------------------------------
+# Asked only when the environment says it is on (`ALPHA_BGE_EMBED=yes`; default no): its container is there and healthy.
+BGE_EMBED="$(configured ALPHA_BGE_EMBED)"
+case "${BGE_EMBED:-no}" in
+    no) ;;
+    yes)
+        echo "-- the resident embedder --"
+        BGE_EMBED_CONTAINER="$(COMPOSE_PROFILES=bge-embed compose ps --quiet bge-embed 2>/dev/null | head -1)"
+        [ -n "$BGE_EMBED_CONTAINER" ] \
+            || fail "$DRIFT" "the resident embedder is on (ALPHA_BGE_EMBED=yes) and has no container." "docker compose --profile bge-embed ps"
+        BGE_EMBED_STATE="$(docker inspect --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
+            "$BGE_EMBED_CONTAINER" 2>/dev/null || true)"
+        [ "$BGE_EMBED_STATE" = running/healthy ] \
+            || fail "$DRIFT" "the resident embedder is on (ALPHA_BGE_EMBED=yes) and is '$BGE_EMBED_STATE', not running/healthy." \
+                    "docker compose logs bge-embed"
+        printf '  bge-embed %s\n' "$BGE_EMBED_STATE"
+        echo ;;
+    *) fail "$UNANSWERABLE" "ALPHA_BGE_EMBED is '$BGE_EMBED', which is neither yes nor no." ;;
+esac
+
 echo "verify-deployed.sh: the deployed stack IS this tree ($HEAD_SHA$DIRTY)."

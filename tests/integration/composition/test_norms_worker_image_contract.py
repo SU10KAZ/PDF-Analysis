@@ -213,6 +213,9 @@ def offline_errors(dockerfile: str, runner: str) -> list[str]:
     instructions = _instructions(dockerfile)
     if ("RUN", "--network=none python /opt/norms-worker/self_check.py") not in instructions:
         errors.append("the self-check does not run under RUN --network=none")
+    # `FORK-L2-RESIDENT-EMBEDDER`: the self-check runs twice (as root, then as the image's user); every python RUN is offline.
+    if any(keyword == "RUN" and arguments.startswith("python ") for keyword, arguments in instructions):
+        errors.append("a python RUN is not under RUN --network=none")
     if instructions[-1] != ("CMD", '["python", "/opt/norms-worker/self_check.py"]'):
         errors.append("the default command is not the offline self-check")
     if any(keyword == "ENTRYPOINT" for keyword, _ in instructions):

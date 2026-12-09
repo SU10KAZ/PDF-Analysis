@@ -94,6 +94,10 @@ ADD --chmod=0444 --checksum=sha256:a62b2b6784f990259fddef5f16388693a8043be4f6917
     https://huggingface.co/BAAI/bge-m3/resolve/5617a9f61b028005a4858fdac845db406aefb181/tokenizer_config.json \
     /opt/norms-worker/hf/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181/tokenizer_config.json
 
+# `FORK-L2-RESIDENT-EMBEDDER`: `ADD --chmod=0444` gives the directories it creates 0444 as well, so the image's own user (10001) could
+# not enter `/opt/norms-worker/hf` and load the model; the self-checks below ran as root and did not see it. The files stay read-only.
+RUN chmod -R a+rX /opt/norms-worker/hf
+
 COPY infra/norms-worker/self_check.py /opt/norms-worker/self_check.py
 COPY src/auditmanager/__init__.py /opt/norms-worker/src/auditmanager/__init__.py
 COPY src/auditmanager/norms/ /opt/norms-worker/src/auditmanager/norms/
@@ -131,5 +135,7 @@ LABEL org.opencontainers.image.title="AuditManager norms worker (BGE-M3)" \
       io.auditmanager.embedding.entry="python -m auditmanager.norms.embedding"
 
 USER 10001
+# The same self-check as the image's own user: the model must load for the user that runs it, not only for root.
+RUN --network=none python /opt/norms-worker/self_check.py
 WORKDIR /work
 CMD ["python", "/opt/norms-worker/self_check.py"]

@@ -30,6 +30,9 @@ COMPOSE = ROOT / "infra/deploy/compose.server.yml"
 EXAMPLE = ROOT / "infra/deploy/env/alpha.env.example"
 
 LONG_RUNNING = ("postgres", "s3", "api", "worker", "web", "proxy")
+#: `NORM-VECTOR-TEMP-01` and `FORK-L2-RESIDENT-EMBEDDER`: the two run-time embedders, kept running when their compose profile is on. They
+#: obey the long-running rules (a `${ALPHA_MEM_LIMIT_<SERVICE>:-0}` limit, a rotated log); their flags demand the real value.
+PROFILED = ("norm-embed", "bge-embed")
 ONE_SHOT = ("s3-init", "migrate", "release-notes")
 #: `EMBED-01`: a service that is run by a round and not kept running, and whose limit has NO default (`${ALPHA_MEM_LIMIT_EMBEDDER:?...}`).
 ROUND = ("embedder",)
@@ -162,14 +165,14 @@ def problems(compose: str, example: str, env: dict[str, str] | None = None) -> l
     found: list[str] = []
     declared = services(compose)
     for name in declared:
-        if name not in LONG_RUNNING and name not in ONE_SHOT and name not in ROUND:
+        if name not in LONG_RUNNING and name not in PROFILED and name not in ONE_SHOT and name not in ROUND:
             found.append(f"service {name!r} is neither long-running nor one-shot: decide its log and memory limits")
-    for name in (*LONG_RUNNING, *ONE_SHOT, *ROUND):
+    for name in (*LONG_RUNNING, *PROFILED, *ONE_SHOT, *ROUND):
         if name not in declared:
             found.append(f"service {name!r} is gone from the file")
     raw = declared
     rendered = services(render(compose, env))
-    for name in LONG_RUNNING:
+    for name in (*LONG_RUNNING, *PROFILED):
         if name not in raw:
             continue
         variable = VAR + name.upper().replace("-", "_")
@@ -246,9 +249,9 @@ def test_the_file_as_shipped_satisfies_every_rule() -> None:
 
 def test_the_long_running_services_are_the_six_the_adr_names() -> None:
     declared = set(services(_compose()))
-    assert declared == set(LONG_RUNNING) | set(ONE_SHOT) | set(ROUND)
+    assert declared == set(LONG_RUNNING) | set(PROFILED) | set(ONE_SHOT) | set(ROUND)
     restarts = {n: b.get("restart") for n, b in services(_compose()).items()}
-    assert {n for n, r in restarts.items() if r == "unless-stopped"} == set(LONG_RUNNING), restarts
+    assert {n for n, r in restarts.items() if r == "unless-stopped"} == set(LONG_RUNNING) | set(PROFILED), restarts
     assert {n for n, r in restarts.items() if r == '"no"'} == set(ONE_SHOT) | set(ROUND), restarts
 
 
@@ -430,4 +433,5 @@ def test_the_example_still_parses_as_data_lines() -> None:
     """`deploy.sh` and its neighbours read `alpha.env` with `sed`, never source it: the shipped lines must be plain
     `NAME=` pairs with nothing after the equals sign."""
     lines = [line for line in _example().splitlines() if line.startswith(VAR)]
-    assert len(lines) == 7 and all(re.fullmatch(rf"{VAR}[A-Z0-9_]+=", line) for line in lines), lines
+    # the six, the night encoder's, and the two run-time embedders' (`NORM-VECTOR-TEMP-01`, `FORK-L2-RESIDENT-EMBEDDER`)
+    assert len(lines) == 9 and all(re.fullmatch(rf"{VAR}[A-Z0-9_]+=", line) for line in lines), lines

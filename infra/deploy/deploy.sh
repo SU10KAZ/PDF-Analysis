@@ -392,6 +392,23 @@ case "${NORM_EMBED:-no}" in
               "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
 esac
 
+# `ALPHA_BGE_EMBED` (`FORK-L2-RESIDENT-EMBEDDER`; yes or no, default `no`: the stack is what it was, and nothing is built). `yes` puts the
+# profile `bge-embed` into every compose command below, so the resident embedder (the norms-worker image, 5.5 GB; its first build needs
+# about 9.5 GB of disk) is built with the other images, started by `up -d` and judged by `services-healthy` like them; it needs its memory
+# limit. The worker uses it only when AUDITMANAGER_NORM_EMBED_URL=http://bge-embed:8080. Read HERE, before anything is built.
+BGE_EMBED="$(configured ALPHA_BGE_EMBED)"
+case "${BGE_EMBED:-no}" in
+    no) ;;
+    yes)
+        [ -n "$(configured ALPHA_MEM_LIMIT_BGE_EMBED)" ] \
+            || refuse "ALPHA_BGE_EMBED=yes and ALPHA_MEM_LIMIT_BGE_EMBED is unset or empty in $ENV_FILE." \
+                      "The resident embedder needs its memory limit (the card's value is 4g) or set ALPHA_BGE_EMBED=no." \
+                      "Nothing was built and nothing was started."
+        export COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}bge-embed" ;;
+    *) refuse "ALPHA_BGE_EMBED is '$BGE_EMBED', which is neither yes nor no." \
+              "Nothing was built. It is read as data; a value this script does not recognise is refused, not read as the default." ;;
+esac
+
 # `ALPHA_S3_MODE` (`FORK-LS3`, `R-159m`; local or external, default `local`: the stack is what it was, and every compose call below
 # is the call it was). `external` says the objects live in a store outside this stack. The overlay `compose.s3-external.yml` then
 # joins every compose call: `s3` and `s3-init` are neither built nor started, and `api` and `worker` do not wait for them. The five
@@ -1690,6 +1707,8 @@ LONG_RUNNING="postgres s3 api web proxy"
 [ -z "$CERT_NAME" ] || LONG_RUNNING="$LONG_RUNNING acme"
 # `NORM-VECTOR-TEMP-01`: with ALPHA_NORM_EMBED=yes the run-time embedder is a long-running service and must be healthy like the others.
 [ "${NORM_EMBED:-no}" != yes ] || LONG_RUNNING="$LONG_RUNNING norm-embed"
+# `FORK-L2-RESIDENT-EMBEDDER`: with ALPHA_BGE_EMBED=yes the resident embedder is a long-running service and must be healthy like the others.
+[ "${BGE_EMBED:-no}" != yes ] || LONG_RUNNING="$LONG_RUNNING bge-embed"
 for service in $LONG_RUNNING; do
     cid="$(compose ps --quiet "$service" 2>/dev/null | head -1 || true)"
     if [ -z "$cid" ]; then

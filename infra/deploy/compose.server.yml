@@ -593,6 +593,52 @@ services:
       retries: 3
       start_period: 60s
 
+  # `FORK-L2-RESIDENT-EMBEDDER`. The resident run-time embedder: the corpus' OWN encoder (`bge-m3-dense-v1`, fp32, the norms-worker
+  # image) behind `norm-embed`'s protocol (`infra/norms-worker/embed_server.py`, mounted read-only, so the 5.5 GB image is not changed
+  # for it). The worker uses it when AUDITMANAGER_NORM_EMBED_URL=http://bge-embed:8080; until then it serves nobody. On the stack's
+  # network only, no published port, no database, read-only root, no capabilities. IN THE PROFILE `bge-embed`: a deploy builds and starts
+  # it only with ALPHA_BGE_EMBED=yes, which also demands ALPHA_MEM_LIMIT_BGE_EMBED (the model is 2.2 GB of fp32 weights; 4g in the
+  # card). `oom_score_adj` 1000: if the host runs short, the kernel kills it first -- a run then loses only its semantic lookup, named.
+  # `norm-embed` stays deployable until this one is verified on the server (the card's rollback).
+  bge-embed:
+    profiles: [bge-embed]
+    build:
+      context: ../..
+      dockerfile: infra/norms-worker/Dockerfile
+    image: ${ALPHA_INSTANCE:?ALPHA_INSTANCE is unset.}-embedder
+    networks: [alpha]
+    restart: unless-stopped
+    mem_limit: ${ALPHA_MEM_LIMIT_BGE_EMBED:-0}
+    memswap_limit: ${ALPHA_MEM_LIMIT_BGE_EMBED:-0}
+    oom_score_adj: 1000
+    cpus: ${ALPHA_BGE_EMBED_CPUS:-8}
+    pids_limit: 256
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=0700,size=64m
+    environment:
+      EMBED_THREADS: ${ALPHA_BGE_EMBED_CPUS:-8}
+      OMP_NUM_THREADS: ${ALPHA_BGE_EMBED_CPUS:-8}
+      MKL_NUM_THREADS: ${ALPHA_BGE_EMBED_CPUS:-8}
+      HOME: /tmp
+    volumes:
+      - ../norms-worker/embed_server.py:/opt/norms-worker/embed_server.py:ro
+    command: ["python", "/opt/norms-worker/embed_server.py"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
   # `EMBED-01` (ADR-0029 decision 8, plan-v5 section 5). The offline encoder of the precedents' vectors: `bge-m3-dense-v1` in the norms-worker image,
   # run by the host's timer (`infra/deploy/embed-window.sh`) inside the night window and by nothing else.
   #

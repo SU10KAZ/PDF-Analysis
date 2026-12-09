@@ -192,3 +192,26 @@ tree (a457e9f22)». Read afterwards: `postgres -c shared_buffers=3GB -c work_mem
 autovacuum_work_mem=256MB -c effective_cache_size=12GB -c max_connections=100`, `/dev/shm` 1073741824, limit 6442450944;
 every service healthy, `/login` 200, no error in PostgreSQL's log; the worker's LISTEN connection dropped with the restart and
 was re-established within a second. Not yet done: the card's «measurement under a run after the change» (no run, `R-160n`).
+
+## 7. The resident embedder `bge-embed` (`FORK-L2-RESIDENT-EMBEDDER`)
+
+`infra/norms-worker/embed_server.py` in the norms-worker image: the corpus' own encoder (`BgeM3Encoder`, `bge-m3-dense-v1`, fp32)
+behind `norm-embed`'s protocol. Measured 2026-12-09 05:29 UTC on a copy with no network, `--cpus 8 -m 4g`, 8 threads (the owner
+allowed 8 cores once, above the host's 4-core rule for development work), with the same probe and texts as section 3:
+
+```
+query 128 tokens: n=200 p50=0.255s p95=0.286s max=0.303s mean=0.255s
+view 512 tokens: n=200 p50=0.776s p95=0.856s max=0.920s mean=0.774s
+batch of 20 views, one after another: n=5 p50=15.453s p95=15.869s max=15.869s mean=15.153s
+batch of 20 views, sent at once: n=5 p50=15.306s p95=15.845s max=15.845s mean=15.324s
+copy: peak 2176 MiB, anon 1937 MiB; low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0
+```
+
+Both latency targets are met (p95 0.286 s ≤ 0.5 s, 0.856 s ≤ 2 s), at about 1.6 to 2.3 times the int8 copy's times. The embedder's
+share of a run of 150 findings and 300 norm queries is about 150 × 0.77 + 300 × 0.26 ≈ 193 s, under the 5-minute target. The model
+loads in about 12 s to 1.7 GiB; the 4g limit leaves ×1.9 over the anon peak.
+
+**A defect found on the way:** the norms-worker image could not load its model as its own user. `ADD --chmod=0444` gave the
+directories it created 0444 too, so user 10001 could not enter `/opt/norms-worker/hf`; both build self-checks ran as root. The
+night encoder (same image, same user) would have failed the same way; it has never run on this server. Fixed in the Dockerfile
+(`chmod -R a+rX`) with a third self-check as the image's user.
