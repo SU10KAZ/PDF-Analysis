@@ -446,6 +446,10 @@ def build_worker_runtime(
     precedent_pass = PrecedentPass(sessions, read_extended_review=_extended_review_reader(sessions, store))
     vector_passes = () if embedder is None else (
         VectorEncodePass(sessions, embedder, after_probes=precedent_pass.after_probes, refresh=precedent_pass.after_import),)
+    if embedder is None:
+        _log.info("precedents' vectors: no encoder (AUDITMANAGER_NORM_EMBED_URL is unset); the queue fills and waits")
+    else:
+        _log.info("precedents' vectors: encoded as the queue fills, through %s", embedder.url)
 
     return WorkerRuntime(
         settings=resolved,

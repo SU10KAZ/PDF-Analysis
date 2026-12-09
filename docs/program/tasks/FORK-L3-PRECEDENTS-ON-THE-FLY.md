@@ -117,3 +117,13 @@ Stage A is split so that the contract moves in a commit of its own:
   - Not run: ruff and mypy (not installed in `.venv`).
 - **Rollback:** revert the commit. The night window's states and setting are still in the schema and the contract (A2 removes them), so
   the reverted code finds them as it left them.
+
+## Stage A1 — release (2026-12-09)
+
+- `3e4321d2c` was pushed to `origin/main` with the owner's «да»: a fast-forward from `2106af669`, together with the docs commit `1766b61da`.
+  No migration, so the timer deployed it itself. `worker`, `api`, `web` and `bge-embed` were recreated at 17:51:50 and are healthy. The
+  worker registered as `0.34.1`; it has no `AUDITMANAGER_EMBED_DIR`, and `bge-embed` carries `EMBED_SERVER_SHA256`.
+- **Found after the release:** for 6 minutes the worker logged no line about the vectors, and `bge-embed` got no `POST /v1/embed`, only its
+  own health checks. A paused pass and an empty queue were silent by design, so the log could not tell them from a pass that does not run.
+  **Fix:** the worker logs at start which address encodes the vectors, and the pass logs one INFO line when its state changes (paused,
+  queue empty).

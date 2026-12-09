@@ -172,3 +172,28 @@ def test_the_hooks_run_at_the_loops_next_call_and_the_next_round_waits_for_the_i
     clock.now += 3600
     pass_()
     assert calls == ["refresh", "refresh"], "the refresh that waited runs when the hour is up"
+
+
+def test_the_log_tells_a_paused_and_an_idle_pass_once_each(engine: Engine, sessions: sessionmaker[Session], caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    embedder = w.FakeEmbedder()
+    _drain(sessions, embedder)
+    clock = Clock()
+    rounds: list[Callable[[], None]] = []
+    pass_ = VectorEncodePass(sessions, embedder, spawn=rounds.append, monotonic=clock, interval_seconds=15)
+    caplog.set_level(logging.INFO, logger="auditmanager.precedents.vectors.encode_pass")
+    for _ in range(2):
+        pass_()
+        rounds.pop()()
+        clock.now += 15
+    with sessions() as session:
+        store.lock_control(session)
+        store.set_paused(session, paused=True, actor=str(session.execute(text("SELECT user_uid FROM app_user WHERE login = 'admin'")).scalar_one()))
+        session.commit()
+    for _ in range(2):
+        pass_()
+        rounds.pop()()
+        clock.now += 15
+    lines = [record.getMessage() for record in caplog.records if record.name.endswith("encode_pass")]
+    assert [line.split(":")[1].strip().split(";")[0] for line in lines] == ["the queue is empty", "paused («Векторы»)"], lines

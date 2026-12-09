@@ -101,6 +101,7 @@ class VectorEncodePass:
         self._probes_moved = False
         self._cases_pending_refresh = False
         self._refreshed_at: float | None = None
+        self._last_state: str | None = None
 
     # -- the loop's call --------------------------------------------------------------------------------------------------
 
@@ -144,6 +145,7 @@ class VectorEncodePass:
         wait = self._interval
         try:
             report = self.run_round()
+            self._log_state(report.what)
             if report.what == "unavailable":
                 wait = self._backoff
             elif report.what == "encoded":
@@ -155,6 +157,17 @@ class VectorEncodePass:
             with self._lock:
                 self._next_at = self._monotonic() + wait
                 self._busy = False
+
+    def _log_state(self, what: str) -> None:
+        """One INFO line when the pass's state changes, so the log tells a paused or an idle pass from one that is not running; a round that
+        encoded logs its own line, and a service that cannot be used logs an ERROR each time."""
+        if what == self._last_state:
+            return
+        self._last_state = what
+        if what == "paused":
+            _log.info("precedents' vectors: paused («Векторы»); the queue still fills and nothing is encoded until they are resumed")
+        elif what == "nothing queued":
+            _log.info("precedents' vectors: the queue is empty; every case and probe has its vector or is set aside")
 
     # -- one round --------------------------------------------------------------------------------------------------------
 
