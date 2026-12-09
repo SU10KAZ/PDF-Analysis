@@ -94,6 +94,27 @@ services:
     networks: [alpha]
     restart: unless-stopped
     mem_limit: ${ALPHA_MEM_LIMIT_POSTGRES:-0}
+    # `FORK-L5-PG-TUNING`: the server's memory settings, from `alpha.env`. EACH DEFAULT IS POSTGRESQL 17'S OWN (and Docker's
+    # 64m for /dev/shm), so a stand that sets none runs as before; emptying a variable is its rollback. On the fork's 48 GiB
+    # host the values are in docs/program/FORK-L0-MEASUREMENT.md section 6 and fit under ALPHA_MEM_LIMIT_POSTGRES (6g):
+    # shared_buffers is touched only as the data is read, autovacuum_work_mem is per autovacuum worker (three), and
+    # `shm_size` bounds the dynamic shared memory of a parallel query, which the 64m default makes fail with
+    # «could not resize shared memory segment» once work_mem is raised.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${ALPHA_PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - work_mem=${ALPHA_PG_WORK_MEM:-4MB}
+      - -c
+      - maintenance_work_mem=${ALPHA_PG_MAINTENANCE_WORK_MEM:-64MB}
+      - -c
+      - autovacuum_work_mem=${ALPHA_PG_AUTOVACUUM_WORK_MEM:--1}
+      - -c
+      - effective_cache_size=${ALPHA_PG_EFFECTIVE_CACHE_SIZE:-4GB}
+      - -c
+      - max_connections=${ALPHA_PG_MAX_CONNECTIONS:-100}
+    shm_size: ${ALPHA_PG_SHM_SIZE:-64m}
     logging:
       driver: json-file
       options:

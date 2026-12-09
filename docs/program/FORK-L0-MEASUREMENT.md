@@ -162,3 +162,25 @@ tree with `deploy-local.sh --sha <HEAD>`, which recreates `postgres`, `api`, `wo
 `verify-deployed.sh` «the deployed stack IS this tree», `DEPLOY OK`. Read afterwards with `docker inspect`
 (`HostConfig.Memory`): postgres 6442450944, api 2147483648, worker 3221225472, web 536870912, proxy 268435456, norm-embed
 1258291200 (not recreated); every service with a health check healthy, `/login` 200, the worker registered with one slot.
+
+## 6. PostgreSQL's memory settings (`FORK-L5-PG-TUNING`)
+
+`compose.server.yml` starts PostgreSQL with `-c` settings read from `ALPHA_PG_*`; unset, each is PostgreSQL 17's own default,
+so other stands are unchanged. The fork's values, from the task card, with one setting and `/dev/shm` added:
+
+| Variable | Value | Why |
+|---|---|---|
+| `ALPHA_PG_SHARED_BUFFERS` | `3GB` | the database is 2.0 GB (`docker system df -v`, 2026-12-09) and grows with `FORK-L8`'s vectors; a buffer page is taken only when read |
+| `ALPHA_PG_WORK_MEM` | `32MB` | per sort or hash of a query |
+| `ALPHA_PG_MAINTENANCE_WORK_MEM` | `1GB` | an index build (the HNSW indexes of `FORK-L8`) |
+| `ALPHA_PG_AUTOVACUUM_WORK_MEM` | `256MB` | **added**: unset it is `maintenance_work_mem`, and three autovacuum workers at 1 GB each would put the worst case over the 6g limit |
+| `ALPHA_PG_EFFECTIVE_CACHE_SIZE` | `12GB` | a planner hint, no memory taken |
+| `ALPHA_PG_MAX_CONNECTIONS` | `100` | PostgreSQL's default; one worker slot and the api's pool are far below it |
+| `ALPHA_PG_SHM_SIZE` | `1g` | **added**: Docker's 64m `/dev/shm` fails a parallel hash join once `work_mem` is raised |
+
+Worst case under the 6g limit: 3 GB of buffers + 1 GB for one index build + 3 × 256 MB + work_mem for a few dozen sorts ≈
+5.4 GB; page cache above it is taken back before anything is killed.
+
+**Checked 2026-12-09** on a throwaway container of the site's PostgreSQL image (no network, `-m 6g --shm-size 1g`): the
+server started and `pg_settings` read back 3 GB, 32 MB, 1 GB, 256 MB, 12 GB and 100; `/dev/shm` 1.0G. `docker compose
+config` renders the defaults with nothing set and the values with them set.
