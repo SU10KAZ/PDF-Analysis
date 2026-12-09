@@ -132,3 +132,43 @@ Stage A is split so that the contract moves in a commit of its own:
   `precedents' vectors: paused («Векторы»); the queue still fills and nothing is encoded until they are resumed`.
   **«Векторы» are paused on the server.** The pass is wired and waits. Resuming is the administrator's action (the pause menu of the top
   strip); about 49,000 imported cases are then encoded over hours.
+
+## Stage B — result (2026-12-09)
+
+- **Where the flow's vectors live: the run's probes, no migration.** `decision_memory_probe` was made for «the query vector of a candidate
+  text of a run» (`0064`), key `(run_id, input_id, text_sha256)`. A critic observation is stored there with `input_id` = its `xobs_…`, state
+  `done`, and **no `finding_observation_id`**: it is not published yet. A finding's probe always has one (`PassFinding.finding_observation_id`
+  is not optional), so the pass reads only `finding_observation_id IS NOT NULL` (`run_pass/reads._PROBES`, `_SCAN`).
+- **The flow** (`runs/extended_review._call`, for a live critic call only: a replayed reply encodes nothing). After the read of a saved reply
+  is committed and before `candidate_context_request` takes its locks, `precedents.vectors.query_vectors.encode_critic_queries` encodes the
+  views the run has no vector for, in one call to `bge-embed`, with no transaction held, and stores them. With nothing to encode (the switch
+  `critic_context` off, all stored, «Векторы» paused, no encoder) it opens no commit, so the order «read memory → register the intent» is
+  unchanged. The encoder is the worker's `AUDITMANAGER_NORM_EMBED_URL`, as the flow's norm lookup by meaning already does.
+- **The critic context** takes the warm case's vector, else the run's probe of the same view (`_RUN_PROBE_VECTOR`). An observation with
+  neither is `query_vector_unavailable` and its input carries `query_vector_reason`: `vectors_paused`, `encoder_unset`,
+  `encoder_<reason>` (`encoder_no_answer`, `encoder_identity_refused`, ...), `token_limit_exceeded` or `text_refused`. The critic runs without
+  examples for it; one WARNING line per call when the encoder cannot be used.
+- **The precedent pass** inserts a finding's probe already `done` when a probe of the same run and view is (`store._INSERT_PROBE`): the
+  finding is not queued again and its precedents are computed at publication.
+- `HttpEmbedder` now counts a dropped or cut answer (`http.client.HTTPException`, e.g. `IncompleteRead`, not an `OSError`) as `no_answer`:
+  in the flow it would otherwise fail the critic call.
+- **The switch.** Nothing is encoded unless `critic_context` is on, and it is off by default. The web has no control for it: it is set through
+  `appendPrecedentSetting` (administrator). Whether it is on on the server is not known from here (no database access).
+- **The consent's code digest.** `analysis/extended/flow_repair.flow_policy()` hashes `runs/extended_review.py`,
+  `precedents/candidate_context.py`, `precedents/vectors/intents.py` and other files. A release that changes any of them refuses, at the start
+  of its run, a consent accepted before it (`flow_repair_changed_requires_consent`); the user asks for a fresh estimate. Stage B changes
+  two of them; stage A1 already changed `intents.py` and was released without this being said (my omission). The worker and api logs since
+  the A1 release show no such refusal.
+- Checks: `tests/integration/precedents/test_critic_query_vectors.py` (10: a new wording gets the expert's example through the flow's vector
+  and is not encoded twice; six reasons; the switch off; the pass takes the flow's vector and reads only findings' probes; the actual `_call`
+  encodes before it reads memory). With the pass's filter removed, its test fails. Precedents, runs, flow, encode pass, wiring and `bge-embed`
+  server: `1518 passed, 2 failed`; those two and `test_reviewable_publication` ×2 fail on `HEAD` without the change (`test_advice` boundary, `test_original_deterministic` v3 digest,
+  `test_reviewable_publication` ×2 on the scratch database's leftover cases).
+
+## Stage C — moved to A2
+
+Of the three lines of temporary decision 2 (`ADR-0029`): the critic's «Прецеденты: недоступно до переезда» does not exist in the code (the
+plan-v3 critic prompt is not built); the expert's night line was replaced in A1. What remains is the stand's answer to a `review:main` task,
+`unavailable` with `until_move` (`executors/task_context.UntilMoveSource`), and the API descriptions that mention the night encoder. Both are
+the contract, so they go with A2's contract bump. A source that searches needs the task's texts, which `context_request` does not carry
+(`{input_id, text_sha256, section}`): a design of its own, not a text change.
