@@ -184,3 +184,11 @@ Worst case under the 6g limit: 3 GB of buffers + 1 GB for one index build + 3 ×
 **Checked 2026-12-09** on a throwaway container of the site's PostgreSQL image (no network, `-m 6g --shm-size 1g`): the
 server started and `pg_settings` read back 3 GB, 32 MB, 1 GB, 256 MB, 12 GB and 100; `/dev/shm` 1.0G. `docker compose
 config` renders the defaults with nothing set and the values with them set.
+
+**Applied 2026-12-09.** `a457e9f22` pushed to `main` with the owner's «да» and deployed by the timer at 07:50 MSK (only
+`postgres` recreated, with the defaults). The owner's helper then appended the values to `alpha.env` (block
+`# >>> FORK-L5 postgres settings`) and deployed the same tree at 08:05 MSK: `verify-deployed.sh` «the deployed stack IS this
+tree (a457e9f22)». Read afterwards: `postgres -c shared_buffers=3GB -c work_mem=32MB -c maintenance_work_mem=1GB -c
+autovacuum_work_mem=256MB -c effective_cache_size=12GB -c max_connections=100`, `/dev/shm` 1073741824, limit 6442450944;
+every service healthy, `/login` 200, no error in PostgreSQL's log; the worker's LISTEN connection dropped with the restart and
+was re-established within a second. Not yet done: the card's «measurement under a run after the change» (no run, `R-160n`).
