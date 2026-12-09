@@ -215,3 +215,18 @@ loads in about 12 s to 1.7 GiB; the 4g limit leaves ×1.9 over the anon peak.
 directories it created 0444 too, so user 10001 could not enter `/opt/norms-worker/hf`; both build self-checks ran as root. The
 night encoder (same image, same user) would have failed the same way; it has never run on this server. Fixed in the Dockerfile
 (`chmod -R a+rX`) with a third self-check as the image's user.
+
+**Enabled on the server 2026-12-09** (`63aa0cae4`, the owner's `l2-embed.sh`): `bge-embed` started 09:18 MSK, healthy, limit
+4294967296 bytes, 8 CPUs. Quality gate (`python -m auditmanager.norms.semantic_check --url http://bge-embed:8080 --windows 500`,
+run in the worker):
+
+```
+{"chunking_profile": "characters-v2:1200", "mean_inner_product": 1.0, "min_mean_inner_product": 0.97, "min_self_recall_at_10": 0.9, "p05_inner_product": 1.0, "self_recall_at_10": 0.992, "snapshot": "ns_01M59N8QNBVN91ACA2HCE6VE74", "verdict": "PASS", "windows": 500}
+```
+
+The query vectors equal the corpus' (the same model); the 4 windows of 500 outside their own top ten come from the index's
+approximate search, not from the model. The worker was switched at 09:40 MSK (`AUDITMANAGER_NORM_EMBED_URL=http://bge-embed:8080`,
+read with `docker inspect`), healthy, `/login` 200. `norm-embed` still runs as the way back (`l2-embed.sh back`).
+
+**Left of the card:** removing `norm-embed` and the night encoder (`ALPHA_NORM_EMBED`, `ALPHA_EMBEDDER`, `embed-window.sh` and its
+timer) once `bge-embed` has served real runs; the first-install defaults; the latency beside LLM workers (`R-160n`).
