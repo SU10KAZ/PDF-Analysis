@@ -157,3 +157,8 @@ tree with `deploy-local.sh --sha <HEAD>`, which recreates `postgres`, `api`, `wo
 | api / worker: 1.5 GB / 2.5 GB | 214 MiB idle, about 0.7 GiB with an upload / 231 MiB idle, about 1.05 GiB in a run (estimate); limits 2g / 3g |
 | A norm query p95 ≤ 0.5 s, a finding view p95 ≤ 2 s | 0.126 s and 0.541 s alone; beside LLM workers not measured |
 | A run of 150 findings and 300 norm queries ≤ 5 min | the embedder's share: 150 × 0.48 s + 300 × 0.11 s ≈ 105 s alone |
+
+**Applied 2026-12-09 07:36 MSK** by the owner (`l0-limits.sh apply`): the running tree `8e48d3030` deployed again,
+`verify-deployed.sh` «the deployed stack IS this tree», `DEPLOY OK`. Read afterwards with `docker inspect`
+(`HostConfig.Memory`): postgres 6442450944, api 2147483648, worker 3221225472, web 536870912, proxy 268435456, norm-embed
+1258291200 (not recreated); every service with a health check healthy, `/login` 200, the worker registered with one slot.
