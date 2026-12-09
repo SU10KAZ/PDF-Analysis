@@ -186,3 +186,6 @@ the contract, so they go with A2's contract bump. A source that searches needs t
   (`deploy.sh` no longer has `s3-init`).
 - Remaining for the task's check «a run on the server whose critic shows examples for new texts»: «Векторы» resumed, the switch on, and a
   v2 run.
+- `b31d314b5` (0.35.0, the switch) was pushed with the owner's «да», a fast-forward from `184e231d2`, and deployed by the timer at 23:12:
+  `web`, `api` and `worker` recreated and healthy, the server's tree `b31d314b5`, `deploy-local.sh` (with `verify-deployed.sh`) exited 0;
+  the worker registered as `0.35.0`. «Векторы» are still paused.
