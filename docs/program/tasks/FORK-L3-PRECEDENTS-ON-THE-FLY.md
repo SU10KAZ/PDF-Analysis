@@ -172,3 +172,17 @@ plan-v3 critic prompt is not built); the expert's night line was replaced in A1.
 `unavailable` with `until_move` (`executors/task_context.UntilMoveSource`), and the API descriptions that mention the night encoder. Both are
 the contract, so they go with A2's contract bump. A source that searches needs the task's texts, which `context_request` does not carry
 (`{input_id, text_sha256, section}`): a design of its own, not a text change.
+
+## Stage B — release (2026-12-09)
+
+- `184e231d2` (with `a123efa9a`, `9a0fbddd8`) was pushed to `origin/main` with the owner's «да», a fast-forward from `0daa030d4`. No
+  migration: the timer deployed it at 22:25. `worker` and `api` were recreated and are healthy; the server's tree is `184e231d2`;
+  `deploy-local.sh`, which runs `verify-deployed.sh`, exited 0. The worker log at start: the encoder's address, then «paused («Векторы»)».
+- The 30-minute watch for the first encoded round after the owner's resume (18:26–18:56) saw none: «Векторы» were still paused.
+- **The switch in the web** (owner's choice): «Расширенные исполнители › Прецеденты и векторы» shows «Примеры экспертов для критика» with
+  «Включить»/«Выключить» above the refusal labels by section (`web/src/_pages/workers/ui/critic-context-switch.tsx`). It is the new capability
+  of `0.35.0`. Checks: `web/tests/unit/workers/critic-context.test.ts` (5), the workers tests (`510 passed`), `tsc`, `eslint`, the release
+  notes' form and screen tests. `test_deployment_flow::test_one_shot_service_is_between_migrate_and_api` fails on `HEAD` without the change
+  (`deploy.sh` no longer has `s3-init`).
+- Remaining for the task's check «a run on the server whose critic shows examples for new texts»: «Векторы» resumed, the switch on, and a
+  v2 run.
