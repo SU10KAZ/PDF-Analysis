@@ -232,6 +232,11 @@ if argv[:1] == ["compose"]:
             elif gate == 1:
                 out("access-check GATE DEFAULT CREDENTIAL: login=admin user_uid=usr_x\n")
             sys.exit(gate)
+        if any("inventory-external.py" in word for word in rest):
+            # `FORK-L8`: the external bucket, listed by the site's own client in a one-off `api` container.
+            sys.stderr.write(state.get("external_err", ""))
+            out(state.get("external_output", ""))
+            sys.exit(int(state.get("external_exit", 0)))
         if "api" in rest:
             with open(os.environ["STUB_LOG"] + ".verify-input", "w", encoding="utf-8") as handle:
                 handle.write(drain())
@@ -1778,19 +1783,101 @@ def test_capacity_prints_every_field(tmp_path: Path) -> None:
     assert stand.compose_calls("stop") == [], "capacity stopped something"
 
 
-@pytest.mark.parametrize("mode", ["external", "anything-else"])
-def test_with_an_external_store_no_inventory_is_taken_from_the_in_stack_one(tmp_path: Path, mode: str) -> None:
-    """`FORK-LS3`: the in-stack MinIO is not the site's store then; listing it would inventory the wrong store."""
+#: `FORK-L8`: what the site's own client prints for an external bucket, in the bucket's order (not sorted), ending whole.
+EXTERNAL_LINES = "".join(f"{key}\t{size}\t{etag}\n" for key, size, etag in (
+    ("temporary/tok1", 5, "e3"), ("blobs/BB/BB/" + "B" * 26, 80, "e2"), ("blobs/AA/AA/" + "A" * 26, 120, "e1-2"),
+)) + "inventory-external: complete\n"
+
+
+def _external(stand: Stand, **state: object) -> None:
+    env = stand.checkout / "infra/deploy/env/alpha.env"
+    env.write_text(env.read_text() + "ALPHA_S3_MODE=external\n")
+    stand.set_state(**{"external_output": EXTERNAL_LINES, **state})
+
+
+def _external_runs(stand: Stand) -> list[list[str]]:
+    return [call for call in stand.docker_calls()
+            if call[:1] == ["compose"] and "run" in call and any("inventory-external.py" in word for word in call)]
+
+
+def test_an_external_store_is_inventoried_by_the_sites_own_client(tmp_path: Path) -> None:
+    """`FORK-L8`: with the objects in an external bucket (`FORK-LS3`) the copy still takes its inventory -- through the site's own
+    settings in a one-off `api` container, never through the in-stack MinIO -- in the mc listing's form, sorted."""
+    stand = _stage(tmp_path)
+    stamp = _dump(stand)
+    _external(stand)
+    ran = _copy_key(stand, f"inventory-s3 {stamp}")
+    assert ran.code == 0, (ran.out, ran.err)
+    assert ran.value("objects") == "3" and ran.value("bytes") == "205"
+    listed = (stand.copy / stamp / "inventory.tsv").read_text().splitlines()
+    assert listed == sorted(listed) and listed[0].split("\t") == ["blobs/AA/AA/" + "A" * 26, "120", "e1-2"]
+    assert stand.rec()["inventory"]["count"] == 3
+    [run] = _external_runs(stand)
+    assert "--no-deps" in run and run[run.index("--entrypoint") + 1:run.index("--entrypoint") + 3] == ["python", "api"]
+    assert not [call for call in stand.docker_calls() if "s3-init" in call], "the in-stack store was asked"
+    assert _copy_key(stand, "capacity").value("bucket_objects") == "3"
+
+
+@pytest.mark.parametrize(("case", "state", "words"), [
+    ("cut short", {"external_output": EXTERNAL_LINES.replace("inventory-external: complete\n", "")}, "not whole"),
+    ("a line that is not an object", {"external_output": "a key with spaces\t1\tx\n" + EXTERNAL_LINES}, "not whole"),
+    ("a size that is not a number", {"external_output": "blobs/x\t-1\tx\n" + EXTERNAL_LINES}, "not whole"),
+    ("a line after the end", {"external_output": EXTERNAL_LINES + "blobs/late\t1\tx\n"}, "not whole"),
+    ("the client failed", {"external_exit": 1, "external_err": "EndpointConnectionError: Could not connect\n"},
+     "could not be listed: EndpointConnectionError"),
+])
+def test_an_external_listing_that_is_not_whole_writes_no_inventory(tmp_path: Path, case: str, state: dict, words: str) -> None:
+    stand = _stage(tmp_path)
+    stamp = _dump(stand)
+    _external(stand, **state)
+    ran = _copy_key(stand, f"inventory-s3 {stamp}")
+    assert ran.code != 0 and "inventory-read" in ran.err and words in ran.err, (case, ran.out, ran.err)
+    assert not (stand.copy / stamp / "inventory.tsv").exists() and stand.rec()["inventory"] is None, case
+    assert _copy_key(stand, "capacity").value("bucket_objects") == "unknown", case
+
+
+def test_a_store_mode_that_names_no_store_is_not_listed(tmp_path: Path) -> None:
+    """`FORK-LS3`: a word neither local nor external names no store; listing the in-stack MinIO would inventory the wrong one."""
     stand = _stage(tmp_path)
     stamp = _dump(stand)
     env = stand.checkout / "infra/deploy/env/alpha.env"
-    env.write_text(env.read_text() + f"ALPHA_S3_MODE={mode}\n")
+    env.write_text(env.read_text() + "ALPHA_S3_MODE=anything-else\n")
     ran = _copy_key(stand, f"inventory-s3 {stamp}")
-    assert ran.code != 0 and "inventory-read" in ran.err and f"ALPHA_S3_MODE is '{mode}'" in ran.err, (ran.out, ran.err)
+    assert ran.code != 0 and "inventory-read" in ran.err and "ALPHA_S3_MODE is 'anything-else'" in ran.err, (ran.out, ran.err)
     assert not (stand.copy / stamp / "inventory.tsv").exists()
-    assert not [c for c in stand.docker_calls() if "s3-init" in c], "the in-stack store was still asked"
-    ran = _copy_key(stand, "capacity")
-    assert ran.value("bucket_objects") == "unknown"
+    assert not [call for call in stand.docker_calls() if "s3-init" in call] and not _external_runs(stand)
+
+
+def test_the_external_listing_program_prints_every_page_with_the_etag_unquoted(tmp_path: Path) -> None:
+    """The program the `api` container runs, against a stand-in client: every page (an empty one too), the bucket the site is configured
+    for, the access key as configured (Cloud.ru's ``tenant:key``), the ETag without quotes, and the closing line."""
+    root = Path(__file__).resolve().parents[3]
+    text = (root / "infra/deploy/copy-serve.sh").read_text(encoding="utf-8")
+    program = text[text.index("# >>> inventory-external.py"):text.index("# <<< inventory-external.py")]
+    prelude = """
+import boto3
+PAGES = [{"Contents": [{"Key": "b/2", "Size": 7, "ETag": '"abc"'}]}, {"KeyCount": 0},
+         {"Contents": [{"Key": "a/1", "Size": 0, "ETag": '"d41d-2"'}]}]
+class _Paginator:
+    def paginate(self, **request):
+        assert request == {"Bucket": "bucket-x"}, request
+        return iter(PAGES)
+class _Client:
+    def get_paginator(self, name):
+        assert name == "list_objects_v2", name
+        return _Paginator()
+def _client(service, **settings):
+    assert service == "s3" and settings["endpoint_url"] == "https://s3.example.invalid", settings
+    assert settings["aws_access_key_id"] == "tenant:key" and settings["aws_secret_access_key"] == "secret", "the configured pair"
+    return _Client()
+boto3.client = _client
+"""
+    env = {**os.environ, "S3_ENDPOINT_URL": "https://s3.example.invalid", "S3_REGION": "ru-central-1",
+           "S3_ACCESS_KEY_ID": "tenant:key", "S3_SECRET_ACCESS_KEY": "secret", "S3_BUCKET": "bucket-x",
+           "PYTHONPATH": os.pathsep.join(filter(None, (str(root / "src"), os.environ.get("PYTHONPATH"))))}
+    ran = subprocess.run([sys.executable, "-c", prelude + program], env=env, capture_output=True, text=True, cwd=tmp_path, check=False)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "b/2\t7\tabc\na/1\t0\td41d-2\ninventory-external: complete\n"
 
 
 def test_the_extracted_script_acts_on_alpha_checkout(tmp_path: Path) -> None:

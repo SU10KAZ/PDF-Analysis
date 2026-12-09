@@ -109,3 +109,29 @@ Checks run (throwaway database):
 - Not run: ruff and mypy (not installed in the virtual environment).
 
 Not done here: deployment (needs the owner's «да» for the SHA; the migration runs in the deploy step); `EXPLAIN` on the server's real data.
+
+## Release (2026-12-09)
+
+- `821038555` was pushed to `origin/main` with the owner's «да». The timer's deploy ended with status 3 before the build: the
+  checkout moved to `821038555`, every container kept running the previous images, the database stayed at `0074`. The
+  deploy log is root-only; the reason follows from the code: `deploy.sh`'s guard `stand-copy-fresh` refuses a deploy that migrates
+  a stand holding real data (the `real_data` marker, written on 2026-11-30 by `FORK-L9C`'s import attestation) without an open copy
+  attested `publish <this SHA>` and dumped at most 24 hours before (`R-146t`). `FORK-L9D` met the same refusal and released through
+  the owner's `.local/handoff/l9-release.sh run` (copy, restore test, `attest … publish`, `deploy-local.sh --sha`, `resume`).
+- That way was closed by `FORK-LS3`: with `ALPHA_S3_MODE=external`, `copy-serve.sh inventory-s3` refused (it listed only the
+  in-stack MinIO), and both `attest` (`inventory-taken`) and `restore-test.sh` (`inventory-matches-record`) need the inventory.
+  No migration could be released on this server.
+- Fix (owner's poll, 2026-12-09: «Достроить опись»): in `external` mode `list_bucket` runs a read-only program in a one-off `api`
+  container (`--no-deps`) with the site's own `S3StorageSettings.from_env()`, prints `<key>\t<size>\t<etag>` (the ETag unquoted, as
+  mc's), ends with a line saying the listing is whole, and the shell refuses a listing without it or with any other line
+  (`inventory-read`). `capacity` counts the external bucket the same way. An unknown `ALPHA_S3_MODE` word still refuses.
+- Checked, and not: `docker compose start api` with the base file only (as `copy-serve.sh resume` calls it) starts `api` although its
+  `s3` dependency has no container -- shown on a throwaway compose project with compose 2.40.3, so `resume` needs no overlay.
+  The listing against Cloud.ru itself is not run from here (no access to the server's environment); the program is checked against a
+  stand-in client, and the shell against the `docker` stub.
+- Tests: `tests/integration/composition/test_stand_copy_refusals.py` (the external inventory; five ways a listing is not whole; an
+  unknown mode; the program against a stand-in client; the cut-short case shown able to fail by deleting the completeness check)
+  175 passed, 2 skipped; `test_stand_copy_fresh.py`, `test_default_credential_gate.py`, `norms/bundle/test_copy_record.py` 166 passed.
+- The release: the fix's commit is pushed (its own deploy is refused the same way, which moves the checkout to the fixed
+  `copy-serve.sh`), then the owner runs `sudo bash .local/handoff/l9-release.sh run`: the site stops for the dump, the restore test runs,
+  the copy is attested for the published SHA, `deploy-local.sh` deploys it, the site resumes.

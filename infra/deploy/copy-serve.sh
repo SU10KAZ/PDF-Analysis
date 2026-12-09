@@ -568,22 +568,73 @@ verb_capacity() {
     echo "need (W54-PLAN.md 3.9, P4): staging >= bundle + dump + 2 GiB; Docker volumes >= objects + db_growth_bytes + 2 GiB"
 }
 
+# `FORK-L8` (2026-12-09): the listing of an external bucket. The site's own settings (`S3StorageSettings.from_env()`) in a
+# one-off `api` container: the `S3_*` values the `api` service runs with, so the store listed is the store the site writes.
+# Read-only (`list_objects_v2`); the same line as the mc listing, the ETag without its quotes; the last line says the
+# listing is whole, so a listing cut short is a failure and never a smaller inventory.
+inventory_external_program() {
+    cat <<'PY'
+# >>> inventory-external.py
+import boto3
+from botocore.config import Config
+
+from auditmanager.storage import S3StorageSettings
+
+settings = S3StorageSettings.from_env()
+client = boto3.client(
+    "s3", endpoint_url=settings.endpoint_url, region_name=settings.region,
+    aws_access_key_id=settings.access_key_id, aws_secret_access_key=settings.secret_access_key,
+    config=Config(signature_version="s3v4", s3={"addressing_style": "path"}, connect_timeout=10, read_timeout=60,
+                  retries={"max_attempts": 5, "mode": "standard"}),
+)
+for page in client.get_paginator("list_objects_v2").paginate(Bucket=settings.bucket):
+    for item in page.get("Contents", ()):
+        print(f"{item['Key']}\t{item['Size']}\t{str(item.get('ETag', '')).strip(chr(34))}")
+print("inventory-external: complete")
+# <<< inventory-external.py
+PY
+}
+
 # The bucket, one object per line: `<key>\t<size>\t<etag>`, sorted, into BUCKET_LISTING.
-# Read through the stack's own mc image on the stack's network; the credentials stay in
-# its environment. Fails (BUCKET_ERROR says why) unless every line was a listed object.
+# In the in-stack mode, read through the stack's own mc image on the stack's network; the
+# credentials stay in its environment. In the external mode, through the site's own client
+# (above). Fails (BUCKET_ERROR says why) unless every line was a listed object.
 BUCKET_LISTING=""
 BUCKET_ERROR=""
 list_bucket() {
-    local raw
+    local raw mode errors
     BUCKET_LISTING=""
-    # `FORK-LS3`: with the objects in an external bucket the in-stack MinIO is not the site's store; listing it
-    # would inventory the wrong store. The listing fails instead, so `inventory-s3` refuses (`inventory-read`).
-    local mode
     mode="$(configured ALPHA_S3_MODE)"
-    if [ -n "$mode" ] && [ "$mode" != local ]; then
-        BUCKET_ERROR="ALPHA_S3_MODE is '$mode': the objects are not in the in-stack store this listing reads."
-        return 1
-    fi
+    case "$mode" in
+        ''|local) ;;
+        external)
+            errors="$(mktemp)"
+            if ! raw="$(compose run --rm --no-deps -T --entrypoint python api -c "$(inventory_external_program)" \
+                    < /dev/null 2> "$errors")"; then
+                BUCKET_ERROR="the external bucket could not be listed: $(head -n 3 -- "$errors")"
+                rm -f -- "$errors"
+                return 1
+            fi
+            rm -f -- "$errors"
+            if ! BUCKET_LISTING="$(printf '%s\n' "$raw" | awk -F'\t' '
+                    /^[[:space:]]*$/ { next }
+                    $0 == "inventory-external: complete" { whole = 1; next }
+                    whole { bad = 1 }
+                    NF == 3 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/ && $2 ~ /^(0|[1-9][0-9]*)$/ { print; next }
+                    { bad = 1 }
+                    END { exit (bad || !whole) }' | sort)"; then
+                BUCKET_LISTING=""
+                BUCKET_ERROR="the external listing was not whole, or a line of it was not <key> <size> <etag>."
+                return 1
+            fi
+            return 0
+            ;;
+        *)
+            # `FORK-LS3`: a word that names no store this listing can read; listing the in-stack MinIO would inventory the wrong store.
+            BUCKET_ERROR="ALPHA_S3_MODE is '$mode': neither local nor external, so which store holds the objects is unknown."
+            return 1
+            ;;
+    esac
     # The program is a literal; the container's own environment supplies the values.
     # shellcheck disable=SC2016
     if ! raw="$(compose run --rm --no-deps -T --entrypoint sh s3-init -c \
