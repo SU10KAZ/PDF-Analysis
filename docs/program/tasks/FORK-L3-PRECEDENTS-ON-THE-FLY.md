@@ -204,3 +204,16 @@ Owner's choice: remove, as a minor 1.63.0 with a strict-reading note (as `R-154h
   guard reports, and I had not run it then (my omission).
 - **Docs:** `ADR-0029` history (temporary decision 2 ended on the fork), `CURRENT_STATE.md` facts, the window tests rewritten to show that
   no stored window state holds a claim, a run or a summary.
+- **Consent:** `precedents/settings.py` is in the flow's consent digest (`analysis/extended/flow_repair.flow_policy`), so a v2 consent
+  accepted before the release is refused (`flow_repair_changed_requires_consent`) and the user asks for a fresh estimate.
+- **My error, found before the commit:** the uncommitted edit of `precedents/vectors/repository.py` had cut off the file after
+  `set_paused` (the queue, the probes and `import_vectors`); unit tests did not see it. Restored from `HEAD`, and every changed file's
+  definitions compared with `HEAD`: only the window's are gone.
+- **Checks:** web `tsc` 0, eslint 0 on the touched files, vitest 28 files / 600 (the language guard 32/32 after the switch's states),
+  `api:verify` OK (333 operations), `frontend-lock.guard` 8/8. Python unit (precedents, executors, bootstrap, comparison work, run wait
+  cells, flow repair): 2497 passed; 5 fail on a clean `HEAD` too (`test_capacity_pins`, `test_pool_lock_and_pins`,
+  `test_memory_geometry_reads` ×3) plus the known `test_advice` boundary. `tests/contract`: against a clean `HEAD` worktree no new
+  failure after the prose counts were re-measured (`ALPHA_ROADMAP.md`, `api/app.py`, `api/routers/declarations.py`); the two that need
+  a clean checkout pass after the commit. Integration on the scratch PostgreSQL (jobs vector suites, claim gates, precedents, executor
+  context, the seal migration): 188 passed, 2 errors that need S3 (not on this host).
+- Commits: `c68a378b4` (A2), `3bf8e8ae0` (the lock resealed).
