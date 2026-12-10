@@ -1,7 +1,7 @@
 {
   "lock_version": 1,
   "purpose": "Everything a later regeneration needs to prove the committed API client matches its input: the toolchain pins, the exact generator invocation, and the exact OpenAPI bytes the client was generated from. Verified by web/tests/guards/frontend-lock.guard.test.ts, which recomputes every digest here and fails if one has moved.",
-  "owner": "FORK-L9A-IRD-SECTION",
+  "owner": "FORK-L3",
   "toolchain": {
     "node": "22.23.1",
     "npm": "10.9.8",
@@ -16,18 +16,18 @@
   },
   "openapi": {
     "path": "contracts/api/v1/openapi.json",
-    "sha256": "376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14",
-    "content_commit": "69496bcff01535834f1dd02b79696bf26f8fe7cb",
-    "content_commit_subject": "feat(sections): the storage-only section ИРД — contract 1.62.0, migration 0073 (FORK-L9A-IRD-SECTION, R-159e)",
+    "sha256": "854aedac4c7a1abc9c0979472e10939b7b162e0c03d98b339bb1df3612e9d17b",
+    "content_commit": "c68a378b411e1362dfd200cbe320953756b6e0eb",
+    "content_commit_subject": "feat(fork): FORK-L3 A2 — contract 1.63.0 removes the night window of the vectors",
     "dispatch_named_commit": "ccf8d47bd4dedb4ffc2eb613fba28267f4557202",
-    "commit_note": "Resealed by FORK-L9A-IRD-SECTION: contract 1.62.0, on top of 1.61.0. One schema, no operation: DocumentSection (ProjectSection and the storage-only IRD) replaces ProjectSection in the document, classification, section-review, dashboard-breakdown and version-comparison shapes and the listDocuments filter; SectionReview.options holds 16.",
+    "commit_note": "Resealed by FORK-L3 (A2): contract 1.63.0, on top of 1.62.0. Two schemas removed, no operation: VectorWindow and VectorWindowState; VectorControl loses window_state, window_reason, window_changed_at and window; RunWaitCause and PrecedentSettingName lose vector_window (the night window of the vectors is retired; owner ruling 2026-12-10, a minor with a strict-reading note). Generated with node 20 (the pinned 22.23.1 is not on the host); the generator has no dependencies and api:verify passed.",
     "openapi_version": "3.1.0",
     "info_version": "1.63.0",
     "paths": 304,
     "operations": 333,
-    "component_schemas": 827,
+    "component_schemas": 825,
     "snapshot": "web/openapi/openapi.json",
-    "snapshot_sha256": "376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14",
+    "snapshot_sha256": "854aedac4c7a1abc9c0979472e10939b7b162e0c03d98b339bb1df3612e9d17b",
     "read_only": "The generated client and mirror come from the authored C4 contract; verify exact bytes before integration."
   },
   "generator": {
@@ -42,10 +42,10 @@
   "generated": {
     "directory": "web/src/shared/api/generated",
     "files": {
-      "client.gen.ts": "d4aa2cce2a1eda69f548d60831de27440bbdf4ec826322d82e283b7e38e78936",
-      "index.ts": "d21f9fcf599bfcbc6508d77e429850e4f00133dae09535fdfe59f927ff7da0cd",
-      "operations.gen.ts": "5a2c8bd88baf72393144997c270bbec91681d24cbc8f890faa1ae2348fb30ea0",
-      "types.gen.ts": "5aafe886e9713fd35a2a4caf246d6d21b8b905b4c6b95fded94f51d1dcd970ee"
+      "client.gen.ts": "80f67b340358f5258e543158cd6c38f172dc82e09abd228c218b1a3fd7eed1e1",
+      "index.ts": "73ea96ac801882061004e047dcc29b3a75a2ea65a1d69958e440cd60d8decf72",
+      "operations.gen.ts": "5a983d87af4d8020b4cc347b0c16f0733c784a2964c00a938acffa5dc71a3c7a",
+      "types.gen.ts": "80b34d5ce590f36b662e738f64a1f14cad5c5530b5fccf7adf61d86319be9747"
     },
     "hand_editing": "forbidden; every file carries a do-not-edit header and the drift guard compares bytes"
   },
