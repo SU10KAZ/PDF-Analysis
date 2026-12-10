@@ -4,7 +4,7 @@ runner's and lives in ``api/routers/runner.py`` (`CTX-STAND`).
 ====================================  =================================================================================================
 ``getRunPrecedents``                  ``expert`` or ``admin``; the labels of the findings of a run and the queue «Рекомендовано снять»
 ``getFindingPrecedents``              ``expert`` or ``admin``; the card of a finding: label, hints, similar cases, possible norms
-``getVectorControl``                  ``expert`` or ``admin``; whether the vectors are paused and the state of the night window
+``getVectorControl``                  ``expert`` or ``admin``; whether the vectors are paused
 ``setVectorPaused``                   ``admin``, keyed; pause the vectors or resume them, journalled with the actor
 ``listPrecedentSettings``             ``admin``; the switches and settings of the programme and their journal
 ``appendPrecedentSetting``            ``admin``, keyed; a new revision of a setting
@@ -153,10 +153,10 @@ def build_precedent_routes(
     @router.get(
         "/vector-control", operation_id="getVectorControl", tags=_TAGS,
         response_model=models.VectorControl,
-        responses={**success(200, "Whether the vectors are paused, the state of the night window and the window."),
+        responses={**success(200, "Whether the vectors are paused and since when."),
                    **envelope_responses(401, 403, 500, 503)},
         description=(
-            "`CRIT-SEAL-50` (plan-v5 section 5): the pause of the vectors and the state of the night window. The queued and poisoned jobs "
+            "`CRIT-SEAL-50` (plan-v5 section 5): the pause of the vectors (the night window is removed, 1.63.0). The queued and poisoned jobs "
             "are shown to an administrator only. `role:admin|expert`; the viewer is denied."
         ),
     )
@@ -171,7 +171,7 @@ def build_precedent_routes(
         responses={**success(200, "The control with the pause as it now stands."),
                    **envelope_responses(401, 403, 409, 422, 500, 503, descriptions={409: STATE_CONFLICT_DESCRIPTION})},
         description=(
-            "`CRIT-SEAL-50` (plan-v5 section 5): pause the vectors or resume them. On a pause the night window does not start and the queue "
+            "`CRIT-SEAL-50` (plan-v5 section 5): pause the vectors or resume them. While they are paused nothing is encoded and the queue "
             "keeps filling. Each change is an append-only event with its actor and time; setting the value already in force answers the "
             "control as it stands. `role:admin`, `Idempotency-Key` required."
         ),
@@ -190,7 +190,7 @@ def build_precedent_routes(
         responses={**success(200, "The revision in force of each setting and the journal."), **envelope_responses(401, 403, 500, 503)},
         description=(
             "`CRIT-SEAL-50` (plan-v5 sections 3.1 and 3.6): the switches (`one_list`, `critic_context`, `section_labels`; every one is off "
-            "while nothing is journalled), the stop words, the night window and the thresholds, and the journal of their changes. "
+            "while nothing is journalled), the stop words and the thresholds, and the journal of their changes. "
             "`role:admin`."
         ),
     )

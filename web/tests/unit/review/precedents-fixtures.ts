@@ -24,9 +24,7 @@ export const runPrecedents = (items: readonly PrecedentFindingLabel[], over: Par
   run_id: RUN_ID, available: items.length > 0, items: [...items], pass_state: 'done', revision: 1, ...over,
 });
 
-export const vectorControl = (window: VectorControl['window']): VectorControl => ({
-  paused: false, window, window_changed_at: '2026-11-10T20:00:00Z', window_state: 'closed',
-});
+export const vectorControl = (over: Partial<VectorControl> = {}): VectorControl => ({ paused: false, ...over });
 
 export function cardOf(findingUid: string, over: Partial<FindingPrecedents> = {}): FindingPrecedents {
   return { finding_uid: findingUid, run_id: RUN_ID, available: true, hints: [], cases: [], possible_norms: [], ...over };

@@ -1,4 +1,4 @@
-"""The SQL of the night encoder: the control row, the queue of intents and the vectors (`ADR-0029` decision 8, migration ``0064``).
+"""The SQL of the encoder: the control row, the queue of intents and the vectors (`ADR-0029` decision 8, migration ``0064``).
 
 Every function takes the caller's session and ends no transaction: the pass and the routes decide what is one unit of work. What the database
 guards itself is relied on, not repeated (the unit norm of a vector, the pair of a state and its reason, the number of an event without a gap,
@@ -7,7 +7,6 @@ the forget guard that refuses a new row for a forgotten case), and a row the dat
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,43 +27,31 @@ from auditmanager.precedents.vectors.intents import (
     input_sha256,
     pgvector_literal,
 )
-from auditmanager.precedents.vectors.window import DEFAULT_WINDOW, SETTING_NAME, WindowSetting, parse_setting
 from auditmanager.shared.identity import DecisionMemoryEmbeddingIntentId, VectorControlEventId
 
 __all__ = [
     "ControlRow", "IntentText", "ImportOutcome", "ProbeText", "add_intents_for_new_cases", "bump_attempts", "count_intents", "count_pending_work",
     "import_vectors", "lock_control", "mark_poisoned", "mark_probes_poisoned", "pending_intent_texts", "pending_probe_texts", "read_control",
-    "read_window_setting", "running_work", "set_paused", "set_window_state",
+    "set_paused",
 ]
 
 #: One tick adds at most this many intents; a backfill of many cases takes as many ticks as it needs.
 BACKFILL_BATCH: Final[int] = 500
-#: At most this many texts go to the encoder in one round. ``embed-texts`` is all or nothing (it keeps no partial answer), so a round is sized to
-#: end in minutes, not hours: a window that is cut short loses one round and not the night, and a long queue is several rounds of the same night.
+#: The default number of pending texts read at once; the encode pass asks for its own round's size.
 EXPORT_LIMIT: Final[int] = 500
 
-_CONTROL = text(
-    "SELECT paused, paused_since, window_state, window_reason, window_changed_at FROM vector_control WHERE control_key = 'default'"
-)
-_LOCK_CONTROL = text(
-    "SELECT paused, paused_since, window_state, window_reason, window_changed_at FROM vector_control "
-    "WHERE control_key = 'default' FOR UPDATE"
-)
+#: `FORK-L3` A2: the night window's columns (``window_state``, ``window_reason``, ``window_changed_at``) stay in the table, ``closed``, and are
+#: no longer read; a later migration may drop them.
+_CONTROL = text("SELECT paused, paused_since FROM vector_control WHERE control_key = 'default'")
+_LOCK_CONTROL = text("SELECT paused, paused_since FROM vector_control WHERE control_key = 'default' FOR UPDATE")
 _NEXT_EVENT = text("SELECT COALESCE(MAX(event_no), 0) + 1 FROM vector_control_event WHERE control_key = 'default'")
 _INSERT_EVENT = text(
     "INSERT INTO vector_control_event (control_event_id, control_key, event_no, kind, reason, actor_user_uid) "
     "VALUES (:event_id, 'default', :event_no, :kind, :reason, :actor)"
 )
-_SET_WINDOW = text(
-    "UPDATE vector_control SET window_state = :state, window_reason = :reason, window_changed_at = COALESCE(:at, clock_timestamp()) "
-    "WHERE control_key = 'default'"
-)
 _SET_PAUSED = text(
     "UPDATE vector_control SET paused = :paused, "
     "paused_since = CASE WHEN :paused THEN clock_timestamp() ELSE NULL END WHERE control_key = 'default'"
-)
-_WINDOW_SETTING = text(
-    "SELECT value FROM precedent_setting_event WHERE setting_name = :name ORDER BY revision DESC LIMIT 1"
 )
 #: Cases that are not forgotten and have neither an intent nor a vector for the view: the backfill (plan-v5 section 5, «Добор»). A forgotten
 #: case takes no new row (the database refuses it), so it is left out here rather than refused one by one.
@@ -151,12 +138,6 @@ _PROBES_DONE = text(
     "model_revision = :model, state_changed_at = clock_timestamp() "
     "WHERE embedding_profile = :profile AND input_sha256 = :digest AND state = 'pending'"
 )
-#: Work that holds the memory the encoder needs: a run's Job that is leased or running, and a comparison attempt that is. A Job in
-#: ``retry_wait`` or ``queued`` holds none (and while the window is open it is not issued either).
-_RUNNING_WORK = text(
-    "SELECT (SELECT count(*) FROM job WHERE state IN ('leased', 'running')) "
-    "+ (SELECT count(*) FROM comparison_work_attempt WHERE state IN ('created', 'leased', 'running'))"
-)
 
 
 POISON_FINDING_MISSING: Final[str] = "finding_missing"
@@ -166,13 +147,10 @@ POISON_FINDING_MISSING: Final[str] = "finding_missing"
 class ControlRow:
     paused: bool
     paused_since: datetime | None
-    window_state: str
-    window_reason: str | None
-    window_changed_at: datetime
 
 
 def _control(row: Any) -> ControlRow:
-    return ControlRow(bool(row[0]), row[1], str(row[2]), None if row[3] is None else str(row[3]), row[4])
+    return ControlRow(bool(row[0]), row[1])
 
 
 def read_control(session: Session) -> ControlRow:
@@ -197,42 +175,10 @@ def _append_event(session: Session, *, kind: str, reason: str | None, actor: str
     })
 
 
-_WINDOW_EVENT: Final[dict[str, str]] = {
-    "closed": "window_closed", "draining": "window_draining", "encoding": "window_encoding", "skipped": "window_skipped",
-}
-
-
-def set_window_state(session: Session, *, state: str, reason: str | None = None, at: datetime | None = None) -> None:
-    """Move the window to ``state`` and journal it. The caller holds the control row (:func:`lock_control`). A reason belongs to ``skipped``
-    and only to it (the database pairs them).
-
-    ``at`` is the moment the pass looked at (the worker's clock): ``window_changed_at`` is compared with the window's own span, which is the
-    worker's clock too, so the two agree whatever the database's clock says (a pass run against a made-up moment in a test, a clock that is
-    seconds apart on another host). Without it the database's time is used."""
-    if (state == "skipped") != (reason is not None):
-        raise ValueError("a skipped window has a reason and no other state has one")
-    session.execute(_SET_WINDOW, {"state": state, "reason": reason, "at": at})
-    _append_event(session, kind=_WINDOW_EVENT[state], reason=reason, actor=None)
-
-
 def set_paused(session: Session, *, paused: bool, actor: str) -> None:
     """Pause the vectors or resume them, journalled with the administrator. The caller holds the control row."""
     session.execute(_SET_PAUSED, {"paused": paused})
     _append_event(session, kind="paused" if paused else "resumed", reason=None, actor=actor)
-
-
-def read_window_setting(session: Session) -> WindowSetting:
-    """The window in force: the latest revision of ``vector_window``, or the default while nothing is journalled."""
-    row = session.execute(_WINDOW_SETTING, {"name": SETTING_NAME}).first()
-    if row is None:
-        return DEFAULT_WINDOW
-    value = row[0]
-    return parse_setting(json.loads(value) if isinstance(value, str) else value)
-
-
-def running_work(session: Session) -> int:
-    """How many Jobs and comparison attempts are running now."""
-    return int(session.execute(_RUNNING_WORK).scalar_one())
 
 
 def count_intents(session: Session) -> tuple[int, int]:
@@ -242,8 +188,8 @@ def count_intents(session: Session) -> tuple[int, int]:
 
 
 def count_pending_work(session: Session) -> int:
-    """Everything the encoder is waiting to be given: the pending intents of the cases and the pending probes of the findings. The window opens for
-    this, not for the intents alone (`PREC-PASS`): a finding whose vector is the only thing missing is work too."""
+    """Everything the encoder is waiting to be given: the pending intents of the cases and the pending probes of the findings. The encode pass
+    works for this, not for the intents alone (`PREC-PASS`): a finding whose vector is the only thing missing is work too."""
     probes = int(session.execute(_PROBES_COUNT, {"profile": EMBEDDING_PROFILE}).scalar_one())
     return count_intents(session)[0] + probes
 

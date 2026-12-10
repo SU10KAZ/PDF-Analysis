@@ -2464,8 +2464,6 @@
       "UploadPriceListRequest",
       "UserUid",
       "VectorControl",
-      "VectorWindow",
-      "VectorWindowState",
       "VendorListEntry",
       "VendorListId",
       "VendorListMode",
@@ -2504,5 +2502,5 @@
     "stored_vocabulary": 25
   },
   "migration_head": "0075_precedent_halfvec",
-  "contract_version": "1.62.0"
+  "contract_version": "1.63.0"
 }

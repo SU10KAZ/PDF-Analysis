@@ -189,3 +189,18 @@ the contract, so they go with A2's contract bump. A source that searches needs t
 - `b31d314b5` (0.35.0, the switch) was pushed with the owner's «да», a fast-forward from `184e231d2`, and deployed by the timer at 23:12:
   `web`, `api` and `worker` recreated and healthy, the server's tree `b31d314b5`, `deploy-local.sh` (with `verify-deployed.sh`) exited 0;
   the worker registered as `0.35.0`. «Векторы» are still paused.
+
+## Stage A2 — result (2026-12-10)
+
+Owner's choice: remove, as a minor 1.63.0 with a strict-reading note (as `R-154h`).
+- **Contract 1.63.0** (`contracts/api/v1/README.md`): `VectorWindow`, `VectorWindowState`, `VectorControl`'s four window members,
+  `RunWaitCause.vector_window` and `PrecedentSettingName.vector_window` removed; 304 / 333 / 825. No migration: `vector_control`'s window
+  columns and the journal's CHECK stay, unread; a `vector_window` revision journalled before is neither current nor an event.
+- **Code:** `precedents/vectors/{wait,window}.py` deleted; the claim (`jobs/repository._NEXT_JOB`), the comparison gate and the planned
+  run's status no longer read the window; the encode pass no longer closes a window left open (nothing reads it). Stage C: the stand's
+  `until_move` is `similar_cases_not_available` (`executors/task_context.NoSearchSource`) and the descriptions no longer name the night.
+- **Web:** the client regenerated; `run-wait-cells.ts` loses «идёт ночное окно векторов»; fixtures without the window. The language
+  guard also covers the critic switch's three states (loading, unread, refused): 0.35.0 added a loading branch no state rendered, which the
+  guard reports, and I had not run it then (my omission).
+- **Docs:** `ADR-0029` history (temporary decision 2 ended on the fork), `CURRENT_STATE.md` facts, the window tests rewritten to show that
+  no stored window state holds a claim, a run or a summary.

@@ -36,7 +36,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from auditmanager.precedents.vectors import repository as store
 from auditmanager.precedents.vectors.embedder import EmbedderUnavailable, TextEmbedder
 from auditmanager.precedents.vectors.intents import POISON_DIGEST_MISMATCH, input_sha256
-from auditmanager.precedents.vectors.window import STATE_CLOSED, STATE_DRAINING, STATE_ENCODING
 
 __all__ = [
     "BACKFILL_ROUNDS", "FAILURE_BACKOFF_SECONDS", "REFRESH_SECONDS", "TEXTS_PER_ROUND", "RoundReport", "VectorEncodePass",
@@ -224,14 +223,8 @@ class VectorEncodePass:
             _log.exception("the queue of vector intents could not be filled; the queued work goes on")
 
     def _ready(self, session: Session) -> bool:
-        """``False`` while «Векторы» is paused. A night window left open by the retired machine is closed first, so no run waits for it."""
-        control = store.read_control(session)
-        if control.window_state in (STATE_DRAINING, STATE_ENCODING):
-            control = store.lock_control(session)
-            if control.window_state in (STATE_DRAINING, STATE_ENCODING):
-                store.set_window_state(session, state=STATE_CLOSED)
-                _log.warning("the night window was left %s; it is retired (FORK-L3) and is closed, so no run waits for it", control.window_state)
-        return not control.paused
+        """``False`` while «Векторы» is paused."""
+        return not store.read_control(session).paused
 
     def _take(self, session: Session) -> list[str]:
         """The texts of a round: the pending probes of findings first, then the oldest pending intents. A probe whose finding is gone, or a text

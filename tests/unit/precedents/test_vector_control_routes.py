@@ -30,10 +30,7 @@ class FakePort:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.refuse: DomainError | None = None
-        self.view: dict[str, Any] = {
-            "paused": False, "window_state": "closed", "window_changed_at": MOMENT,
-            "window": {"start": "01:00", "end": "06:00", "tz": "Asia/Yekaterinburg"},
-        }
+        self.view: dict[str, Any] = {"paused": False}
 
     def get_vector_control(self, *, user_uid: str) -> Mapping[str, Any]:
         self.calls.append(("get", {"user_uid": user_uid}))
@@ -64,16 +61,15 @@ def test_the_read_is_the_ports_answer_in_the_contracts_shape_with_nothing_null()
     port = FakePort()
     answer = client_for(port).get("/vector-control")
     assert answer.status_code == 200, answer.text
-    assert answer.json() == {"paused": False, "window_state": "closed", "window_changed_at": "2026-11-11T01:00:00Z",
-                             "window": {"start": "01:00", "end": "06:00", "tz": "Asia/Yekaterinburg"}}
+    assert answer.json() == {"paused": False}
     assert port.calls == [("get", {"user_uid": USER})], "the route asked once, with the caller's identity"
 
 
-def test_a_skipped_window_and_the_admins_counts_come_through() -> None:
+def test_the_admins_counts_come_through() -> None:
     port = FakePort()
-    port.view = {**port.view, "window_state": "skipped", "window_reason": "encoder_out_of_memory", "pending_intents": 7, "poisoned_intents": 1}
+    port.view = {**port.view, "paused": True, "paused_since": MOMENT, "pending_intents": 7, "poisoned_intents": 1}
     body = client_for(port).get("/vector-control").json()
-    assert (body["window_state"], body["window_reason"], body["pending_intents"], body["poisoned_intents"]) == ("skipped", "encoder_out_of_memory", 7, 1)
+    assert body == {"paused": True, "paused_since": "2026-11-11T01:00:00Z", "pending_intents": 7, "poisoned_intents": 1}
 
 
 def test_the_pause_passes_the_body_the_key_and_the_identity_to_the_port_and_answers_the_control() -> None:

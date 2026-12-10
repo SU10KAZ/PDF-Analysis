@@ -85,17 +85,13 @@ from auditmanager.precedents.setting_journal.service import (
 from auditmanager.precedents.similarity import VECTOR_PROFILE, Thresholds, band
 from auditmanager.precedents.stemming import StopWordMatcher, compile_stop_words, stem
 # `EMBED-01` (`ADR-0029` decision 8), `FORK-L3`: the precedents' vectors -- the queue of intents, the encoder (the resident `bge-embed`, asked by
-# `VectorEncodePass` as the queue fills), the pause of the vectors. The night window that encoded them once a night is retired: `window_open` and
-# `window_wait` still read its state (the comparison loop's claim, `D-684`, and the status of a queued run), which the encode pass keeps closed.
+# `VectorEncodePass` as the queue fills), the pause of the vectors. The night window that encoded them once a night is removed (A2, contract 1.63.0).
 # The composition root wires `VectorEncodePass` into the worker's housekeeping pass and `VectorControlService` into `build_router(vector_control=...)`.
 from auditmanager.precedents.vectors.control import SET_VECTOR_PAUSED_COMMAND_TYPE, VectorControlService
 from auditmanager.precedents.vectors.embedder import EmbedderUnavailable, HttpEmbedder
 from auditmanager.precedents.vectors.encode_pass import VectorEncodePass
 # `FORK-L3` stage B: the flow encodes its critic request's observations before `candidate_context_request` prepares their examples.
 from auditmanager.precedents.vectors.query_vectors import encode_critic_queries
-from auditmanager.precedents.vectors.wait import CAUSE as VECTOR_WINDOW_CAUSE
-from auditmanager.precedents.vectors.wait import WindowWait, window_open, window_wait
-from auditmanager.precedents.vectors.window import DEFAULT_WINDOW, WindowSetting, wait_text
 from auditmanager.precedents.votes import (
     MAX_VOTES_PER_VERSION,
     WINDOW_MONTHS,

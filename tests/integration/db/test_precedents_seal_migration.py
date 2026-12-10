@@ -721,9 +721,9 @@ def test_the_delivery_journal_has_no_foreign_key_and_no_text(at_head: Engine) ->
 
     _accepted(at_head, delivery())
     _accepted(at_head, delivery(cases="{dmc_01ARZ3NDEKTSV4RRFFQ69G5FAV,dmc_01ARZ3NDEKTSV4RRFFQ69G5FAW}", chars=1200))
-    _accepted(at_head, delivery(status="unavailable", reason="until_move", block=None))
+    _accepted(at_head, delivery(status="unavailable", reason="similar_cases_not_available", block=None))
     _refused(at_head, delivery(status="unavailable", block=None), "23514")                  # unavailable says why
-    _refused(at_head, delivery(reason="until_move"), "23514")
+    _refused(at_head, delivery(reason="similar_cases_not_available"), "23514")
     _refused(at_head, delivery(block=None), "23514")                                          # delivered carries the digest of its block
     _refused(at_head, delivery(cases="{case-1}"), "23514")
     _refused(at_head, delivery(kind="norm_excerpts"), "23514")                                # the kinds are similar_cases and patterns

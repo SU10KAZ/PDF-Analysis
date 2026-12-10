@@ -141,14 +141,14 @@ from auditmanager.executors.runner import (
 )
 from auditmanager.executors.runner_repository import RunnerTokenRecord
 from auditmanager.executors.task_context import (
-    UNTIL_MOVE,
+    NO_SEARCH,
     ContextInput,
     ContextSource,
     RunContextFacts,
     SourceCase,
     TaskContextAnswer,
     Unavailable,
-    UntilMoveSource,
+    NoSearchSource,
     context_eligible,
     context_request_of,
     critic_context_enabled,
@@ -368,14 +368,14 @@ __all__ = [
     "fail_task",
     "get_task_context",
     # CTX-STAND (ADR-0029 decision 3): the reference data of a `review:main` task -- the consent's policy, the claim's descriptor, the source.
-    "UNTIL_MOVE",
+    "NO_SEARCH",
     "ContextInput",
     "ContextSource",
     "RunContextFacts",
     "SourceCase",
     "TaskContextAnswer",
     "Unavailable",
-    "UntilMoveSource",
+    "NoSearchSource",
     "context_eligible",
     "context_request_of",
     "critic_context_enabled",

@@ -136,9 +136,9 @@ class RunnerAdapter(_SessionHolder):
     def get_task_context(self, *, runner: RunnerIdentity, task_id: str, kind: str) -> models.ExecutorTaskContext:
         """`getExecutorTaskContext` (`CTX-STAND`, ``ExecutorTaskContextPort``): the reference data of a task this token holds the live claim of.
 
-        The stand's source is the one ``executors.public.get_task_context`` defaults to, which answers ``status: unavailable, reason: until_move``
-        while the night encoder is the only one (`ADR-0029` temporary decision 2). When the encoder moves, a source that searches is handed here as
-        ``source=``; the policy and the consent stay as they are. The journal row and the remembered block are written in this transaction."""
+        The stand's source is the one ``executors.public.get_task_context`` defaults to, which answers ``status: unavailable, reason:
+        similar_cases_not_available``: a task's request carries no text to encode a query from. A source that searches is handed here as
+        ``source=`` when one is built; the policy and the consent stay as they are. The journal row and the remembered block are written in this transaction."""
         from auditmanager.executors.public import get_task_context
 
         def work(session: Session) -> models.ExecutorTaskContext:

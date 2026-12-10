@@ -71,8 +71,9 @@ def test_a_refused_value_is_a_422_that_names_its_constraint(client: TestClient, 
     answer = client.post("/precedent-settings", json={"setting_name": "one_list", "value": {"enabled": True}}, headers=headers())
     assert answer.status_code == 422 and answer.json()["error_code"] == "validation_failed"
     assert answer.json()["details"] == {"field": "value", "constraint": "one_list_not_ready"}
-    bad = client.post("/precedent-settings", json={"setting_name": "vector_window", "value": {"start": "01:00"}}, headers=headers())
-    assert bad.status_code == 422 and bad.json()["details"] == {"field": "value", "constraint": "vector_window_shape"}
+    retired = client.post("/precedent-settings", json={"setting_name": "vector_window", "value": {"start": "01:00", "end": "06:00", "tz": "UTC"}},
+                          headers=headers())
+    assert retired.status_code == 422 and retired.json()["error_code"] == "validation_failed", "the night window's setting is retired (FORK-L3)"
     assert client.post("/precedent-settings", json={"setting_name": "one_list", "value": {"enabled": False}}, headers=headers()).status_code == 201
 
 
@@ -82,7 +83,7 @@ def test_the_vector_control_routes_answer_when_they_are_wired(
     read = client.get("/vector-control")
     assert read.status_code == 200, read.text
     control = models.VectorControl.model_validate(read.json())
-    assert control.paused is False and control.window.tz, "the window in force is shown"
+    assert control.paused is False and "window" not in read.json(), "the night window is retired (FORK-L3, contract 1.63.0)"
     paused = client.put("/vector-control/paused", json={"paused": True}, headers=headers())
     assert paused.status_code == 200, paused.text
     assert paused.json()["paused"] is True and "paused_since" in paused.json()

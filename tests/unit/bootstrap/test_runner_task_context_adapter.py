@@ -3,7 +3,7 @@
 Shown, each by a test that fails without the line it names: a claimed critic task carries its ``context_request`` (one entry per candidate text, the
 descriptor of what the agent may ask for) and any other task carries no such member, never an empty list; and ``get_task_context`` asks the executors'
 public function for the runner's own principal, the task and the kind -- with **no source handed in**, which is what keeps the answer ``unavailable /
-until_move`` while the night encoder is the only one -- and answers the contract's model from the answer's wire form, committing the journal row it wrote.
+similar_cases_not_available`` while no source searches -- and answers the contract's model from the answer's wire form, committing the journal row it wrote.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ class _Answer:
         return self._wire
 
 
-UNTIL_MOVE = {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
+NO_SEARCH = {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
 
 
 def test_the_context_is_asked_for_the_runners_principal_the_task_and_the_kind_with_no_source(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -84,14 +84,14 @@ def test_the_context_is_asked_for_the_runners_principal_the_task_and_the_kind_wi
 
     def get_task_context(session: Any, principal: Any, task_id: str, **kwargs: Any) -> _Answer:
         seen.append((session, principal, {"task_id": task_id, **kwargs}))
-        return _Answer(UNTIL_MOVE)
+        return _Answer(NO_SEARCH)
 
     monkeypatch.setattr(executors_public, "get_task_context", get_task_context)
     answer = RunnerAdapter(factory).get_task_context(runner=IDENTITY, task_id=TASK, kind="similar_cases")  # type: ignore[arg-type]
-    assert answer.model_dump(mode="json", exclude_unset=True) == UNTIL_MOVE
+    assert answer.model_dump(mode="json", exclude_unset=True) == NO_SEARCH
     ((session, principal, kwargs),) = seen
     assert session is sessions[0] and (principal.token_id, principal.connection_id, principal.host_id) == (IDENTITY.token_id, IDENTITY.connection_id, None)
-    # no ``source=``: the default of the function is the one that answers «until_move» while the night encoder is the only one (ADR-0029 decision 2)
+    # no ``source=``: the default of the function is the one that answers «similar_cases_not_available» while no source searches (ADR-0029 decision 2)
     assert kwargs == {"task_id": TASK, "kind": "similar_cases"}
     assert sessions[0].committed == 1, "the journal row and the remembered block written by the call are committed with it"
 

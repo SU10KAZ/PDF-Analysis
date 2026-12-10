@@ -218,11 +218,11 @@ def test_the_vocabularies_are_the_plans() -> None:
     assert [item.value for item in models.PrecedentHintCode] == ["p1", "p4", "p5"]
     assert [item.value for item in models.ExecutorTaskContextKind] == ["similar_cases", "patterns"]
     assert [item.value for item in models.PrecedentSettingName] == [
-        "one_list", "critic_context", "section_labels", "stop_words", "vector_window", "thresholds"]
-    assert [item.value for item in models.VectorWindowState] == ["closed", "draining", "encoding", "skipped"]
-    assert [item.value for item in models.FindingGroundingKind] == ["text_span", "portal_block"]
+        "one_list", "critic_context", "section_labels", "stop_words", "thresholds"]
+    assert not hasattr(models, "VectorWindowState") and not hasattr(models, "VectorWindow"), "the night window is retired (FORK-L3, 1.63.0)"
+    assert [item.value for item in models.FindingGroundingKind] == ["text_span", "portal_block", "unverified"]
     assert [item.value for item in models.FindingOrigin] == ["text", "drawing", "cross_check"]
-    assert "vector_window" in {item.value for item in models.RunWaitCause}
+    assert "vector_window" not in {item.value for item in models.RunWaitCause}
     assert {"drawing_discrepancy", "cross_source"} <= {item.value for item in models.FindingCategory}
 
 
@@ -249,8 +249,8 @@ def test_the_context_answer_is_laid_out_by_input_and_says_why_it_has_nothing() -
     available = {"kind": "similar_cases", "status": "available", "items": [{"input_id": "c1", "cases": [case]}], "not_fitted": 0,
                  "context_sha256": "a" * 64}
     assert models.ExecutorTaskContext.model_validate(available).items[0].cases[0].similarity == 0.91
-    asleep = {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
-    assert models.ExecutorTaskContext.model_validate(asleep).reason == "until_move"
+    asleep = {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
+    assert models.ExecutorTaskContext.model_validate(asleep).reason == "similar_cases_not_available"
     for bad in ({**available, "items": [{"input_id": "c1", "cases": [case] * 4}]},            # at most three cases per input
                 {**available, "context_sha256": "A" * 64}, {**asleep, "reason": "Until Move"},
                 {**available, "items": [{"input_id": "", "cases": []}]}, {**available, "not_fitted": -1}):

@@ -11,7 +11,31 @@ Minimum conventions:
 - object-level authorization server-side;
 - file reads return safe/scoped representations, not internal S3 key.
 
-## Current contract `1.62.0` (`FORK-L9A-IRD-SECTION`)
+## Current contract `1.63.0` (`FORK-L3`)
+
+The night window of the vectors is removed (`docs/program/tasks/FORK-L3-PRECEDENTS-ON-THE-FLY.md` A2, owner ruling of 2026-12-10). Since A1 the
+encoder is a service of its own and the stand encodes on the fly, so the window stopped holding anything; this change takes its traces out of the
+contract. **Two schemas and two enum members removed, four response members removed; no operation**; no migration (the `vector_control` columns and
+the database's CHECK of `precedent_setting_event` stay as they are, unread), no new error code, no identity prefix, no state transition.
+
+- **Schemas removed (2).** `VectorWindow` (`start`, `end`, `tz`) and `VectorWindowState` (`closed`, `draining`, `encoding`, `skipped`), referenced
+  by `VectorControl` only.
+- **`VectorControl`** (`getVectorControl`, the answer of `setVectorPaused`) loses `window_state`, `window_reason`, `window_changed_at` and `window`;
+  it is `paused` (required), `paused_since` and, for an administrator, `pending_intents` and `poisoned_intents`.
+- **Enum members removed (2).** `RunWaitCause.vector_window` (a queued run no longer waits for the window) and `PrecedentSettingName.vector_window`
+  (`appendPrecedentSetting` refuses the name with `422 validation_failed`; a revision journalled before is kept and is neither current nor an event of
+  `listPrecedentSettings`).
+- **Prose.** `getExecutorTaskContext` answers `unavailable` with `reason` `similar_cases_not_available` (was `until_move`; `reason` is a string, not an
+  enum) while no source searches; the descriptions of `getVectorControl`, `setVectorPaused`, `listPrecedentSettings`, `PrecedentSetting`,
+  `PrecedentSettingName`, `RunPrecedents` and `ExecutorTaskContextStatus` no longer name the window.
+- **A minor with a strict-reading note (as `R-154h`).** A strict reading of `VERSIONING_AND_FREEZE_POLICY` makes a removal a major; the owner chose
+  1.63.0 (2026-12-10) because the removed members describe a mechanism the fork no longer runs and their only consumer, our web client, is regenerated
+  in the same change. A reader that validates `VectorControl` strictly against 1.62.0 rejects an answer without the four required-then members; a
+  client that sends `vector_window` is refused.
+- **The surface** is 304 paths, 333 operations and 825 schemas; the migration head stays `0075`. The domain catalogs stay at candidate revision 72
+  (nothing in them moves but their `contract_version`).
+
+## Contract `1.62.0` (`FORK-L9A-IRD-SECTION`, historical)
 
 The storage-only section ИРД (`docs/program/tasks/FORK-L9A-IRD-SECTION.md`, owner ruling `R-159e`): a document or a version may be filed and classified
 under `IRD` («ИРД — Исходно-разрешительная документация»), which no profile analyses. **One schema, no operation**; one migration (`0073_ird_section`,

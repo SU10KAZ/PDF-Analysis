@@ -8,8 +8,9 @@ model-free reading; what is here moves the *encoder's* work:
 * :mod:`~auditmanager.precedents.vectors.encode_pass` -- the worker's pass that encodes the queue as it fills;
 * :mod:`~auditmanager.precedents.vectors.repository` -- the SQL of the queue, the vectors and the control row;
 * :mod:`~auditmanager.precedents.vectors.control` -- the pause of the vectors and its read, behind the two routes of the surface;
-* :mod:`~auditmanager.precedents.vectors.window` and :mod:`~auditmanager.precedents.vectors.wait` -- the retired night window's states and setting, still
-  read by the claim gate and a queued run's status until the contract drops them (the encode pass keeps the window closed).
+* :mod:`~auditmanager.precedents.vectors.query_vectors` -- the flow's critic observations, encoded before their examples are prepared.
+
+The night window that held the stand's runs while a container encoded is removed (`FORK-L3` A2, contract 1.63.0).
 
 Other contexts import ``auditmanager.precedents.public`` and nothing deeper.
 """

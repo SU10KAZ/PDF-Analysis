@@ -6,7 +6,7 @@ What is shown, and what each case would let through if the rule were missing:
 * the **descriptor** names every observation of a critic request once, by the digest of its words, and names nothing it cannot name in full;
 * the **refusals**: a comparison task, a run without a stage plan, a run that asks for plan v2, any cell but `review:main`, a task with no
   descriptor and a consent without the same policy each answer `404` -- and the source is never asked and the journal is never written;
-* **while temporary decision 2 stands** the answer is `unavailable / until_move` and is journalled as such;
+* **while no source searches** the answer is `unavailable / similar_cases_not_available` and is journalled as such;
 * **idempotency**: a repeat of (task, kind) is the same answer, asks nothing of the source and writes no second row; the budget of the task is the
   two kinds and 12 000 characters, and what does not fit is counted, not cut;
 * the **journal** holds identities and a digest, never a word of the cases.
@@ -28,7 +28,7 @@ from auditmanager.executors.task_context import (
     RunContextFacts,
     SourceCase,
     Unavailable,
-    UntilMoveSource,
+    NoSearchSource,
     serve_context,
 )
 from auditmanager.executors.task_context_repository import DeliveryRecord
@@ -117,7 +117,7 @@ def run(*, kind: str = "similar_cases", source: Any = None, facts: RunContextFac
         record: TaskRecord | None = None, journal: Journal | None = None, tasks: Tasks | None = None, payloads: dict[str, Any] | None = None):
     journal = journal if journal is not None else Journal()
     tasks = tasks if tasks is not None else Tasks()
-    source = source if source is not None else Source(Unavailable("until_move"))
+    source = source if source is not None else Source(Unavailable("similar_cases_not_available"))
     pay = pay if pay is not None else payload()
     answer = serve_context(None, task=record or task(), payload=pay, kind=kind, source=source, tasks=tasks,  # type: ignore[arg-type]
                            deliveries=journal, facts=lambda session, run_id: facts)  # type: ignore[arg-type]
@@ -223,7 +223,7 @@ REFUSED = {
 
 @pytest.mark.parametrize("name", sorted(REFUSED))
 def test_a_task_that_may_not_be_given_reference_data_is_not_found_and_costs_nothing(name: str) -> None:
-    source = Source(Unavailable("until_move"))
+    source = Source(Unavailable("similar_cases_not_available"))
     journal = Journal()
     with pytest.raises(DomainError) as refused:
         run(source=source, journal=journal, **REFUSED[name])
@@ -243,20 +243,20 @@ def test_a_kind_the_stand_does_not_serve_is_a_validation_failure_not_a_search() 
     assert refused.value.code is ErrorCode.VALIDATION_FAILED and source.asked == []
 
 
-# -- while temporary decision 2 stands -------------------------------------------------------------------------
+# -- while no source searches -----------------------------------------------------------------------------------
 
 
-def test_the_encoder_that_runs_by_night_gives_unavailable_until_move_and_the_journal_says_so() -> None:
-    answer, journal, tasks, _ = run(source=UntilMoveSource())
-    assert answer.wire() == {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
+def test_with_no_source_that_searches_the_answer_is_unavailable_and_the_journal_says_so() -> None:
+    answer, journal, tasks, _ = run(source=NoSearchSource())
+    assert answer.wire() == {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
     row = journal.rows[(TASK, "similar_cases")]
     assert (row.status, row.reason, row.case_ids, row.characters, row.block_sha256, row.run_id, row.model_call_id) == (
-        "unavailable", "until_move", (), 0, None, RUN, CALL)
+        "unavailable", "similar_cases_not_available", (), 0, None, RUN, CALL)
     assert tasks.remembered == {}, "an answer with no data keeps nothing in the task"
 
 
 def test_patterns_have_no_source_yet_and_say_so_in_their_own_word() -> None:
-    answer, journal, _, _ = run(kind="patterns", source=UntilMoveSource())
+    answer, journal, _, _ = run(kind="patterns", source=NoSearchSource())
     assert (answer.status, answer.reason) == ("unavailable", "patterns_not_available")
     assert journal.rows[(TASK, "patterns")].reason == "patterns_not_available"
 
@@ -265,14 +265,14 @@ def test_patterns_have_no_source_yet_and_say_so_in_their_own_word() -> None:
 
 
 def test_a_repeat_of_an_unavailable_answer_is_the_same_answer_and_asks_and_writes_nothing() -> None:
-    source, journal, tasks = Source(Unavailable("until_move")), Journal(), Tasks()
+    source, journal, tasks = Source(Unavailable("similar_cases_not_available")), Journal(), Tasks()
     first, *_ = run(source=source, journal=journal, tasks=tasks)
     again, *_ = run(source=source, journal=journal, tasks=tasks)
     assert again == first and len(source.asked) == 1 and journal.inserts == 1 and len(journal.rows) == 1
 
 
 def test_the_two_kinds_are_the_two_requests_of_a_task_and_each_is_paid_for_once() -> None:
-    source, journal, tasks = Source(Unavailable("until_move")), Journal(), Tasks()
+    source, journal, tasks = Source(Unavailable("similar_cases_not_available")), Journal(), Tasks()
     for kind in ("similar_cases", "patterns", "similar_cases", "patterns", "similar_cases"):
         run(kind=kind, source=source, journal=journal, tasks=tasks)
     assert sorted(kind for _, kind in source.asked) == ["patterns", "similar_cases"] and len(journal.rows) == 2 == tc.executor_context_policy()[
@@ -375,7 +375,7 @@ def test_the_answer_is_the_contracts_shape() -> None:
 
     delivered, *_ = run(source=delivering())
     models.ExecutorTaskContext.model_validate(delivered.wire())
-    unavailable, *_ = run(kind="patterns", source=UntilMoveSource())
+    unavailable, *_ = run(kind="patterns", source=NoSearchSource())
     shaped = models.ExecutorTaskContext.model_validate(unavailable.wire()).model_dump(mode="json", exclude_unset=True)
     assert shaped == {"kind": "patterns", "status": "unavailable", "reason": "patterns_not_available", "items": [], "not_fitted": 0}
 

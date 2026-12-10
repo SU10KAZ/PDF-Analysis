@@ -67,7 +67,7 @@ function page(seed: Seed = {}): string {
   }
   if (seed.precedentsAbsent === true) {
     client.setQueryData(precedentKeys.run(RUN_ID), runPrecedents([], { available: false }));
-    client.setQueryData(precedentKeys.vectorControl(), vectorControl({ start: '01:00', end: '06:00', tz: 'Asia/Yekaterinburg' }));
+    client.setQueryData(precedentKeys.vectorControl(), vectorControl());
   }
   return renderWith(client, createElement(ReviewPage, { projectUid: PROJECT_UID, runId: RUN_ID }));
 }

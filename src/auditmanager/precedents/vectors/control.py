@@ -1,10 +1,10 @@
-"""The pause of the vectors and the state of the night window, behind the two routes of the surface (`ADR-0029` decision 8, contract 1.51.0).
+"""The pause of the vectors, behind the two routes of the surface (`ADR-0029` decision 8, contract 1.51.0; the night window removed in 1.63.0).
 
 ``getVectorControl`` and ``setVectorPaused`` are the two bodies `EMBED-01` replaced; the route reads and writes nothing itself and asks the
 service below through the port of ``api/routers/precedents_ports.py``. The service answers in the contract's own shape (a mapping the route
 validates against ``VectorControl``), opens its own session, and decides what the router may not:
 
-* **who sees the counts**: the queued and the poisoned intents are for an administrator; an expert reads the pause, the window and its state;
+* **who sees the counts**: the queued and the poisoned intents are for an administrator; an expert reads the pause;
 * **who may pause**: an administrator, checked here again although the authorization seam has refused any other role (the register is the first
   line, not the only one);
 * **a keyed write**: ``Idempotency-Key`` is required and the command is recorded as ``set_vector_paused``. The same key with the same body answers
@@ -51,17 +51,9 @@ class VectorControlService:
     @staticmethod
     def _view(session: Session, *, admin: bool) -> dict[str, Any]:
         control = store.read_control(session)
-        setting = store.read_window_setting(session)
-        view: dict[str, Any] = {
-            "paused": control.paused,
-            "window_state": control.window_state,
-            "window_changed_at": control.window_changed_at,
-            "window": setting.as_value(),
-        }
+        view: dict[str, Any] = {"paused": control.paused}
         if control.paused_since is not None:
             view["paused_since"] = control.paused_since
-        if control.window_reason is not None:
-            view["window_reason"] = control.window_reason
         if admin:
             pending, poisoned = store.count_intents(session)
             view["pending_intents"] = pending

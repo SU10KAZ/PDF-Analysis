@@ -81,7 +81,7 @@ Each has an end condition; neither may be taken as the final shape without a new
      - a compressed model with a **proven vector compatibility** is built in a future task and the owner permits it;
      - the server is enlarged.
    - When it ends, the three lines of text that mention the night mode are removed; the consent policy does not change, so no new consent is needed.
-   - **On the fork server it ends** by its own condition «the server is enlarged» (`R-156b`), once the fork bullet of decision 8 is implemented there (`R-156k`: in the fork). On the current production VPS it stays.
+   - **On the fork server it ends** by its own condition «the server is enlarged» (`R-156b`), once the fork bullet of decision 8 is implemented there (`R-156k`: in the fork). On the current production VPS it stays. **Ended on the fork by `FORK-L3` (2026-12-10)**: see the history.
 
 ## Accepted risks
 
@@ -124,3 +124,4 @@ The end of either temporary decision; the first use with real client documents (
 - 2026-11-19 — decision 8's fork bullet amended again: the resident embedder encodes the flow's observations before the critic stage, so the critic's examples cover every observation (`R-157k`).
 - 2026-11-19 — decision 14 amended to the code: plan v2 has an AI critic pass, the flow critic receives the reference block, and the pass reads v2 AI records as deterministic, which stays with the open question of `R-156m`.
 - 2026-11-19 — decision 14 amended: the AI pass of plan v2 vetoes «снять» and the deterministic critic does not (`R-157l`, closes `R-156m`); code pending in `CRIT-V2-AI-VETO-01`.
+- 2026-12-10 — temporary decision 2 ended on the fork (`FORK-L3`): the worker encodes on the fly through the resident `bge-embed` and the night window's code is gone (A1, 2026-12-09); the flow encodes the critic's observations before the critic stage (B, 2026-12-09, `R-157k`); contract 1.63.0 removes the window from `VectorControl`, `RunWaitCause` and `PrecedentSettingName` (A2). Of the three night lines: the plan-v3 critic line was never built, the expert's line was replaced in A1, and the stand's `until_move` is `similar_cases_not_available` (no source searches yet: `context_request` carries no text). The consent policy did not change.

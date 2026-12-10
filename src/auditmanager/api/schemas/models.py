@@ -689,8 +689,6 @@ __all__ = [
     "RunPrecedents",
     "SetVectorPausedRequest",
     "VectorControl",
-    "VectorWindow",
-    "VectorWindowState",
 ]
 
 
@@ -1190,7 +1188,7 @@ class PageInfo(_Object):
 class ErrorEnvelope(_Object):
     """The one failure shape. Rendered by ``envelope_response`` and by nothing else."""
 
-    contract_version: Literal["1.62.0"]
+    contract_version: Literal["1.63.0"]
     error_code: ErrorCode
     message: Annotated[str, Field(min_length=1, max_length=512)]
     correlation_id: CorrelationId
@@ -1878,9 +1876,6 @@ class RunWaitCause(str, enum.Enum):
     MODEL_COOLING_DOWN = "model_cooling_down"
     NOT_ON_ANY_SERVER = "not_on_any_server"
     AT_CAPACITY = "at_capacity"
-    #: `CRIT-SEAL-50` (contract 1.51.0, plan-v5 section 3.2): the night window of the vectors is open and the stand issues no new run until it
-    #: closes (`vector_control.window_state` is `draining` or `encoding`). Every cell of the run waits for the same reason.
-    VECTOR_WINDOW = "vector_window"
 
 
 class RunWaitCell(_Object):
@@ -10069,8 +10064,8 @@ class ExecutorTaskContextKind(str, enum.Enum):
 
 
 class ExecutorTaskContextStatus(str, enum.Enum):
-    """`available`: the answer holds the reference data. `unavailable`: the stand has none to give and says why in `reason` (while the
-    night encoder is the only one, `until_move`); the agent calls the model without it."""
+    """`available`: the answer holds the reference data. `unavailable`: the stand has none to give and says why in `reason` (for
+    `similar_cases`, `similar_cases_not_available` while no source searches them for a task); the agent calls the model without it."""
 
     AVAILABLE = "available"
     UNAVAILABLE = "unavailable"
@@ -10177,7 +10172,7 @@ class PrecedentFindingLabel(_Object):
 
 class RunPrecedents(_Object):
     """`getRunPrecedents` (contract 1.51.0): the labels of the findings of a run, and with them the queue (the items whose `label` is
-    `cancel_suggested`). `available` is false while the run has no result of the pass (the vectors are computed at night or are paused): the
+    `cancel_suggested`). `available` is false while the run has no result of the pass (the vectors are still being computed or are paused): the
     screen then shows one line over the list and no label in a row. `pass_state` and `revision` are absent until a pass has started."""
 
     run_id: RunId
@@ -10235,64 +10230,37 @@ class FindingPrecedents(_Object):
     possible_norms: Annotated[list[PossibleNorm], Field(max_length=5)]
 
 
-class VectorWindowState(str, enum.Enum):
-    """The night window of the vectors: `closed`; `draining` (no new run is issued, the running ones finish); `encoding` (the encoder runs);
-    `skipped` (the window did not take place, `window_reason` says why)."""
-
-    CLOSED = "closed"
-    DRAINING = "draining"
-    ENCODING = "encoding"
-    SKIPPED = "skipped"
-
-
-_CLOCK_TIME = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
-
-
-class VectorWindow(_Object):
-    """The configured window: local `start` and `end` (`HH:MM`) in the IANA zone `tz` (the setting `vector_window`)."""
-
-    start: Annotated[str, Field(pattern=_CLOCK_TIME)]
-    end: Annotated[str, Field(pattern=_CLOCK_TIME)]
-    tz: Annotated[str, Field(min_length=1, max_length=64)]
-
-
 class VectorControl(_Object):
-    """`getVectorControl` and the answer of `setVectorPaused` (contract 1.51.0): whether the vectors are paused and since when, the state of
-    the night window and the window itself. The counts of queued and poisoned jobs are for an administrator and absent for an expert."""
+    """`getVectorControl` and the answer of `setVectorPaused` (contract 1.51.0; the night window removed in 1.63.0, `FORK-L3`): whether the vectors
+    are paused and since when. Unless paused, they are encoded as the queue fills. The counts of queued and poisoned jobs are for an administrator
+    and absent for an expert."""
 
     paused: bool
     paused_since: datetime = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
-    window_state: VectorWindowState
-    window_reason: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")] = Field(  # type: ignore[assignment]
-        default=None, json_schema_extra=optional_property
-    )
-    window_changed_at: datetime
-    window: VectorWindow
     pending_intents: Annotated[int, Field(ge=0)] = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
     poisoned_intents: Annotated[int, Field(ge=0)] = Field(default=None, json_schema_extra=optional_property)  # type: ignore[assignment]
 
 
 class SetVectorPausedRequest(_Object):
-    """`setVectorPaused`: pause the vectors or resume them. The window does not start on a pause and the queue keeps filling."""
+    """`setVectorPaused`: pause the vectors or resume them. While they are paused nothing is encoded and the queue keeps filling."""
 
     paused: bool
 
 
 class PrecedentSettingName(str, enum.Enum):
     """The names of the journal of settings: the three switches (`one_list`, `critic_context`, `section_labels`; all off while nothing is
-    journalled), the stop words of the owner, the night window and the thresholds."""
+    journalled), the stop words of the owner and the thresholds. `vector_window`, the night window's, was removed in 1.63.0 (`FORK-L3`)."""
 
     ONE_LIST = "one_list"
     CRITIC_CONTEXT = "critic_context"
     SECTION_LABELS = "section_labels"
     STOP_WORDS = "stop_words"
-    VECTOR_WINDOW = "vector_window"
     THRESHOLDS = "thresholds"
 
 
 class PrecedentSetting(_Object):
-    """One revision of one setting. `value` is an object: `{"enabled": boolean}` for `one_list` and `critic_context`, `{"start", "end", "tz"}`
-    for `vector_window`, the lane's own shape for the others."""
+    """One revision of one setting. `value` is an object: `{"enabled": boolean}` for `one_list` and `critic_context`, the lane's
+    own shape for the others."""
 
     setting_name: PrecedentSettingName
     revision: Annotated[int, Field(ge=1)]

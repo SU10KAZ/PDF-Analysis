@@ -36,7 +36,7 @@ class StubContext:
 
     def __init__(self, answer: Any = None) -> None:
         self.calls: list[tuple[RunnerIdentity, str, str]] = []
-        self.answer = answer if answer is not None else {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [],
+        self.answer = answer if answer is not None else {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [],
                                                          "not_fitted": 0}
 
     def get_task_context(self, *, runner: RunnerIdentity, task_id: str, kind: str) -> models.ExecutorTaskContext:
@@ -81,7 +81,7 @@ def test_a_runner_token_reaches_the_port_with_its_identity_the_task_and_the_kind
     answer = post(surface_of(port), {"kind": "patterns"})
     assert answer.status == 200 and answer.header("X-Correlation-Id"), answer.body
     assert port.calls == [(RunnerIdentity("ern_T", "exc_C"), TASK, "patterns")]
-    assert answer.json() == {"kind": "patterns", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
+    assert answer.json() == {"kind": "patterns", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
 
 
 def test_the_optional_members_are_absent_never_null() -> None:
@@ -89,7 +89,7 @@ def test_the_optional_members_are_absent_never_null() -> None:
     body = post(surface_of(StubContext(delivered))).json()
     assert body == delivered and "reason" not in body
     unavailable = post(surface_of(StubContext())).json()
-    assert "context_sha256" not in unavailable and unavailable["reason"] == "until_move"
+    assert "context_sha256" not in unavailable and unavailable["reason"] == "similar_cases_not_available"
 
 
 @pytest.mark.parametrize("token", ["amr_zzzzzzzz_" + "B" * 43, "garbage", None])

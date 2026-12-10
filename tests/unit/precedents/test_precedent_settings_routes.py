@@ -76,12 +76,19 @@ def test_the_read_is_the_ports_answer_in_the_contracts_shape() -> None:
 
 def test_the_append_passes_the_name_the_body_the_key_and_the_identity_and_answers_201() -> None:
     port = FakePort()
+    answer = client_for(port).post("/precedent-settings", json={"setting_name": "stop_words", "value": {"words": ["срочно"]}}, headers=KEY)
+    assert answer.status_code == 201, answer.text
+    assert answer.json()["setting_name"] == "stop_words" and answer.json()["revision"] == 3
+    assert port.calls == [("append", {"setting_name": "stop_words", "value": {"words": ["срочно"]},
+                                      "user_uid": USER, "idempotency_key": "precedent-setting-key"})]
+
+
+def test_the_retired_night_window_setting_is_refused_before_the_port() -> None:
+    port = FakePort()
     answer = client_for(port).post("/precedent-settings", json={"setting_name": "vector_window",
                                     "value": {"start": "01:00", "end": "06:00", "tz": "UTC"}}, headers=KEY)
-    assert answer.status_code == 201, answer.text
-    assert answer.json()["setting_name"] == "vector_window" and answer.json()["revision"] == 3
-    assert port.calls == [("append", {"setting_name": "vector_window", "value": {"start": "01:00", "end": "06:00", "tz": "UTC"},
-                                      "user_uid": USER, "idempotency_key": "precedent-setting-key"})]
+    assert answer.status_code == 422 and answer.json()["error_code"] == "validation_failed", answer.text
+    assert port.calls == [], "FORK-L3 (contract 1.63.0): the name is not the contract's"
 
 
 @pytest.mark.parametrize("method", ["get", "post"])

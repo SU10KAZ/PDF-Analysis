@@ -139,15 +139,6 @@ def test_a_service_that_cannot_be_used_counts_nothing_against_a_text(engine: Eng
     assert any(record.levelname == "ERROR" and "identity_refused" in record.getMessage() for record in caplog.records), "loud, not silent"
 
 
-def test_a_window_left_open_by_the_retired_machine_is_closed(engine: Engine, sessions: sessionmaker[Session]) -> None:
-    with sessions() as session:
-        store.lock_control(session)
-        store.set_window_state(session, state="encoding")
-        session.commit()
-    made(sessions, w.FakeEmbedder()).run_round()
-    assert w.control(sessions)["state"] == "closed"
-
-
 def test_the_hooks_run_at_the_loops_next_call_and_the_next_round_waits_for_the_interval(engine: Engine, sessions: sessionmaker[Session]) -> None:
     embedder = w.FakeEmbedder()
     _drain(sessions, embedder)

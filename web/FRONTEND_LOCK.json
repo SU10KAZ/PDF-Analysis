@@ -22,7 +22,7 @@
     "dispatch_named_commit": "ccf8d47bd4dedb4ffc2eb613fba28267f4557202",
     "commit_note": "Resealed by FORK-L9A-IRD-SECTION: contract 1.62.0, on top of 1.61.0. One schema, no operation: DocumentSection (ProjectSection and the storage-only IRD) replaces ProjectSection in the document, classification, section-review, dashboard-breakdown and version-comparison shapes and the listDocuments filter; SectionReview.options holds 16.",
     "openapi_version": "3.1.0",
-    "info_version": "1.62.0",
+    "info_version": "1.63.0",
     "paths": 304,
     "operations": 333,
     "component_schemas": 827,

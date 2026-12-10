@@ -95,7 +95,7 @@ from auditmanager.executors.runner_repository import (
     TaskRecord,
 )
 from auditmanager.executors.task_context import (
-    UNTIL_MOVE,
+    NO_SEARCH,
     ContextSource,
     RunContextFacts,
     TaskContextAnswer,
@@ -507,7 +507,7 @@ def claimed_image(
 
 
 def get_task_context(
-    session: Session, principal: RunnerPrincipal, task_id: str, *, kind: str, source: ContextSource = UNTIL_MOVE,
+    session: Session, principal: RunnerPrincipal, task_id: str, *, kind: str, source: ContextSource = NO_SEARCH,
     repository: RunnerRepository | None = None, deliveries: ContextDeliveryRepository | None = None,
     facts: Callable[[Session, str], RunContextFacts] = read_run_context_facts,
 ) -> TaskContextAnswer:

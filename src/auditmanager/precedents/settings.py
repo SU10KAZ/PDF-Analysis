@@ -31,12 +31,11 @@ SETTING_CRITIC_CONTEXT: Final[str] = "critic_context"
 SETTING_SECTION_LABELS: Final[str] = "section_labels"
 SETTING_STOP_WORDS: Final[str] = "stop_words"
 SETTING_THRESHOLDS: Final[str] = "thresholds"
-#: The night window's setting; ``vectors.window.SETTING_NAME`` is the same word (a test holds the two equal).
-SETTING_VECTOR_WINDOW: Final[str] = "vector_window"
 
-#: The six names ``ck_precedent_setting_event_setting_name`` admits, in the contract's order (``PrecedentSettingName``).
+#: The five names of the contract's ``PrecedentSettingName``, in its order. ``ck_precedent_setting_event_setting_name`` still admits a sixth,
+#: ``vector_window`` (the night window's, retired by `FORK-L3`): its rows stay in the append-only journal and are neither written nor shown.
 SETTING_NAMES: Final[tuple[str, ...]] = (
-    SETTING_ONE_LIST, SETTING_CRITIC_CONTEXT, SETTING_SECTION_LABELS, SETTING_STOP_WORDS, SETTING_VECTOR_WINDOW, SETTING_THRESHOLDS,
+    SETTING_ONE_LIST, SETTING_CRITIC_CONTEXT, SETTING_SECTION_LABELS, SETTING_STOP_WORDS, SETTING_THRESHOLDS,
 )
 #: The two names whose value is ``{"enabled": bool}`` (``ck_precedent_setting_event_switch``).
 SWITCH_NAMES: Final[tuple[str, ...]] = (SETTING_ONE_LIST, SETTING_CRITIC_CONTEXT)

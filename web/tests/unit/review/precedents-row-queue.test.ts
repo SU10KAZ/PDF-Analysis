@@ -87,7 +87,7 @@ describe('the label in the row', () => {
 
 describe('no «Недоступно» in a row', () => {
   it('draws no mark and no word «Недоступно» on any row while the precedents are not there', () => {
-    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl({ start: '01:00', end: '06:00', tz: 'Asia/Yekaterinburg' }) });
+    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl() });
     expect(markup).not.toContain('Недоступно');
     expect(markup).not.toContain('data-precedent-label');
     const rows = markup.match(/<li[^>]*data-verdict-bucket[\s\S]*?<\/li>/g) ?? [];
@@ -138,19 +138,16 @@ describe('the queue «Рекомендовано снять»', () => {
 });
 
 describe('the line of the precedents under the list', () => {
-  const WINDOW = { start: '23:30', end: '05:45', tz: 'Europe/Moscow' };
-
   it('says the precedents come within minutes, and names no night and no hour (FORK-L3)', () => {
-    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: vectorControl(WINDOW) });
+    const markup = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: vectorControl() });
     expect(markup).toContain('data-precedents-line');
     expect(markup).toContain('Прецеденты считаются и появятся через несколько минут');
     expect(markup).not.toContain('ночью');
-    expect(markup).not.toContain('23:30');
   });
 
   it('says why when the vectors are paused or the pass failed', () => {
     const paused = reviewPage({
-      findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: { ...vectorControl(WINDOW), paused: true },
+      findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false, pass_state: 'pending' }), control: { ...vectorControl(), paused: true },
     });
     expect(paused).toContain('Прецеденты ждут: расчёт векторов приостановлен администратором');
     expect(precedentsUnavailableLine('failed', false)).toBe('Прецеденты для этого прогона посчитать не удалось');
@@ -160,22 +157,22 @@ describe('the line of the precedents under the list', () => {
 
   it('is drawn once, in a closed block under the table, and is gone when the precedents are there', () => {
     // `UIP-S06-04`: the line no longer stands over the table; it lies under it in a block closed until it is opened.
-    const away = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl(WINDOW) });
+    const away = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl() });
     expect((away.match(/data-precedents-line/g) ?? []).length).toBe(1);
     expect(away.indexOf('data-precedents-line')).toBeGreaterThan(away.indexOf('am-finding-list'));
     const fold = away.slice(away.lastIndexOf('<', away.indexOf('data-precedents-fold')), away.indexOf('>', away.indexOf('data-precedents-fold')) + 1);
     expect(fold.startsWith('<details')).toBe(true);
     expect(fold).not.toMatch(/\sopen(=|\s|>)/);
-    const there = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([label(A.finding_uid, 'often_rejected')]), control: vectorControl(WINDOW) });
+    const there = reviewPage({ findings: [A, B], roles: EXPERT, precedents: runPrecedents([label(A.finding_uid, 'often_rejected')]), control: vectorControl() });
     expect(there).not.toContain('data-precedents-line');
   });
 
   it('is not drawn for a viewer', () => {
-    expect(reviewPage({ findings: [A], roles: ['viewer'], precedents: runPrecedents([], { available: false }), control: vectorControl(WINDOW) })).not.toContain('data-precedents-line');
+    expect(reviewPage({ findings: [A], roles: ['viewer'], precedents: runPrecedents([], { available: false }), control: vectorControl() })).not.toContain('data-precedents-line');
   });
 
   it('is not drawn for a run with no findings', () => {
-    expect(reviewPage({ findings: [], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl(WINDOW) })).not.toContain('data-precedents-line');
+    expect(reviewPage({ findings: [], roles: EXPERT, precedents: runPrecedents([], { available: false }), control: vectorControl() })).not.toContain('data-precedents-line');
   });
 });
 

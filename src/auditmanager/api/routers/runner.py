@@ -90,8 +90,8 @@ def build_task_context_route(router: APIRouter, task_context: ExecutorTaskContex
             "`CRIT-SEAL-50` (plan-v5 section 3.2): the agent behind the claim of a `review:main` task asks once per kind for the decisions "
             "of experts on findings like the task's own. The stand answers by the `input_id` of the task's `context_request` and journals "
             "what it gave (no text). **Idempotent by (task, kind)**: a repeat returns the same answer and spends no budget. While the "
-            "night encoder is the only one the answer is `status: unavailable, reason: until_move`. The agent appends the data to the prompt "
-            "as reference, never as ground, and echoes `context_sha256` in `submitExecutorTaskAnswer`; an error here never fails the task. "
+            "stand has no source that searches the similar cases of a task, the answer is `status: unavailable, reason: "
+            "similar_cases_not_available`. The agent appends the data to the prompt as reference, never as ground, and echoes `context_sha256` in `submitExecutorTaskAnswer`; an error here never fails the task. "
             "Runner token only; no role."
         ),
     )

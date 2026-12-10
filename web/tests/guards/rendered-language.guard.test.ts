@@ -161,6 +161,7 @@ import { ProcessesSection } from '@/_pages/workers/ui/processes-section';
 import { executorHostDetailsKey, executorHostsKey, tasksPeriodRange } from '@/entities/executor-host';
 import { precedentKeys } from '@/entities/decision-memory';
 import { PrecedentSections, PrecedentSectionsView } from '@/_pages/workers/ui/precedent-sections';
+import { CriticContextSwitch, CriticContextSwitchView } from '@/_pages/workers/ui/critic-context-switch';
 import { stageLayoutKey } from '@/entities/stage-layout';
 import { LayoutEditorView } from '@/features/manage-stage-layout';
 import { HostDetailsView } from '@/features/manage-executor-host';
@@ -1148,7 +1149,7 @@ const record = (over: Partial<DecisionRecord> = {}): DecisionRecord => ({
 
 function apiError(status: number, code: ErrorCode): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.62.0',
+    contract_version: '1.63.0',
     error_code: code,
     message: 'Сообщение об отказе.',
     correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -1160,7 +1161,7 @@ function apiError(status: number, code: ErrorCode): ApiError {
 /** A norms refusal with the one classifier the seal registered for it (`W55A-WEB-NORMS`). */
 function normsRefusal(code: ErrorCode, details: Readonly<Record<string, string>>): ApiError {
   const envelope: ErrorEnvelope = {
-    contract_version: '1.62.0',
+    contract_version: '1.63.0',
     error_code: code,
     message: 'Сообщение об отказе.',
     correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -2156,7 +2157,7 @@ function startRunExecutorShapes(): ReactElement {
     code: ErrorCode, status: number, retryable: boolean,
     details: Readonly<Record<string, string>>, message = 'Сообщение об отказе.',
   ): ApiError => new ApiError(status, {
-    contract_version: '1.62.0', error_code: code, message, correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
+    contract_version: '1.63.0', error_code: code, message, correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
     retryable, details,
   }, '0f0e9d8c-7b6a-4948-b726-150413021100');
   const cannotServe = (reason: string) =>
@@ -3463,6 +3464,25 @@ const EXTRA_SHAPES: readonly ScreenCase[] = [
       sections: [], pending: false, failure: executionFailure(apiError(503, 'dependency_unavailable'), true), onOff: () => undefined,
     }),
   },
+  /*
+   * `FORK-L3` (0.35.0): the switch «Примеры экспертов для критика» above that section has the same three branches: the settings on their
+   * way, the settings that could not be read, and the refusal of the command (the view rendered with the failure the page would hold).
+   */
+  {
+    name: 'workers-critic-context-loading',
+    make: () => createElement(CriticContextSwitch),
+  },
+  {
+    name: 'workers-critic-context-unread',
+    make: () => createElement(CriticContextSwitch),
+    seedClient: (client) => seedError(client, precedentKeys.settings(), apiError(503, 'dependency_unavailable')),
+  },
+  {
+    name: 'workers-critic-context-not-changed',
+    make: () => createElement(CriticContextSwitchView, {
+      enabled: false, pending: false, failure: executionFailure(apiError(503, 'dependency_unavailable'), true), onSet: () => undefined,
+    }),
+  },
   {
     name: 'workers-connect-command',
     make: () => createElement(ConnectWindow, { onClose: () => undefined, staticOpen: true, initialTab: 'command' }),
@@ -4444,7 +4464,8 @@ export const CACHE_STATES: readonly {
   { state: 'queued-run', run: { state: 'queued', terminal_at: null, published_finding_count: 0 } },
   /*
    * `HOSTS-L1` (`D-660`, contract 1.48.0): a run on the stage layout that waits names the model it waits for and the cause. A line names two
-   * models at most, so five states put all eight members of `RunWaitCause` on the screen, one with «и ещё N».
+   * models at most, so four states put all seven members of `RunWaitCause` on the screen, one with «и ещё N» (`FORK-L3`,
+   * contract 1.63.0, took the night window's `vector_window` out).
    */
   ...(
     [
@@ -4456,8 +4477,6 @@ export const CACHE_STATES: readonly {
         'executor_at_capacity',
         [['text:main', 'gpt-6-sol', 'at_capacity'], ['blocks:judge', 'gpt-6.1-sol', 'at_capacity'], ['norms:main', 'gpt-6-astra', 'at_capacity']],
       ],
-      // `CRIT-SEAL-50` (contract 1.51.0): the night window of the vectors is open, so the stand issues no new run until it closes.
-      ['queued-run-waits-vector-window', 'model_unavailable', [['text:main', 'gpt-6-sol', 'vector_window']]],
     ] as const
   ).map(([state, reason, cells]) => ({
     state,
@@ -4942,7 +4961,7 @@ describe('the guard can tell an English label from a legitimate Latin string', (
         new ApiError(
           422,
           {
-            contract_version: '1.62.0',
+            contract_version: '1.63.0',
             error_code: 'validation_failed',
             message: 'A caller-safe sentence.',
             correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',
@@ -4964,7 +4983,7 @@ describe('the guard can tell an English label from a legitimate Latin string', (
         new ApiError(
           503,
           {
-            contract_version: '1.62.0',
+            contract_version: '1.63.0',
             error_code: 'dependency_unavailable',
             message: 'A caller-safe sentence.',
             correlation_id: '0f0e9d8c-7b6a-4948-b726-150413021100',

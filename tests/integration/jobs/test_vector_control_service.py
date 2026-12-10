@@ -63,13 +63,12 @@ def test_the_command_type_is_the_one_the_router_and_the_recovery_tools_know() ->
     assert SET_VECTOR_PAUSED_COMMAND_TYPE == ROUTER_COMMAND_TYPE == "set_vector_paused"
 
 
-def test_the_read_gives_the_pause_the_window_and_its_state_and_the_counts_to_an_administrator_only(sessions: sessionmaker[Session]) -> None:
+def test_the_read_gives_the_pause_and_the_counts_to_an_administrator_only(sessions: sessionmaker[Session]) -> None:
     uid = admin_uid(sessions)
     as_admin = VectorControlService(sessions, roles_of=ADMIN_ROLES).get_vector_control(user_uid=uid)
-    assert as_admin["paused"] is False and as_admin["window_state"] == "closed"
-    assert as_admin["window"] == {"start": "01:00", "end": "06:00", "tz": "Asia/Yekaterinburg"}
+    assert as_admin["paused"] is False
     assert as_admin["pending_intents"] >= 0 and as_admin["poisoned_intents"] >= 0
-    assert "paused_since" not in as_admin and "window_reason" not in as_admin, "an optional member with no value is absent, not null"
+    assert set(as_admin) == {"paused", "pending_intents", "poisoned_intents"}, "an optional member with no value is absent, not null"
     as_expert = VectorControlService(sessions, roles_of=EXPERT_ROLES).get_vector_control(user_uid=uid)
     assert "pending_intents" not in as_expert and "poisoned_intents" not in as_expert
     assert {k: v for k, v in as_admin.items() if k not in ("pending_intents", "poisoned_intents")} == as_expert
@@ -81,15 +80,16 @@ def test_the_seeded_administrator_is_an_administrator_through_the_access_boundar
     assert "pending_intents" in shown
 
 
-def test_a_skipped_window_is_shown_with_its_reason(sessions: sessionmaker[Session]) -> None:
-    from auditmanager.precedents.vectors import repository as store
-
+def test_a_state_the_retired_window_left_in_the_row_is_not_shown(sessions: sessionmaker[Session]) -> None:
     with sessions() as session:
-        store.lock_control(session)
-        store.set_window_state(session, state="skipped", reason="encoder_out_of_memory")
+        session.execute(text(
+            "UPDATE vector_control SET window_state = 'skipped', window_reason = 'encoder_out_of_memory' WHERE control_key = 'default'"))
         session.commit()
-    shown = VectorControlService(sessions, roles_of=EXPERT_ROLES).get_vector_control(user_uid=admin_uid(sessions))
-    assert shown["window_state"] == "skipped" and shown["window_reason"] == "encoder_out_of_memory"
+    try:
+        shown = VectorControlService(sessions, roles_of=EXPERT_ROLES).get_vector_control(user_uid=admin_uid(sessions))
+        assert shown == {"paused": False}, "the night window is retired (FORK-L3, contract 1.63.0): its columns are not read"
+    finally:
+        w.reset_control(sessions)
 
 
 def test_pausing_is_journalled_with_the_actor_and_resuming_clears_the_pause(sessions: sessionmaker[Session]) -> None:

@@ -22,9 +22,10 @@ payload (a PRODUCT row that is cleared with the task and erased with the project
 repeat finds the row and returns the same answer; nothing is asked of the source and no budget is spent. Two kinds make the two requests of the
 policy; there is no third.
 
-**While temporary decision 2 stands** (``ADR-0029``: the encoder runs only at night, on our own server) the stand has no vectors to answer with:
-:class:`UntilMoveSource` is the source and the answer is ``status: unavailable, reason: until_move``, journalled as ``unavailable``. A later lane
-hands :func:`~auditmanager.executors.runner.get_task_context` a source that searches; the budget rule (:func:`select_within_budget`: window order,
+**No source searches yet.** Temporary decision 2 (``ADR-0029``: the encoder only at night) ended on the fork with `FORK-L3`, but a task's
+``context_request`` carries no text (``{input_id, text_sha256, section}``), so there is nothing to encode a query from: :class:`NoSearchSource` is
+the source and the answer is ``status: unavailable, reason: similar_cases_not_available``, journalled as ``unavailable``. A later lane hands
+:func:`~auditmanager.executors.runner.get_task_context` a source that searches; the budget rule (:func:`select_within_budget`: window order,
 at most three cases per candidate, 12 000 characters, then «не уместилось: N») is applied here, to whatever a source returns.
 """
 
@@ -63,15 +64,15 @@ __all__ = [
     "POLICY_VERSION",
     "REASON_NO_CASES",
     "REASON_PATTERNS_NOT_BUILT",
-    "REASON_UNTIL_MOVE",
+    "REASON_SIMILAR_NOT_BUILT",
     "ContextInput",
     "ContextSource",
     "RunContextFacts",
     "SourceCase",
     "TaskContextAnswer",
-    "UNTIL_MOVE",
+    "NO_SEARCH",
     "Unavailable",
-    "UntilMoveSource",
+    "NoSearchSource",
     "candidate_words",
     "context_eligible",
     "context_request_of",
@@ -98,7 +99,7 @@ MAX_INPUTS: Final[int] = 64
 MAX_JOURNALLED_CASES: Final[int] = 64
 #: What the policy reserves in the estimate for the block of one critic call: 12 000 characters at about 2,5 characters a token is about 4 800.
 INPUT_TOKENS_RESERVED_PER_CALL: Final[int] = 5_000
-REASON_UNTIL_MOVE: Final[str] = "until_move"
+REASON_SIMILAR_NOT_BUILT: Final[str] = "similar_cases_not_available"
 REASON_PATTERNS_NOT_BUILT: Final[str] = "patterns_not_available"
 REASON_NO_CASES: Final[str] = "no_similar_cases"
 
@@ -292,17 +293,17 @@ class ContextSource(Protocol):
     ) -> Mapping[str, Sequence[SourceCase]] | Unavailable: ...
 
 
-class UntilMoveSource:
-    """The source while temporary decision 2 stands (``ADR-0029``): no vectors can be searched by day, so nothing is given and the stand says so.
-    ``patterns`` are the programme's fifth wave and have no source at all yet."""
+class NoSearchSource:
+    """The source while none searches the similar cases of a task (its request carries no text to encode): nothing is given and the stand says
+    so. ``patterns`` are the programme's fifth wave and have no source at all yet."""
 
     def read(
         self, session: Session, *, run_id: str, kind: str, inputs: Sequence[ContextInput],
     ) -> Mapping[str, Sequence[SourceCase]] | Unavailable:
-        return Unavailable(REASON_UNTIL_MOVE if kind == "similar_cases" else REASON_PATTERNS_NOT_BUILT)
+        return Unavailable(REASON_SIMILAR_NOT_BUILT if kind == "similar_cases" else REASON_PATTERNS_NOT_BUILT)
 
 
-UNTIL_MOVE: Final[UntilMoveSource] = UntilMoveSource()
+NO_SEARCH: Final[NoSearchSource] = NoSearchSource()
 
 
 # -- the answer ------------------------------------------------------------------------------------------------

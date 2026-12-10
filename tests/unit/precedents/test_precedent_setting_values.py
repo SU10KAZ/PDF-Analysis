@@ -13,11 +13,7 @@ from auditmanager.api.routers.precedents import APPEND_PRECEDENT_SETTING_COMMAND
 from auditmanager.api.schemas import models
 from auditmanager.precedents import settings as journal
 from auditmanager.precedents.setting_journal.service import APPEND_PRECEDENT_SETTING_COMMAND_TYPE, checked_value
-from auditmanager.precedents.vectors import window
 from auditmanager.shared.errors import DomainError, ErrorCode
-
-WINDOW = {"start": "01:00", "end": "06:00", "tz": "Asia/Yekaterinburg"}
-
 
 def refused(name: object, value: object) -> dict[str, object]:
     with pytest.raises(DomainError) as caught:
@@ -26,9 +22,9 @@ def refused(name: object, value: object) -> dict[str, object]:
     return dict(caught.value.detail_fields)
 
 
-def test_the_names_the_command_type_and_the_window_word_are_the_contracts_and_the_routers() -> None:
+def test_the_names_and_the_command_type_are_the_contracts_and_the_routers() -> None:
     assert list(journal.SETTING_NAMES) == [item.value for item in models.PrecedentSettingName]
-    assert journal.SETTING_VECTOR_WINDOW == window.SETTING_NAME
+    assert "vector_window" not in journal.SETTING_NAMES, "the night window is retired (FORK-L3, contract 1.63.0)"
     assert APPEND_PRECEDENT_SETTING_COMMAND_TYPE == ROUTER_COMMAND_TYPE == "append_precedent_setting"
 
 
@@ -54,14 +50,8 @@ def test_the_completed_one_list_reader_allows_explicit_administrator_activation(
     assert checked_value("one_list", {"enabled": True}) == {"enabled": True}
 
 
-def test_the_window_is_read_by_the_parser_the_night_window_reads_it_with() -> None:
-    assert checked_value("vector_window", WINDOW) == WINDOW
-    assert checked_value("vector_window", {"start": "22:00", "end": "03:00", "tz": "UTC"}) == {"start": "22:00", "end": "03:00", "tz": "UTC"}
-    for bad in ({"start": "01:00", "end": "06:00"}, {**WINDOW, "extra": 1}, {**WINDOW, "start": "1:00"}, {**WINDOW, "end": "24:00"},
-                {**WINDOW, "end": "01:00"}, {**WINDOW, "tz": "Mars"}, {**WINDOW, "tz": ""}, {**WINDOW, "start": 100}):
-        assert refused("vector_window", bad) == {"field": "value", "constraint": "vector_window_shape"}, bad
-        with pytest.raises(ValueError):
-            window.parse_setting(bad)       # the worker would refuse the very same value, so it must never be journalled
+def test_the_retired_window_setting_is_refused_as_a_name_the_programme_does_not_have() -> None:
+    assert refused("vector_window", {"start": "01:00", "end": "06:00", "tz": "UTC"}) == {"field": "setting_name", "constraint": "enum"}
 
 
 def test_the_other_settings_are_the_shapes_the_pass_reads() -> None:

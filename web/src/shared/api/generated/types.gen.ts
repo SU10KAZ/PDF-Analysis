@@ -6,18 +6,18 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.62.0 (OpenAPI 3.1.0)
- *   sha256 376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14
+ *   AuditManager PC-01 API 1.63.0 (OpenAPI 3.1.0)
+ *   sha256 854aedac4c7a1abc9c0979472e10939b7b162e0c03d98b339bb1df3612e9d17b
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
  */
 
 /** The `info.version` of the contract these types were generated from. */
-export const CONTRACT_VERSION = '1.62.0';
+export const CONTRACT_VERSION = '1.63.0';
 
 /** sha256 of the OpenAPI document these types were generated from. */
-export const CONTRACT_DIGEST = '376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14';
+export const CONTRACT_DIGEST = '854aedac4c7a1abc9c0979472e10939b7b162e0c03d98b339bb1df3612e9d17b';
 
 /** Every component schema name in the contract, sorted. */
 export const SCHEMA_NAMES = [
@@ -815,8 +815,6 @@ export const SCHEMA_NAMES = [
   'UploadPriceListRequest',
   'UserUid',
   'VectorControl',
-  'VectorWindow',
-  'VectorWindowState',
   'VendorListEntry',
   'VendorListId',
   'VendorListMode',
@@ -4433,7 +4431,7 @@ export type ErrorCode = (typeof ERROR_CODE_VALUES)[number];
 
 /** The one failure shape. Rendered by ``envelope_response`` and by nothing else. */
 export type ErrorEnvelope = {
-  contract_version: "1.62.0";
+  contract_version: "1.63.0";
   correlation_id: CorrelationId;
   details?: {
     [key: string]: string | number | boolean | null;
@@ -5404,8 +5402,8 @@ export type ExecutorTaskContextRequest = {
 };
 
 /**
- * `available`: the answer holds the reference data. `unavailable`: the stand has none to give and says why in `reason` (while the
- * night encoder is the only one, `until_move`); the agent calls the model without it.
+ * `available`: the answer holds the reference data. `unavailable`: the stand has none to give and says why in `reason` (for
+ * `similar_cases`, `similar_cases_not_available` while no source searches them for a task); the agent calls the model without it.
  */
 export const EXECUTOR_TASK_CONTEXT_STATUS_VALUES = [
   'available',
@@ -6518,8 +6516,8 @@ export const PRECEDENT_PASS_STATE_VALUES = [
 export type PrecedentPassState = (typeof PRECEDENT_PASS_STATE_VALUES)[number];
 
 /**
- * One revision of one setting. `value` is an object: `{"enabled": boolean}` for `one_list` and `critic_context`, `{"start", "end", "tz"}`
- * for `vector_window`, the lane's own shape for the others.
+ * One revision of one setting. `value` is an object: `{"enabled": boolean}` for `one_list` and `critic_context`, the lane's
+ * own shape for the others.
  */
 export type PrecedentSetting = {
   actor_user_uid: UserUid;
@@ -6540,14 +6538,13 @@ export type PrecedentSettingList = {
 
 /**
  * The names of the journal of settings: the three switches (`one_list`, `critic_context`, `section_labels`; all off while nothing is
- * journalled), the stop words of the owner, the night window and the thresholds.
+ * journalled), the stop words of the owner and the thresholds. `vector_window`, the night window's, was removed in 1.63.0 (`FORK-L3`).
  */
 export const PRECEDENT_SETTING_NAME_VALUES = [
   'one_list',
   'critic_context',
   'section_labels',
   'stop_words',
-  'vector_window',
   'thresholds',
 ] as const;
 
@@ -7441,7 +7438,7 @@ export type RunNormReferences = {
 
 /**
  * `getRunPrecedents` (contract 1.51.0): the labels of the findings of a run, and with them the queue (the items whose `label` is
- * `cancel_suggested`). `available` is false while the run has no result of the pass (the vectors are computed at night or are paused): the
+ * `cancel_suggested`). `available` is false while the run has no result of the pass (the vectors are still being computed or are paused): the
  * screen then shows one line over the list and no label in a row. `pass_state` and `revision` are absent until a pass has started.
  */
 export type RunPrecedents = {
@@ -7757,7 +7754,6 @@ export const RUN_WAIT_CAUSE_VALUES = [
   'model_cooling_down',
   'not_on_any_server',
   'at_capacity',
-  'vector_window',
 ] as const;
 
 /** RunWaitCause - the closed value set above. */
@@ -8231,7 +8227,7 @@ export type SetStagePairCompletenessRequest = {
   completeness: "full" | "partial";
 };
 
-/** `setVectorPaused`: pause the vectors or resume them. The window does not start on a pause and the queue keeps filling. */
+/** `setVectorPaused`: pause the vectors or resume them. While they are paused nothing is encoded and the queue keeps filling. */
 export type SetVectorPausedRequest = {
   paused: boolean;
 };
@@ -9527,40 +9523,16 @@ export type UserUid = string;
 export const USER_UID_PATTERN = "^usr_[0-9A-HJKMNP-TV-Z]{26}$";
 
 /**
- * `getVectorControl` and the answer of `setVectorPaused` (contract 1.51.0): whether the vectors are paused and since when, the state of
- * the night window and the window itself. The counts of queued and poisoned jobs are for an administrator and absent for an expert.
+ * `getVectorControl` and the answer of `setVectorPaused` (contract 1.51.0; the night window removed in 1.63.0, `FORK-L3`): whether the vectors
+ * are paused and since when. Unless paused, they are encoded as the queue fills. The counts of queued and poisoned jobs are for an administrator
+ * and absent for an expert.
  */
 export type VectorControl = {
   paused: boolean;
   paused_since?: string;
   pending_intents?: number;
   poisoned_intents?: number;
-  window: VectorWindow;
-  window_changed_at: string;
-  window_reason?: string;
-  window_state: VectorWindowState;
 };
-
-/** The configured window: local `start` and `end` (`HH:MM`) in the IANA zone `tz` (the setting `vector_window`). */
-export type VectorWindow = {
-  end: string;
-  start: string;
-  tz: string;
-};
-
-/**
- * The night window of the vectors: `closed`; `draining` (no new run is issued, the running ones finish); `encoding` (the encoder runs);
- * `skipped` (the window did not take place, `window_reason` says why).
- */
-export const VECTOR_WINDOW_STATE_VALUES = [
-  'closed',
-  'draining',
-  'encoding',
-  'skipped',
-] as const;
-
-/** VectorWindowState - the closed value set above. */
-export type VectorWindowState = (typeof VECTOR_WINDOW_STATE_VALUES)[number];
 
 /** One entry: the material or equipment group it covers, the allowed vendor, a note. */
 export type VendorListEntry = {

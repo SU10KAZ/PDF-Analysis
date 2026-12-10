@@ -31,8 +31,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from auditmanager.precedents import settings as journal
-from auditmanager.precedents.vectors.window import SETTING_NAME as _WINDOW_SETTING_NAME
-from auditmanager.precedents.vectors.window import parse_setting as parse_window_setting
 from auditmanager.shared.errors import DomainError, ErrorCode
 from auditmanager.shared.identity import AuditEventId, IdempotencyKey
 
@@ -52,8 +50,11 @@ _COLUMNS = "setting_name, revision, value, actor_user_uid, created_at"
 _CURRENT = text(
     f"SELECT DISTINCT ON (setting_name) {_COLUMNS} FROM precedent_setting_event ORDER BY setting_name, revision DESC"
 )
+#: Only the names the contract has: a row of ``vector_window``, the retired night window's setting (`FORK-L3`), stays in the append-only journal
+#: and is not shown.
 _EVENTS = text(
-    f"SELECT {_COLUMNS} FROM precedent_setting_event ORDER BY created_at DESC, revision DESC, setting_name LIMIT :limit"
+    f"SELECT {_COLUMNS} FROM precedent_setting_event WHERE setting_name = ANY(CAST(:names AS text[])) "
+    "ORDER BY created_at DESC, revision DESC, setting_name LIMIT :limit"
 )
 _ONE = text(f"SELECT {_COLUMNS} FROM precedent_setting_event WHERE setting_name = :name AND revision = :revision")
 #: The same key the journal's trigger (``am_check_gapless_number``) locks on, so the number read below cannot be taken by another writer before ours.
@@ -79,9 +80,6 @@ def checked_value(setting_name: object, value: object) -> dict[str, Any]:
     * ``one_list`` and ``critic_context``: exactly ``{"enabled": true|false}``; a flag that is not a boolean, or another member, is refused
       (``constraint: switch_shape``). ``one_list`` with ``true`` is refused while ``settings.ONE_LIST_READY`` is false
       (``constraint: one_list_not_ready``, `D-683`);
-    * ``vector_window``: ``{"start": "HH:MM", "end": "HH:MM", "tz": "<zone>"}`` read by the very parser the night window reads its setting with
-      (``vectors.window.parse_setting``), so a value the worker would refuse is never journalled -- a window nobody chose would stop the stand's
-      runs at the wrong hour (``constraint: vector_window_shape``);
     * ``section_labels``: ``{"<section>": {"enabled": bool, "report_sha256": hex64, "analogous": number?}}``, the whole state in one object; a switch on
       names the replay report it was made from (``settings.section_labels_value``; ``constraint: section_labels_shape``);
     * ``stop_words``: ``{"words": [word or phrase, ...]}`` (``constraint: stop_words_shape``);
@@ -108,12 +106,6 @@ def checked_value(setting_name: object, value: object) -> dict[str, Any]:
             raise _refuse("value", journal.CONSTRAINT_ONE_LIST_NOT_READY,
                           "one_list cannot be switched on yet: the block findings do not meet the evidence contract (D-683)")
         return {"enabled": enabled}
-    if setting_name == _WINDOW_SETTING_NAME:
-        try:
-            return parse_window_setting(value).as_value()
-        except ValueError:
-            raise _refuse("value", "vector_window_shape",
-                          "the night window is {start: HH:MM, end: HH:MM, tz: a zone this stand knows}, start and end apart") from None
     try:
         if setting_name == journal.SETTING_SECTION_LABELS:
             return journal.section_labels_value(value)
@@ -173,7 +165,7 @@ class PrecedentSettingService:
         with self._sessions() as session:
             self._require_admin(session, user_uid)
             current = {item["setting_name"]: item for item in map(_setting, session.execute(_CURRENT).all())}
-            events = [_setting(row) for row in session.execute(_EVENTS, {"limit": EVENTS_LIMIT}).all()]
+            events = [_setting(row) for row in session.execute(_EVENTS, {"limit": EVENTS_LIMIT, "names": list(journal.SETTING_NAMES)}).all()]
         return {"current": [current[name] for name in journal.SETTING_NAMES if name in current], "events": events}
 
     # -- the write ----------------------------------------------------------------------------------------------

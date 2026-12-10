@@ -44,10 +44,7 @@ const VECTORS_ITEM_RESUME = 'Векторы — продолжить';
 const RUNNING = { paused: false, changed_at: '2026-11-05T10:00:00Z' };
 const STOPPED = { paused: true, changed_at: '2026-11-05T10:00:00Z' };
 
-const control = (over: Partial<VectorControl> = {}): VectorControl => ({
-  paused: false, window: { start: '01:00', end: '05:00', tz: 'Europe/Moscow' },
-  window_changed_at: '2026-11-10T22:00:00Z', window_state: 'closed', ...over,
-});
+const control = (over: Partial<VectorControl> = {}): VectorControl => ({ paused: false, ...over });
 
 let live: LiveRender | null = null;
 /** What the server holds: the commands change it and the reads that follow them (the cache refresh) answer it, as the real one does. */
@@ -238,7 +235,7 @@ describe('each item calls its own operation', () => {
 
   it('a refused command shows the refusal and keeps its key for the retry; a new intent gets a new key', async () => {
     const refusal = new ApiError(403, {
-      contract_version: '1.62.0', error_code: 'permission_denied', message: 'no', correlation_id: 'vector-refused', retryable: false,
+      contract_version: '1.63.0', error_code: 'permission_denied', message: 'no', correlation_id: 'vector-refused', retryable: false,
     }, 'vector-refused');
     vi.mocked(setVectorPaused).mockRejectedValueOnce(refusal);
     const strip_ = await strip(seeded(['admin']));
@@ -258,7 +255,7 @@ describe('each item calls its own operation', () => {
 
   it('an unread state of the vectors offers no switch: nothing is sent from a state nobody read', async () => {
     vi.mocked(getVectorControl).mockRejectedValue(new ApiError(503, {
-      contract_version: '1.62.0', error_code: 'dependency_unavailable', message: 'down', correlation_id: 'vector-down', retryable: true,
+      contract_version: '1.63.0', error_code: 'dependency_unavailable', message: 'down', correlation_id: 'vector-down', retryable: true,
     }, 'vector-down'));
     const client = seeded(['admin'], RUNNING, null);
     const strip_ = await strip(client);

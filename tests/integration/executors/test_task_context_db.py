@@ -9,7 +9,7 @@ cases (the encoder's move), and the first test after the fixtures drives the unm
 
 What each case shows, and what it would let through if its rule were missing:
 
-* a run on the stage layout with the switch on: the claim carries the descriptor; the first request is ``unavailable / until_move`` and writes one
+* a run on the stage layout with the switch on: the claim carries the descriptor; the first request is ``unavailable / similar_cases_not_available`` and writes one
   journal row; a repeat is the same body and writes none; the second kind is its own request and the third request does not exist;
 * the refusals, each its own start: a legacy run, a consent frozen with the switch off, the cell ``text:main``, a task of another connection's token, and a
   task that is not this token's live claim answer ``404`` or ``409`` and journal nothing;
@@ -175,7 +175,7 @@ def planned_run(session: Session, scene: dict[str, Any], *, switch: bool) -> str
 # -- a run on the stage layout, the switch on ---------------------------------------------------------------------
 
 
-def test_the_claim_carries_the_descriptor_and_the_first_request_is_unavailable_until_move_and_journalled_once(session, surface, world) -> None:  # type: ignore[no-untyped-def]
+def test_the_claim_carries_the_descriptor_and_the_first_request_is_unavailable_similar_cases_not_available_and_journalled_once(session, surface, world) -> None:  # type: ignore[no-untyped-def]
     run = planned_run(session, world, switch=True)
     stand = Stand(session, surface)
     task = stand.task(run, critic_payload())
@@ -186,10 +186,10 @@ def test_the_claim_carries_the_descriptor_and_the_first_request_is_unavailable_u
 
     first = stand.context(task)
     assert first.status == 200, first.body
-    assert first.json() == {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
+    assert first.json() == {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
     rows = session.execute(text("SELECT kind, status, reason, case_ids, characters, block_sha256, run_id, task_id FROM executor_task_context_delivery "
                                 "WHERE task_id = :t"), {"t": task}).all()
-    assert [tuple(row) for row in rows] == [("similar_cases", "unavailable", "until_move", [], 0, None, run, task)]
+    assert [tuple(row) for row in rows] == [("similar_cases", "unavailable", "similar_cases_not_available", [], 0, None, run, task)]
 
     again = stand.context(task)
     assert again.status == 200 and again.json() == first.json() and again.body == first.body, "the same answer, byte for byte"
@@ -201,9 +201,9 @@ def test_the_claim_carries_the_descriptor_and_the_first_request_is_unavailable_u
     assert stand.context(task, "norm_excerpts").status == 422 and stand.journal_count(task) == 2
 
 
-def test_the_wired_route_answers_through_the_real_adapter_unavailable_until_move(session, wired_surface, world) -> None:  # type: ignore[no-untyped-def]
+def test_the_wired_route_answers_through_the_real_adapter_unavailable_similar_cases_not_available(session, wired_surface, world) -> None:  # type: ignore[no-untyped-def]
     """`CRIT-CAPTURE-01` part D. The route as the composition root builds it: the claim carries the descriptor (the adapter maps ``context_request``), the ask
-    is answered by the adapter's own method and its answer is ``unavailable / until_move`` (no source that searches is handed in), journalled once.
+    is answered by the adapter's own method and its answer is ``unavailable / similar_cases_not_available`` (no source that searches is handed in), journalled once.
     Were the adapter's ``context_request`` mapping missing the claim would carry none; were ``task_context=`` not passed the route would answer ``503``."""
     run = planned_run(session, world, switch=True)
     stand = Stand(session, wired_surface)
@@ -212,7 +212,7 @@ def test_the_wired_route_answers_through_the_real_adapter_unavailable_until_move
     assert [entry["input_id"] for entry in claimed["context_request"]] == ["xri_1", "xri_2"]
     answer = stand.context(task)
     assert answer.status == 200, answer.body
-    assert answer.json() == {"kind": "similar_cases", "status": "unavailable", "reason": "until_move", "items": [], "not_fitted": 0}
+    assert answer.json() == {"kind": "similar_cases", "status": "unavailable", "reason": "similar_cases_not_available", "items": [], "not_fitted": 0}
     assert stand.journal_count(task) == 1
     assert stand.context(task).body == answer.body and stand.journal_count(task) == 1
 
@@ -354,7 +354,7 @@ def test_the_journal_survives_the_purge_of_every_product_table_and_has_no_text_c
     assert session.execute(text("SELECT count(*) FROM executor_task WHERE task_id = :t"), {"t": task}).scalar_one() == 0
     assert session.execute(text("SELECT count(*) FROM audit_run WHERE run_id = :r"), {"r": run}).scalar_one() == 0
     survivor = session.execute(text("SELECT task_id, run_id, kind, status, reason FROM executor_task_context_delivery WHERE task_id = :t"), {"t": task}).one()
-    assert tuple(survivor) == (task, run, "similar_cases", "unavailable", "until_move")
+    assert tuple(survivor) == (task, run, "similar_cases", "unavailable", "similar_cases_not_available")
     columns = {row[0]: row[1] for row in session.execute(text(
         "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'executor_task_context_delivery'"))}
     assert set(columns) == {"delivery_id", "task_id", "run_id", "model_call_id", "kind", "status", "reason", "case_ids", "characters",

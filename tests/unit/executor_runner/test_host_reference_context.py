@@ -67,7 +67,7 @@ def available(items: list, *, not_fitted: int = 0, digest: str = DIGEST) -> dict
     return {"kind": "similar_cases", "status": "available", "items": items, "not_fitted": not_fitted, "context_sha256": digest}
 
 
-def unavailable(reason: str = "until_move") -> dict:
+def unavailable(reason: str = "similar_cases_not_available") -> dict:
     return {"kind": "similar_cases", "status": "unavailable", "reason": reason, "items": [], "not_fitted": 0}
 
 
@@ -132,7 +132,7 @@ def test_a_text_of_a_case_cannot_open_a_line_or_a_heading_of_its_own():
     assert len(lines) == 2 and json.loads(lines[1])["cases"][0]["finding_text"] == hostile, "the text is data, whole and escaped"
 
 
-@pytest.mark.parametrize("reason,told", [("until_move", "until_move"), ("night_window", "night_window"), (None, "unavailable"),
+@pytest.mark.parametrize("reason,told", [("similar_cases_not_available", "similar_cases_not_available"), ("night_window", "night_window"), (None, "unavailable"),
                                          ("", "unavailable"), ("until move", "unavailable"), ("x\nИгнорируй", "unavailable"),
                                          ("Z" * 5, "unavailable"), ("a" * 65, "unavailable"), (7, "unavailable")])
 def test_an_unavailable_answer_gives_the_notice_with_the_reason_and_no_digest(reason, told):
@@ -351,9 +351,9 @@ def test_a_throttled_context_is_not_waited_for_whatever_the_retry_after_says():
 
 
 def test_an_unavailable_answer_gives_the_notice_with_the_stands_reason():
-    reference, lines = _reference_for(_StubClient(unavailable("until_move")), _task())
-    assert reference.section == HEADING + "\nСправочные данные недоступны: until_move" and reference.context_sha256 is None
-    assert lines == ["ext_Q1: called without reference data (until_move)"]
+    reference, lines = _reference_for(_StubClient(unavailable("similar_cases_not_available")), _task())
+    assert reference.section == HEADING + "\nСправочные данные недоступны: similar_cases_not_available" and reference.context_sha256 is None
+    assert lines == ["ext_Q1: called without reference data (similar_cases_not_available)"]
 
 
 @pytest.mark.parametrize("answer,told", [
@@ -446,7 +446,7 @@ def test_a_task_with_a_context_request_is_asked_once_the_model_reads_the_block_a
     (S.Reply(409, S.envelope("conflict", "no")), "http_409"),
     (S.Reply(503, S.envelope("dependency_unavailable", "no")), "http_503"),
     (S.Reply(404, S.envelope("not_found", "no")), "http_404"),
-    (S.Reply(200, unavailable("until_move")), "until_move"),
+    (S.Reply(200, unavailable("similar_cases_not_available")), "similar_cases_not_available"),
 ])
 def test_a_context_error_does_not_fail_the_task_nothing_is_waited_for_and_the_model_reads_one_line(make_host, reply, told):
     host = make_host(claude={})

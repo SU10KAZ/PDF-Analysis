@@ -1,4 +1,4 @@
-"""The port of the vectors' pause and night window (`EMBED-01`, contract 1.51.0), beside ``ports.py`` for the reason ``hosts_ports.py`` gives.
+"""The port of the vectors' pause (`EMBED-01`, contract 1.51.0; the night window removed in 1.63.0), beside ``ports.py`` for the reason ``hosts_ports.py`` gives.
 
 ``build_precedent_routes(router, vector_control=...)`` answers ``getVectorControl`` and ``setVectorPaused`` through it. With no port the two
 routes keep the answer the seal gave them (``503 dependency_unavailable``, ``details.dependency`` ``vector_control``); the composition root
@@ -16,7 +16,7 @@ __all__ = ["DecisionPatternsPort", "PrecedentSettingsPort", "PrecedentsPort", "S
 
 
 class VectorControlPort(Protocol):
-    """The pause of the vectors and the state of the night window: the read for ``expert`` and ``admin``, the keyed write for ``admin``."""
+    """The pause of the vectors: the read for ``expert`` and ``admin``, the keyed write for ``admin``."""
 
     def get_vector_control(self, *, user_uid: str) -> Mapping[str, Any]: ...
 

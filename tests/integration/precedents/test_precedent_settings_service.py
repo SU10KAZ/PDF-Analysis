@@ -17,13 +17,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from auditmanager.precedents import settings as journal
 from auditmanager.precedents.public import PrecedentSettingService, one_list_enabled
-from auditmanager.precedents.vectors import repository as vectors
 from auditmanager.shared.errors import DomainError, ErrorCode
 
 ADMIN_ROLES = lambda _session, _user: frozenset({"admin"})  # noqa: E731
 EXPERT_ROLES = lambda _session, _user: frozenset({"expert"})  # noqa: E731
 VIEWER_ROLES = lambda _session, _user: frozenset({"viewer"})  # noqa: E731
-WINDOW = {"start": "02:00", "end": "05:00", "tz": "Asia/Almaty"}
 
 
 def key(label: str) -> str:
@@ -145,13 +143,11 @@ def test_only_an_administrator_may_read_or_write_and_a_refusal_writes_nothing(
     ("one_list", {"enabled": "yes"}, "switch_shape"),
     ("critic_context", {}, "switch_shape"),
     ("critic_context", {"enabled": True, "x": 1}, "switch_shape"),
-    ("vector_window", {"start": "01:00", "end": "06:00"}, "vector_window_shape"),
-    ("vector_window", {"start": "01:00", "end": "06:00", "tz": "Mars/Base"}, "vector_window_shape"),
-    ("vector_window", {"start": "03:00", "end": "03:00", "tz": "UTC"}, "vector_window_shape"),
     ("thresholds", [1], "object"),
     ("thresholds", {"a": float("nan")}, "json"),
     ("stop_words", {"w": "x" * 20000}, "value_too_large"),
     ("ar_v3", {"enabled": True}, "enum"),
+    ("vector_window", {"start": "01:00", "end": "06:00", "tz": "UTC"}, "enum"),   # the night window's, retired by FORK-L3 (contract 1.63.0)
 ])
 def test_a_value_that_is_not_the_shape_of_its_setting_is_refused_before_the_database_and_leaves_no_record(
     journalled_sessions: sessionmaker[Session], admin_uid: str, name: str, value: Any, constraint: str,
@@ -207,13 +203,20 @@ def test_one_list_cannot_be_switched_on_while_it_is_not_ready_but_can_be_switche
     assert append(service, admin_uid, "one_list", {"enabled": True})["value"] == {"enabled": True}, "and the guard is lifted by the one constant"
 
 
-def test_the_window_that_is_journalled_is_the_window_the_night_reads(journalled_sessions: sessionmaker[Session], admin_uid: str) -> None:
+def test_a_row_of_the_retired_window_left_in_the_journal_is_neither_current_nor_an_event(
+    journalled_sessions: sessionmaker[Session], admin_uid: str,
+) -> None:
+    """The database's CHECK still admits ``vector_window`` and its rows stay in the append-only journal; the service reads only the contract's names."""
     sessions = journalled_sessions
-    service = PrecedentSettingService(sessions, roles_of=ADMIN_ROLES)
-    written = append(service, admin_uid, "vector_window", WINDOW)
-    assert written["value"] == WINDOW
     with sessions() as session:
-        assert vectors.read_window_setting(session).as_value() == WINDOW
+        session.execute(text(
+            "INSERT INTO precedent_setting_event (setting_name, revision, value, actor_user_uid) VALUES ('vector_window', "
+            "(SELECT COALESCE(MAX(revision), 0) + 1 FROM precedent_setting_event WHERE setting_name = 'vector_window'), CAST(:value AS jsonb), :actor)"),
+            {"value": '{"start": "02:00", "end": "05:00", "tz": "Asia/Almaty"}', "actor": admin_uid})
+        session.commit()
+    listed = PrecedentSettingService(sessions, roles_of=ADMIN_ROLES).list_precedent_settings(user_uid=admin_uid)
+    assert "vector_window" not in {item["setting_name"] for item in listed["current"]}
+    assert "vector_window" not in {item["setting_name"] for item in listed["events"]}
 
 
 # -- a keyed write ---------------------------------------------------------------------------------------------------------

@@ -7,8 +7,8 @@
  * Produced by `npm --prefix web run api:generate`
  * (web/scripts/generate-api-client.mjs, generator 1.0.0)
  * from contracts/api/v1/openapi.json
- *   AuditManager PC-01 API 1.62.0 (OpenAPI 3.1.0)
- *   sha256 376d45deb1a47d41c37c81bfa0a0c8e302680a2b51420275e3b9d27e25f15f14
+ *   AuditManager PC-01 API 1.63.0 (OpenAPI 3.1.0)
+ *   sha256 854aedac4c7a1abc9c0979472e10939b7b162e0c03d98b339bb1df3612e9d17b
  *
  * Hand-editing this file makes the contract drift guard in web/tests/contract go
  * red. The contract belongs to session A1: change it there, then regenerate.
@@ -3405,7 +3405,7 @@ export type GetExecutorHostDetailsResult = ExecutorHostDetails;
 /**
  * Get Executor Task Context
  *
- * `CRIT-SEAL-50` (plan-v5 section 3.2): the agent behind the claim of a `review:main` task asks once per kind for the decisions of experts on findings like the task's own. The stand answers by the `input_id` of the task's `context_request` and journals what it gave (no text). **Idempotent by (task, kind)**: a repeat returns the same answer and spends no budget. While the night encoder is the only one the answer is `status: unavailable, reason: until_move`. The agent appends the data to the prompt as reference, never as ground, and echoes `context_sha256` in `submitExecutorTaskAnswer`; an error here never fails the task. Runner token only; no role.
+ * `CRIT-SEAL-50` (plan-v5 section 3.2): the agent behind the claim of a `review:main` task asks once per kind for the decisions of experts on findings like the task's own. The stand answers by the `input_id` of the task's `context_request` and journals what it gave (no text). **Idempotent by (task, kind)**: a repeat returns the same answer and spends no budget. While the stand has no source that searches the similar cases of a task, the answer is `status: unavailable, reason: similar_cases_not_available`. The agent appends the data to the prompt as reference, never as ground, and echoes `context_sha256` in `submitExecutorTaskAnswer`; an error here never fails the task. Runner token only; no role.
  */
 export type GetExecutorTaskContextInput = {
   /** Path parameters, substituted into `/runner/tasks/{task_id}/context`. */
@@ -4056,7 +4056,7 @@ export type GetUserResult = Account;
 /**
  * Get Vector Control
  *
- * `CRIT-SEAL-50` (plan-v5 section 5): the pause of the vectors and the state of the night window. The queued and poisoned jobs are shown to an administrator only. `role:admin|expert`; the viewer is denied.
+ * `CRIT-SEAL-50` (plan-v5 section 5): the pause of the vectors (the night window is removed, 1.63.0). The queued and poisoned jobs are shown to an administrator only. `role:admin|expert`; the viewer is denied.
  */
 export type GetVectorControlInput = {
   /**
@@ -5461,7 +5461,7 @@ export type ListOptimisationProposalsResult = OptimisationProposalPage;
 /**
  * List Precedent Settings
  *
- * `CRIT-SEAL-50` (plan-v5 sections 3.1 and 3.6): the switches (`one_list`, `critic_context`, `section_labels`; every one is off while nothing is journalled), the stop words, the night window and the thresholds, and the journal of their changes. `role:admin`.
+ * `CRIT-SEAL-50` (plan-v5 sections 3.1 and 3.6): the switches (`one_list`, `critic_context`, `section_labels`; every one is off while nothing is journalled), the stop words and the thresholds, and the journal of their changes. `role:admin`.
  */
 export type ListPrecedentSettingsInput = {
   /**
@@ -8125,7 +8125,7 @@ export type SetStagePairCompletenessResult = StagePair;
 /**
  * Set Vector Paused
  *
- * `CRIT-SEAL-50` (plan-v5 section 5): pause the vectors or resume them. On a pause the night window does not start and the queue keeps filling. Each change is an append-only event with its actor and time; setting the value already in force answers the control as it stands. `role:admin`, `Idempotency-Key` required.
+ * `CRIT-SEAL-50` (plan-v5 section 5): pause the vectors or resume them. While they are paused nothing is encoded and the queue keeps filling. Each change is an append-only event with its actor and time; setting the value already in force answers the control as it stands. `role:admin`, `Idempotency-Key` required.
  */
 export type SetVectorPausedInput = {
   /** Request body, sent as `application/json`. */

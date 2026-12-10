@@ -5,9 +5,8 @@ has its queued work paused), the global pause (``execution_control.paused``, rea
 ``execution/public.py``) and the strict priority of Runs (``jobs/public.py``'s ``next_queued_run``,
 the very hint the worker's dispatch loop uses). ADR verification 4 and 15.
 
-`D-684` adds the third hold: the night window of the vectors (``vector_control.window_state``, ADR-0029 decision 8). While it is ``draining``
-or ``encoding`` the loop starts no new attempt, so the encoder never runs beside one on the 4 GB host; ``closed`` and ``skipped`` hold nothing,
-and an attempt that is already running is not touched (the window's drain waits for it).
+`D-684` had added a third hold, the night window of the vectors (``vector_control.window_state``, ADR-0029 decision 8). `FORK-L3` (contract
+1.63.0) retired it: the encoder is a service of its own, so no state the row still stores holds a claim.
 """
 
 from __future__ import annotations
@@ -102,7 +101,7 @@ def test_the_gates_are_checked_before_the_queue_is_touched(queue, make_runner, w
     assert item.work_id == work_id
 
 
-# -- `D-684`: the night window of the vectors holds new attempts ---------------------------------------------------------------
+# -- `FORK-L3`: the retired night window holds nothing -----------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -128,53 +127,29 @@ def vector_window(sessions: sessionmaker[Session]) -> Iterator[Callable[[str, st
         put(str(state), None if reason is None else str(reason))
 
 
-@pytest.mark.parametrize("state", ["draining", "encoding"])
-def test_a_new_attempt_is_not_started_while_the_vector_window_is_open_and_is_when_it_closes(
-    queue, make_runner, worker_id, vector_window, state: str
-) -> None:
-    work_id = queue.enqueue()
-    runner = make_runner()
-    vector_window(state)
-    assert runner.claim(worker_id) is None, f"the window is {state}: no new attempt, the encoder needs the memory"
-    assert queue.work(work_id)["state"] == "queued", "held, not changed: the item waits where it was"
-    assert queue.attempts(work_id) == [], "and no attempt was made for it"
-    vector_window("closed")
-    item = runner.claim(worker_id)
-    assert item is not None and item.work_id == work_id, "the moment the window closes the same item is claimed"
-
-
-@pytest.mark.parametrize(("state", "reason"), [("closed", None), ("skipped", "encoder_failed")])
-def test_a_closed_or_skipped_vector_window_holds_nothing(
+@pytest.mark.parametrize(("state", "reason"), [("closed", None), ("draining", None), ("encoding", None), ("skipped", "encoder_failed")])
+def test_no_stored_state_of_the_retired_window_holds_a_new_attempt(
     queue, make_runner, worker_id, vector_window, state: str, reason: str | None
 ) -> None:
     work_id = queue.enqueue()
     vector_window(state, reason)
     item = make_runner().claim(worker_id)
-    assert item is not None and item.work_id == work_id, "a night that did not take place costs no comparison work"
+    assert item is not None and item.work_id == work_id, f"a row left at {state} by a night before FORK-L3 costs no comparison work"
 
 
-def test_an_attempt_that_is_running_when_the_vector_window_opens_is_not_killed_and_the_next_waits(
-    queue, make_runner, worker_id, vector_window
-) -> None:
-    first, second = queue.enqueue(priority=10), queue.enqueue()
-    runner = make_runner()
-    item = runner.claim(worker_id)
-    assert item is not None and item.work_id == first
-    vector_window("draining")
-    assert runner.execute(item) == "succeeded", "the drain waits for the running attempt; the window never ends it"
-    assert queue.work(first)["state"] == "succeeded"
-    assert runner.claim(worker_id) is None, "the next item waits for the window"
-    assert queue.work(second)["state"] == "queued"
-    vector_window("closed")
-    assert runner.claim(worker_id).work_id == second
-
-
-def test_the_queue_summary_reports_the_hold_the_loop_obeys(sessions, vector_window) -> None:
+def test_the_queue_summary_is_not_paused_by_the_retired_window(sessions, vector_window) -> None:
     from auditmanager.comparison.public import ComparisonOverviewService
 
     service = ComparisonOverviewService(session_factory=sessions)
-    assert service.get_queue_summary(modules="versions")["paused"] is False
-    vector_window("encoding")
-    assert service.get_queue_summary(modules="versions")["paused"] is True, "the queue screen says what the loop does: nothing is issued"
-    vector_window("skipped", "encoder_failed")
-    assert service.get_queue_summary(modules="versions")["paused"] is False
+    for state in ("encoding", "draining"):
+        vector_window(state)
+        assert service.get_queue_summary(modules="versions")["paused"] is False, f"the queue screen says what the loop does: {state} holds nothing"
+    with sessions() as session:
+        JobRepository().set_paused(session, paused=True)
+        session.commit()
+    try:
+        assert service.get_queue_summary(modules="versions")["paused"] is True, "the analysis pause still holds"
+    finally:
+        with sessions() as session:
+            JobRepository().set_paused(session, paused=False)
+            session.commit()
